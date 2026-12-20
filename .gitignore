@@ -37,6 +37,10 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 
+# Playwright (vidéos/traces générées)
+*.webm
+.playwright-cli/
+
 # Claude Code (interne)
 .claude/
 .claire/
