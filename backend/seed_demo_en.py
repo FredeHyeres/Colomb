@@ -19,43 +19,7 @@ def uid():
     return str(uuid.uuid4())
 
 
-async def main():
-    conn = await asyncpg.connect(DSN)
-
-    # ══════════════════════════════════════════════════════
-    # STEP 3 — FANCIER
-    # ══════════════════════════════════════════════════════
-    eleveur_id = uid()
-    await conn.execute("""
-        INSERT INTO eleveur
-          (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-    """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
-        "Hyères, Var, PACA", "06 12 34 56 78",
-        "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
-    print("✅ Fancier inserted")
-
-    # ══════════════════════════════════════════════════════
-    # STEP 4 — BLOODLINES
-    # ══════════════════════════════════════════════════════
-    lignees_data = [
-        ("Janssen",       "Belgium",        "#1565C0"),
-        ("Van Loon",      "Netherlands",    "#2E7D32"),
-        ("Vandenabeele",  "Belgium",        "#6A1B9A"),
-        ("Geerinckx",     "Belgium",        "#E65100"),
-        ("Delbar",        "France",         "#AD1457"),
-        ("Lokale PACA",   "France-PACA",    "#00838F"),
-    ]
-    L = {}
-    for nom, origine, couleur in lignees_data:
-        lid = uid()
-        await conn.execute("""
-            INSERT INTO lignees (id, nom, origine, couleur_label)
-            VALUES ($1,$2,$3,$4)
-        """, lid, nom, origine, couleur)
-        L[nom] = lid
-    print(f"✅ {len(L)} bloodlines inserted")
-
+async def _charger(conn):
     # ══════════════════════════════════════════════════════
     # STEP 5 — PIGEONS  (key, ring number, year, sex, status, bloodline, sire_key, dam_key, name)
     # ══════════════════════════════════════════════════════
@@ -98,6 +62,54 @@ async def main():
         ("P_G314","FR-2026-014014",2026,"femelle","actif","Van Loon",   "P_G203","P_G204","Aube"),
     ]
 
+    # Demo already loaded? Stop before writing anything.
+    deja = await conn.fetchval(
+        "SELECT matricule FROM pigeons WHERE matricule = ANY($1::text[]) LIMIT 1",
+        [g[1] for g in G1 + G2 + G3])
+    if deja:
+        print(f"⏭️  Demo already loaded (ring {deja} present): nothing changed.")
+        return False
+
+    # ══════════════════════════════════════════════════════
+    # STEP 3 — FANCIER
+    # ══════════════════════════════════════════════════════
+    # The app handles a single fancier profile: keep the one from setup.
+    if await conn.fetchval("SELECT COUNT(*) FROM eleveur"):
+        print("ℹ️  Existing fancier profile kept (no demo profile added)")
+    else:
+        eleveur_id = uid()
+        await conn.execute("""
+            INSERT INTO eleveur
+              (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
+            "Hyères, Var, PACA", "06 12 34 56 78",
+            "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
+        print("✅ Fancier inserted")
+
+    # ══════════════════════════════════════════════════════
+    # STEP 4 — BLOODLINES
+    # ══════════════════════════════════════════════════════
+    lignees_data = [
+        ("Janssen",       "Belgium",        "#1565C0"),
+        ("Van Loon",      "Netherlands",    "#2E7D32"),
+        ("Vandenabeele",  "Belgium",        "#6A1B9A"),
+        ("Geerinckx",     "Belgium",        "#E65100"),
+        ("Delbar",        "France",         "#AD1457"),
+        ("Lokale PACA",   "France-PACA",    "#00838F"),
+    ]
+    L = {}
+    for nom, origine, couleur in lignees_data:
+        lid = await conn.fetchval("""
+            INSERT INTO lignees (id, nom, origine, couleur_label)
+            VALUES ($1,$2,$3,$4)
+            ON CONFLICT (nom) DO UPDATE SET nom = EXCLUDED.nom
+            RETURNING id
+        """, uid(), nom, origine, couleur)
+        L[nom] = lid
+    print(f"✅ {len(L)} bloodlines inserted")
+
+    # Insert the pigeons (data at the top of the function)
     P = {}
     for gen_data in (G1, G2, G3):
         for key, mat, annee, sexe, statut, lignee, pere_key, mere_key, nom in gen_data:
@@ -151,7 +163,7 @@ async def main():
                 VALUES ($1,$2,$3,$4,$5,$6)
             """, uid(), cid, ponte, eclosion, nb, notes)
 
-    nb_n = await conn.fetchval("SELECT COUNT(*) FROM nichees")
+    nb_n = sum(len(nichees) for *_, nichees in couples_def)
     print(f"✅ 5 pairs, {nb_n} nests inserted")
 
     # ══════════════════════════════════════════════════════
@@ -347,7 +359,8 @@ async def main():
     for name, cat in ING_DATA:
         row = await conn.fetchrow("""
             INSERT INTO feed_ingredients (name, category, created_at)
-            VALUES ($1,$2::ingredientcategory, now()) RETURNING id
+            VALUES ($1,$2::ingredientcategory, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
         """, name, cat)
         ING[name] = row["id"]
 
@@ -362,7 +375,8 @@ async def main():
     for name, stype, dosage in SUP_DATA:
         row = await conn.fetchrow("""
             INSERT INTO supplements (name, type, dosage, created_at)
-            VALUES ($1,$2::supplementtype,$3, now()) RETURNING id
+            VALUES ($1,$2::supplementtype,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
         """, name, stype, dosage)
         SUP[name] = row["id"]
 
@@ -398,7 +412,8 @@ async def main():
     for mname, usage, ings, sups in MIXES_DEF:
         row = await conn.fetchrow("""
             INSERT INTO feed_mixes (name, usage, composition, created_at)
-            VALUES ($1,$2::mixusage,$3, now()) RETURNING id
+            VALUES ($1,$2::mixusage,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
         """, mname, usage, make_comp(ings, sups))
         MIX[mname] = row["id"]
     print(f"✅ {len(MIX)} feed mixes inserted")
@@ -421,7 +436,8 @@ async def main():
         row = await conn.fetchrow("""
             INSERT INTO nutrition_plans
               (name, goal, lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche, created_at)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now()) RETURNING id
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
         """, name, goal, lun, mar, mer, jeu, ven, sam, dim)
         PLAN[name] = row["id"]
     print(f"✅ {len(PLAN)} nutrition plans inserted")
@@ -441,11 +457,25 @@ async def main():
             VALUES ($1,$2,$3,$4,$5,$6)
         """, P[pk], PLAN["Off-season"], date(2026,1,1), date(2026,2,28), False, "active")
 
-    aff_n = await conn.fetchval("SELECT COUNT(*) FROM nutrition_assignments")
+    aff_n = len(concours_pigs) + len(actif_pigs)
     print(f"✅ {aff_n} nutrition assignments inserted")
 
-    await conn.close()
-    print("\n🎉 Seed completed successfully!")
+    return True
+
+
+async def main():
+    conn = await asyncpg.connect(DSN)
+    try:
+        # A single transaction: if anything fails, nothing is saved.
+        async with conn.transaction():
+            charge = await _charger(conn)
+    except Exception:
+        print("❌ Loading failed: no demo data was saved.")
+        raise
+    finally:
+        await conn.close()
+    if charge:
+        print("\n🎉 Seed completed successfully!")
 
 
 if __name__ == "__main__":

@@ -125,6 +125,8 @@ docker exec colombo_backend python seed_demo_en.py
 ```
 
 > ℹ️ Le catalogue nutrition de base (`seed_fr.py` / `seed_nl.py` / `seed_en.py`) est chargé automatiquement au premier lancement selon la langue de l'élevage.
+>
+> ℹ️ L'élevage de démo s'ajoute à une installation existante : il garde votre fiche éleveur, réutilise les lignées, ingrédients, mélanges et plans de même nom, et se charge en une seule transaction (en cas d'erreur, rien n'est enregistré). S'il est déjà chargé, le relancer ne modifie rien.
 
 ---
 
