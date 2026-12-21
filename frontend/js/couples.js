@@ -63,6 +63,7 @@ function renderCouplesTable(couples, grise = false, lignees = []) {
             <th>${t('couples.table.case')}</th>
             <th>${t('couples.table.male')}</th>
             <th>${t('couples.table.femelle')}</th>
+            <th>${t('couples.table.consanguinite')}</th>
             <th>${t('couples.table.annee')}</th>
             <th>${t('couples.table.nichees')}</th>
             <th>${t('couples.table.actions')}</th>
@@ -99,6 +100,7 @@ function renderCouplesTable(couples, grise = false, lignees = []) {
                       ? `<span style="font-size:12px; color:var(--text-light);">${c.femelle.couleur_plumage}</span>`
                       : '')}
               </td>
+              <td>${consangCelluleCouple(c.consanguinite)}</td>
               <td>${c.annee}</td>
               <td>
                 <span style="display:inline-block; padding:2px 10px; border-radius:12px;
@@ -129,6 +131,16 @@ function renderCouplesTable(couples, grise = false, lignees = []) {
     </div>`;
 }
 
+// Cellule « Consanguinité des jeunes » : pastille colorée, ⚠️ si la
+// généalogie contient une boucle, « — » s'il manque un pigeon.
+function consangCelluleCouple(info) {
+  if (!info) return '—';
+  if (info.erreur) {
+    return `<span title="${t('consanguinite.erreur_boucle')}" style="cursor:help;">⚠️</span>`;
+  }
+  return consangBadge(info, { compact: true });
+}
+
 // ── Détail couple ─────────────────────────────────────────────────────────────
 
 async function openDetailCouple(id) {
@@ -140,6 +152,9 @@ async function openDetailCouple(id) {
   const ligneeFemelle = lignees.find(l => l.id === c.femelle?.lignee_id);
   const styleMale    = ligneeStyle(ligneeMale);
   const styleFemelle = ligneeStyle(ligneeFemelle);
+  const analyse = c.male && c.femelle
+    ? await fetchSimulationCouple(c.male_id, c.femelle_id)
+    : null;
 
   const nicheeRows = c.nichees.length === 0
     ? `<tr><td colspan="6" style="text-align:center; color:var(--text-light);
@@ -207,6 +222,10 @@ async function openDetailCouple(id) {
         </div>
       </div>
     </div>
+
+    <!-- Consanguinité des jeunes -->
+    ${analyse ? `<div style="margin:-4px 0 16px;">
+      ${consangBlocFiche(analyse, { titre: t('consanguinite.titre_jeunes') })}</div>` : ''}
 
     <!-- Métadonnées -->
     <div style="display:flex; gap:24px; align-items:center;
@@ -456,33 +475,50 @@ async function saveJeuneFromNichee(coupleId) {
 
 // ── Formulaire ajout couple ───────────────────────────────────────────────────
 
-async function openAddCouple() {
+// Simulation en cours ou affichée dans le formulaire : { male_id, femelle_id, promesse }.
+let _simulationCouple = null;
+// Matricules des pigeons proposés dans le formulaire (id → matricule).
+let _matriculesFormulaire = new Map();
+// Couple en attente de confirmation (consanguinité très élevée).
+let _coupleEnAttente = null;
+
+// `valeurs` préremplit le formulaire (retour depuis la confirmation, puis
+// clic dans la matrice d'accouplement) : male_id, femelle_id, annee,
+// case_numero, notes.
+async function openAddCouple(valeurs = {}) {
   const pigeons = await apiFetch('/pigeons/');
   const males    = pigeons.filter(p => p.sexe === 'male');
   const femelles = pigeons.filter(p => p.sexe === 'femelle');
-  const annee    = new Date().getFullYear();
+  const annee    = valeurs.annee || new Date().getFullYear();
+  _matriculesFormulaire = new Map(pigeons.map(p => [p.id, p.matricule]));
+  _simulationCouple = null;
+
+  const option = (p, choisi) => `<option value="${p.id}" ${p.id === choisi ? 'selected' : ''}>
+    ${escHtml(p.matricule)}${p.couleur_plumage ? ' — ' + escHtml(p.couleur_plumage) : ''}</option>`;
 
   openModal(t('couples.add.modal_title'), `
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">${t('couples.add.male_label')}</label>
-        <select class="form-control" id="fc-male">
+        <select class="form-control" id="fc-male" onchange="simulerCoupleFormulaire()">
           <option value="">${t('couples.add.choose_male')}</option>
-          ${males.map(p => `<option value="${p.id}">${p.matricule}${p.couleur_plumage ? ' — ' + p.couleur_plumage : ''}</option>`).join('')}
+          ${males.map(p => option(p, valeurs.male_id)).join('')}
         </select>
       </div>
       <div class="form-group">
         <label class="form-label">${t('couples.add.femelle_label')}</label>
-        <select class="form-control" id="fc-femelle">
+        <select class="form-control" id="fc-femelle" onchange="simulerCoupleFormulaire()">
           <option value="">${t('couples.add.choose_femelle')}</option>
-          ${femelles.map(p => `<option value="${p.id}">${p.matricule}${p.couleur_plumage ? ' — ' + p.couleur_plumage : ''}</option>`).join('')}
+          ${femelles.map(p => option(p, valeurs.femelle_id)).join('')}
         </select>
       </div>
     </div>
+    <div id="fc-consang" style="margin:-4px 0 16px;"></div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">${t('couples.add.case_label')}</label>
-        <input type="text" class="form-control" id="fc-case" placeholder="${t('couples.add.case_placeholder')}">
+        <input type="text" class="form-control" id="fc-case" placeholder="${t('couples.add.case_placeholder')}"
+          value="${escHtml(valeurs.case_numero || '')}">
       </div>
       <div class="form-group">
         <label class="form-label">${t('couples.add.annee_label')}</label>
@@ -493,13 +529,44 @@ async function openAddCouple() {
     <div class="form-group">
       <label class="form-label">${t('couples.add.notes_label')}</label>
       <textarea class="form-control" id="fc-notes" rows="2"
-        placeholder="${t('couples.add.notes_placeholder')}"></textarea>
+        placeholder="${t('couples.add.notes_placeholder')}">${escHtml(valeurs.notes || '')}</textarea>
     </div>
     <div class="form-actions">
       <button class="btn btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
       <button class="btn btn-primary" onclick="saveCouple()">${t('couples.add.submit')}</button>
     </div>`);
   document.getElementById('modal').style.width = '600px';
+  simulerCoupleFormulaire();
+}
+
+// Lance (ou réutilise) la simulation du couple choisi.
+function simulationCouple(male_id, femelle_id) {
+  const s = _simulationCouple;
+  if (s && s.male_id === male_id && s.femelle_id === femelle_id) return s.promesse;
+  const promesse = fetchSimulationCouple(male_id, femelle_id);
+  _simulationCouple = { male_id, femelle_id, promesse };
+  return promesse;
+}
+
+// Bandeau de consanguinité des jeunes, dès que le mâle et la femelle sont choisis.
+async function simulerCoupleFormulaire() {
+  const zone = document.getElementById('fc-consang');
+  if (!zone) return;
+  const male_id    = document.getElementById('fc-male').value;
+  const femelle_id = document.getElementById('fc-femelle').value;
+  if (!male_id || !femelle_id) { zone.innerHTML = ''; return; }
+
+  zone.innerHTML = `<div style="font-size:12px; color:var(--text-light);">
+    ${t('consanguinite.calcul_en_cours')}</div>`;
+  const analyse = await simulationCouple(male_id, femelle_id);
+  // Ignore une réponse arrivée après un autre choix (ou la fermeture du formulaire).
+  const zoneActuelle = document.getElementById('fc-consang');
+  if (!zoneActuelle
+      || document.getElementById('fc-male').value !== male_id
+      || document.getElementById('fc-femelle').value !== femelle_id) return;
+  zoneActuelle.innerHTML = consangBlocFiche(analyse, {
+    titre: t('consanguinite.titre_jeunes'), liens: false, bandeau: true,
+  });
 }
 
 async function saveCouple() {
@@ -517,15 +584,50 @@ async function saveCouple() {
     notes:       document.getElementById('fc-notes').value.trim() || null,
   };
 
+  // Au niveau rouge, l'éleveur confirme en connaissance de cause (jamais bloquant).
+  const analyse = await simulationCouple(male_id, femelle_id);
+  if (analyse?.niveau === 'tres_elevee') {
+    confirmerCoupleConsanguin(data, analyse);
+    return;
+  }
+  await creerCouple(data);
+}
+
+function confirmerCoupleConsanguin(data, analyse) {
+  _coupleEnAttente = data;
+  const matricule = (id) => escHtml(_matriculesFormulaire.get(id) || '?');
+  openModal(t('couples.confirm_consang.titre'), `
+    <div style="font-size:15px; line-height:1.5;">
+      ${t('couples.confirm_consang.message', {
+        male: matricule(data.male_id),
+        femelle: matricule(data.femelle_id),
+        coefficient: fmtPourcent(analyse.coefficient),
+        niveau: t(`consanguinite.niveau.${analyse.niveau}`),
+      })}
+    </div>
+    ${consangBlocFiche(analyse, {
+      titre: t('consanguinite.titre_jeunes'), liens: false, bandeau: true, maxAncetres: 5,
+    })}
+    <div style="margin:16px 0 4px; font-weight:600;">${t('couples.confirm_consang.question')}</div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="openAddCouple(_coupleEnAttente)">
+        ${t('couples.confirm_consang.retour')}</button>
+      <button class="btn btn-danger" onclick="this.disabled = true; creerCouple(_coupleEnAttente)">
+        ${t('couples.confirm_consang.creer')}</button>
+    </div>`);
+}
+
+async function creerCouple(data) {
   try {
     await apiFetch('/couples/', { method: 'POST', body: JSON.stringify(data) });
 
     // Mettre les deux pigeons en statut reproducteur
     await Promise.all([
-      apiFetch(`/pigeons/${male_id}`,    { method: 'PUT', body: JSON.stringify({ statut: 'reproducteur' }) }),
-      apiFetch(`/pigeons/${femelle_id}`, { method: 'PUT', body: JSON.stringify({ statut: 'reproducteur' }) }),
+      apiFetch(`/pigeons/${data.male_id}`,    { method: 'PUT', body: JSON.stringify({ statut: 'reproducteur' }) }),
+      apiFetch(`/pigeons/${data.femelle_id}`, { method: 'PUT', body: JSON.stringify({ statut: 'reproducteur' }) }),
     ]);
 
+    _coupleEnAttente = null;
     showNotification(t('couples.add.msg.created'));
     closeModal();
     loadCouples();

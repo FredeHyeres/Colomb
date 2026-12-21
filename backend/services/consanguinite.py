@@ -141,6 +141,28 @@ class Genealogie:
             a_visiter.extend(x for x in self.parents(courant) if x is not None)
         return False
 
+    def lien(self, male: Optional[str], femelle: Optional[str]) -> Optional[str]:
+        """Lien de parenté direct entre les deux pigeons d'un couple envisagé :
+        « pere_fille », « mere_fils », « ancetre » (l'un figure plus haut dans
+        l'ascendance de l'autre), « freres » (mêmes père et mère),
+        « demi_freres » (un seul parent connu en commun), sinon None.
+        """
+        if not male or not femelle or male == femelle:
+            return None
+        parents_male, parents_femelle = self.parents(male), self.parents(femelle)
+        if parents_femelle[0] == male:
+            return "pere_fille"
+        if parents_male[1] == femelle:
+            return "mere_fils"
+        if self.est_ancetre(male, femelle) or self.est_ancetre(femelle, male):
+            return "ancetre"
+        communs = {x for x in parents_male if x} & {x for x in parents_femelle if x}
+        if len(communs) == 2:
+            return "freres"
+        if len(communs) == 1:
+            return "demi_freres"
+        return None
+
     # ── Profondeur généalogique (et détection des boucles) ────────────────
 
     def profondeur(self, pid: Optional[str]) -> int:

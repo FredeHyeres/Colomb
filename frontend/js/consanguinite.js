@@ -32,11 +32,26 @@ async function fetchConsanguinite(pigeonId) {
   }
 }
 
-function consangBadge(analyse) {
+// Consanguinité prévisionnelle des jeunes d'un couple (envisagé ou existant),
+// avec le lien direct entre les deux pigeons. En cas d'échec : { erreur }.
+async function fetchSimulationCouple(maleId, femelleId) {
+  try {
+    const params = new URLSearchParams({ male_id: maleId, femelle_id: femelleId });
+    return await apiFetch(`/couples/simulation?${params}`);
+  } catch (err) {
+    return { erreur: err.status === 409 ? 'boucle' : 'autre' };
+  }
+}
+
+// Pastille colorée du coefficient. `compact` : taille des pastilles des
+// tableaux (liste des couples), avec le niveau en infobulle.
+function consangBadge(analyse, { compact = false } = {}) {
   const c = consangCouleur(analyse.niveau);
-  return `<span title="${t('consanguinite.aide')}"
-    style="background:${c.bg}; color:${c.fg}; padding:4px 12px; border-radius:12px;
-      font-weight:700; font-size:13px; display:inline-block; cursor:help;">
+  const titre = compact ? t(`consanguinite.niveau.${analyse.niveau}`) : t('consanguinite.aide');
+  const taille = compact ? 'padding:2px 10px; font-size:12px;' : 'padding:4px 12px; font-size:13px;';
+  return `<span title="${titre}"
+    style="background:${c.bg}; color:${c.fg}; ${taille} border-radius:12px;
+      font-weight:700; display:inline-block; cursor:help; white-space:nowrap;">
     ${fmtPourcent(analyse.coefficient)}</span>`;
 }
 
@@ -84,14 +99,25 @@ function consangPastille(marqueur, taille = 20) {
     font-size:${Math.round(taille * 0.55)}px; line-height:1;">${marqueur.numero}</span>`;
 }
 
-// Bloc complet pour la fiche pigeon : badge, niveau, complétude,
-// avertissement éventuel et principaux ancêtres communs (cliquables).
-function consangBlocFiche(analyse, { maxAncetres = 3 } = {}) {
+// Bloc complet pour la fiche pigeon et les couples : badge, niveau,
+// complétude, avertissement éventuel, lien direct (couples) et principaux
+// ancêtres communs.
+//   titre    : intitulé du bloc (« Consanguinité des jeunes » pour un couple)
+//   liens    : ancêtres cliquables (faux dans un formulaire en cours de saisie)
+//   bandeau  : liseré et fond teintés de la couleur du niveau
+function consangBlocFiche(analyse, {
+  maxAncetres = 3,
+  titre = t('consanguinite.titre'),
+  liens = true,
+  bandeau = false,
+} = {}) {
+  const teinte = bandeau && analyse && !analyse.erreur ? consangCouleur(analyse.niveau).bg : null;
   const cadre = (contenu) => `
-    <div style="margin-top:12px; background:white; border-radius:8px; padding:12px;
-      border:1px solid var(--border);">
+    <div style="margin-top:12px; background:${teinte ? teinte + '14' : 'white'};
+      border-radius:8px; padding:12px; border:1px solid var(--border);
+      ${teinte ? `border-left:4px solid ${teinte};` : ''}">
       <div style="font-size:11px; color:var(--text-light); margin-bottom:8px;
-        text-transform:uppercase;">${t('consanguinite.titre')}</div>
+        text-transform:uppercase;">${titre}</div>
       ${contenu}
     </div>`;
 
@@ -109,9 +135,11 @@ function consangBlocFiche(analyse, { maxAncetres = 3 } = {}) {
   const listeAncetres = ancetres.length === 0
     ? `<span style="color:var(--text-light);">${t('consanguinite.aucun_ancetre_commun')}</span>`
     : visibles.map(a => `
-        <span style="cursor:pointer; color:var(--accent); font-weight:600;"
-          onclick="closeModal(); setTimeout(()=>openDetailPigeon('${a.id}'),150);">
-          ${escHtml(a.matricule || '?')}</span>
+        ${liens
+          ? `<span style="cursor:pointer; color:var(--accent); font-weight:600;"
+              onclick="closeModal(); setTimeout(()=>openDetailPigeon('${a.id}'),150);">
+              ${escHtml(a.matricule || '?')}</span>`
+          : `<strong>${escHtml(a.matricule || '?')}</strong>`}
         <span style="color:var(--text-light);">
           ${fmtPourcent(a.contribution)} · ${consangChemins(a.chemins)}</span>`
       ).join('<span style="color:var(--border); margin:0 6px;">|</span>')
@@ -128,6 +156,10 @@ function consangBlocFiche(analyse, { maxAncetres = 3 } = {}) {
     ${analyse.completude.fiable ? '' : `
       <div style="font-size:12px; color:#B9770E; margin-top:6px;">
         ⚠️ ${t('consanguinite.sous_estime')}</div>`}
+    ${analyse.lien ? `
+      <div style="font-size:13px; margin-top:8px;">
+        <span style="color:var(--text-light);">${t('consanguinite.lien_label')}</span>
+        <strong>${t(`consanguinite.lien.${analyse.lien}`)}</strong></div>` : ''}
     <div style="font-size:13px; margin-top:8px;">
       <span style="color:var(--text-light);">${t('consanguinite.ancetres_communs_label')}</span>
       ${listeAncetres}

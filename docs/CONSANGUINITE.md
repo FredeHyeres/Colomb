@@ -6,8 +6,8 @@
 |---|---|---|
 | 1 — Socle et coefficient d'un pigeon | `feat/consanguinite-socle` | fait (PR #4) |
 | 2 — Arbre pedigree | `feat/consanguinite-arbre` | fait (PR #5) |
-| 3 — PDF du pedigree | `feat/consanguinite-pdf` | fait |
-| 4 — Couples | — | à faire |
+| 3 — PDF du pedigree | `feat/consanguinite-pdf` | fait (PR #6) |
+| 4 — Couples | `feat/consanguinite-couples` | fait |
 | 5 — Matrice d'accouplement | — | à faire |
 | 6 — Ancêtres hors colombier | — | à faire |
 
@@ -59,6 +59,7 @@
 - **Ancêtres communs mis en évidence** : seuls ceux qui relient le père et la mère, donc qui contribuent à F(X). Un ancêtre répété d'un seul côté n'est pas marqué.
 - **Format** : pourcentage selon la langue, avec 2 décimales au plus (« 6,25 % », « 37,5 % », « 0 % »).
 - **Tests** : `backend/tests/test_consanguinite.py` avec pytest, ajouté à `requirements.txt` (application locale, image Docker unique).
+  `backend/tests/test_couples_simulation.py` (livrable 4) teste l'API des couples ; il a besoin de FastAPI et de la configuration de la base, donc il ne tourne que dans le conteneur et il est ignoré ailleurs : `docker exec -w /app colombo_backend python -m pytest`.
 - **Livraison** : une branche et une PR par livrable (`feat/consanguinite-…`), messages de commit conventionnels en français. Le backend est redémarré (`docker restart colombo_backend`) après chaque modification. Ce plan sera versionné dans `docs/` au premier livrable.
 - **Documentation** : `REGLES_METIER.md` est mis à jour à chaque livrable (nouvelles règles G4 et suivantes, puis C5 et suivantes).
 
@@ -85,9 +86,9 @@
 - **Acceptation** : le PDF d'Éclair montre 25 % et les marqueurs ; le PDF est généré en fr/nl/en.
 
 ### Livrable 4 — Couples
-- `GET /couples/simulation?male_id=&femelle_id=` renvoie le coefficient prévisionnel, le niveau et les ancêtres communs.
-- Formulaire de création : calcul dès que les deux pigeons sont choisis, bandeau coloré, confirmation au niveau rouge.
-- Colonne « Consanguinité des jeunes » dans la liste des couples, et bloc dédié dans le détail d'un couple.
+- `GET /couples/simulation?male_id=&femelle_id=` renvoie le coefficient prévisionnel, le niveau et les ancêtres communs, plus le lien direct entre les deux pigeons (père et fille, frère et sœur…).
+- Formulaire de création : calcul dès que les deux pigeons sont choisis, bandeau coloré, confirmation au niveau rouge. La confirmation permet de revenir au formulaire sans perdre la saisie.
+- Colonne « Consanguinité des jeunes » dans la liste des couples, et bloc dédié dans le détail d'un couple. Le coefficient de la liste est calculé par `GET /couples/` (champ `consanguinite`), en une seule lecture de la généalogie.
 - **Acceptation** : choisir Éclair × Comète affiche 37,5 % en rouge et demande confirmation ; Hermès × Zéphyr affiche 0 % sans confirmation ; les couples C3 et C4 de la démo affichent 25 % dans la liste.
 
 ### Livrable 5 — Matrice d'accouplement

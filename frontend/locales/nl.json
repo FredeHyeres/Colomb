@@ -1163,6 +1163,7 @@
       "case": "Hok",
       "male": "♂️ Man",
       "femelle": "♀️ Vrouw",
+      "consanguinite": "Inteelt van de jongen",
       "annee": "Jaar",
       "nichees": "Broedsels",
       "actions": "Acties"
@@ -1258,6 +1259,13 @@
       "deleted": "Koppel verwijderd",
       "nichee_delete_confirm": "Dit broedsel verwijderen?",
       "nichee_deleted": "Broedsel verwijderd"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Sterk ingeteeld koppel",
+      "message": "De jongen van <strong>{male} × {femelle}</strong> zouden een inteeltcoëfficiënt van <strong>{coefficient}</strong> hebben ({niveau}).",
+      "question": "Dit koppel toch aanmaken?",
+      "retour": "← Terug naar het formulier",
+      "creer": "Toch aanmaken"
     }
   },
   "calendrier": {
@@ -1495,7 +1503,17 @@
     },
     "chemins_tronques": "Onvolledige lijst (zeer diepe afstamming); de coëfficiënt blijft exact.",
     "erreur_boucle": "Berekening onmogelijk: de stamboom bevat een lus. Controleer vader en moeder.",
-    "erreur": "Coëfficiënt niet beschikbaar"
+    "erreur": "Coëfficiënt niet beschikbaar",
+    "titre_jeunes": "Inteelt van de jongen",
+    "lien_label": "Verwantschap:",
+    "lien": {
+      "pere_fille": "Vader en dochter",
+      "mere_fils": "Moeder en zoon",
+      "ancetre": "Rechtstreekse voorouder en afstammeling",
+      "freres": "Broer en zus",
+      "demi_freres": "Halfbroer en halfzus"
+    },
+    "calcul_en_cours": "Inteelt wordt berekend…"
   },
   "pedigree": {
     "titre": "🌳 Stamboom",
