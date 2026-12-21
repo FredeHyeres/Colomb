@@ -5,8 +5,8 @@
 | Livrable | Branche | État |
 |---|---|---|
 | 1 — Socle et coefficient d'un pigeon | `feat/consanguinite-socle` | fait (PR #4) |
-| 2 — Arbre pedigree | `feat/consanguinite-arbre` | fait |
-| 3 — PDF du pedigree | — | à faire |
+| 2 — Arbre pedigree | `feat/consanguinite-arbre` | fait (PR #5) |
+| 3 — PDF du pedigree | `feat/consanguinite-pdf` | fait |
 | 4 — Couples | — | à faire |
 | 5 — Matrice d'accouplement | — | à faire |
 | 6 — Ancêtres hors colombier | — | à faire |
@@ -80,7 +80,7 @@
 - **Acceptation** : sur Éclair, Sultan et Perle sont marqués et leurs contributions totalisent 25 % ; l'arbre s'affiche en nl et en en.
 
 ### Livrable 3 — PDF du pedigree
-- Coefficient et complétude dans l'en-tête, marqueurs numérotés sur les ancêtres communs, légende en bas de page.
+- Coefficient et complétude dans l'en-tête, marqueurs numérotés sur les ancêtres communs, légende des ancêtres communs. La légende occupe la colonne libre à droite de l'arbre plutôt que le bas de page, où l'arbre prend déjà toute la hauteur.
 - Traduction complète de `pedigree-pdf.js`.
 - **Acceptation** : le PDF d'Éclair montre 25 % et les marqueurs ; le PDF est généré en fr/nl/en.
 

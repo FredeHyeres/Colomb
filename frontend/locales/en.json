@@ -1516,6 +1516,21 @@
       "notation": "Path 2×3: the ancestor is in the 2nd generation on the father's side and the 3rd on the mother's side."
     }
   },
+  "pedigree_pdf": {
+    "generation": "Generating PDF...",
+    "telecharge": "PDF downloaded ✅",
+    "erreur": "PDF error: {message}",
+    "titre": "PEDIGREE",
+    "licence": "License: {numero}",
+    "genere_le": "Generated on {date}",
+    "performances": "Performances",
+    "sante": "Health",
+    "classement": "pos.{rang}",
+    "engages": "{count} entered",
+    "meilleure_perf": "Perf: {classement} {concours}",
+    "vaccin": "Vaccine: {produit}",
+    "visite": "Vet visit {date}"
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",

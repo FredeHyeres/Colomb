@@ -1516,6 +1516,21 @@
       "notation": "Pad 2×3: de voorouder staat in de 2e generatie langs vaderszijde en in de 3e langs moederszijde."
     }
   },
+  "pedigree_pdf": {
+    "generation": "PDF wordt gemaakt...",
+    "telecharge": "PDF gedownload ✅",
+    "erreur": "PDF-fout: {message}",
+    "titre": "STAMBOOM",
+    "licence": "Vergunning: {numero}",
+    "genere_le": "Gemaakt op {date}",
+    "performances": "Prestaties",
+    "sante": "Gezondheid",
+    "classement": "pl.{rang}",
+    "engages": "{count} ingekorfd",
+    "meilleure_perf": "Prest.: {classement} {concours}",
+    "vaccin": "Vaccin: {produit}",
+    "visite": "Dierenarts {date}"
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",

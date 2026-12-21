@@ -1516,6 +1516,21 @@
       "notation": "Chemin 2×3 : l'ancêtre est en 2e génération du côté du père et en 3e du côté de la mère."
     }
   },
+  "pedigree_pdf": {
+    "generation": "Génération du PDF...",
+    "telecharge": "PDF téléchargé ✅",
+    "erreur": "Erreur PDF : {message}",
+    "titre": "PEDIGREE",
+    "licence": "Licence : {numero}",
+    "genere_le": "Généré le {date}",
+    "performances": "Performances",
+    "sante": "Santé",
+    "classement": "cl.{rang}",
+    "engages": "{count} eng.",
+    "meilleure_perf": "Perf : {classement} {concours}",
+    "vaccin": "Vaccin : {produit}",
+    "visite": "Visite {date}"
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",
