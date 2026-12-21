@@ -2,7 +2,7 @@
 
 > Document de référence extrait du code source.  
 > Toute nouvelle fonctionnalité doit être vérifiée par rapport à ces règles.  
-> Dernière mise à jour : 2026-05-30
+> Dernière mise à jour : 2026-12-20
 
 ---
 
@@ -31,6 +31,12 @@
 | G1 | Le **père** doit obligatoirement être un **mâle** | `routers/pigeons.py` |
 | G2 | La **mère** doit obligatoirement être une **femelle** | `routers/pigeons.py` |
 | G3 | Arbre pedigree affiché sur **4 générations maximum** (limite récursion) | `routers/pigeons.py` |
+| G4 | **Pas de boucle généalogique** : un pigeon ne peut avoir pour père ou mère ni lui-même ni l'un de ses descendants → 400 | `routers/pigeons.py` |
+| G5 | **Coefficient de consanguinité (Wright)** F = parenté entre le père et la mère, calculé à la volée sur **toute l'ascendance connue** (rien n'est stocké). Un ancêtre inconnu compte comme non apparenté : F est un minimum | `services/consanguinite.py` |
+| G6 | Niveaux d'alerte, bornes basses incluses : **faible** < 6,25 % · **modérée** 6,25–12,5 % · **élevée** 12,5–25 % · **très élevée** ≥ 25 %. Repères : cousins germains 6,25 %, demi-frère × demi-sœur 12,5 %, frère × sœur ou père × fille 25 % | `services/consanguinite.py` |
+| G7 | **Complétude** du pedigree mesurée sur 3 générations d'ascendants (14 positions) ; sous **50 %**, le coefficient est signalé comme probablement sous-estimé | `services/consanguinite.py` |
+| G8 | **Ancêtres communs** (chemins de Wright) : seuls ceux qui relient le père et la mère ; chaque chemin est noté « génération côté père × génération côté mère » (le père et la mère sont en génération 1). Liste plafonnée sur les ascendances très profondes, le coefficient restant exact | `services/consanguinite.py` |
+| G9 | Une boucle déjà présente dans l'ascendance d'un pigeon rend son coefficient incalculable → 409 | `routers/pigeons.py` |
 
 ---
 

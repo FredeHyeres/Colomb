@@ -1476,6 +1476,27 @@
       }
     }
   },
+  "consanguinite": {
+    "titre": "Inbreeding",
+    "aide": "Wright's coefficient: probability that both copies of a gene come from the same ancestor. An unknown ancestor counts as unrelated.",
+    "niveau": {
+      "faible": "Low",
+      "moderee": "Moderate",
+      "elevee": "High",
+      "tres_elevee": "Very high"
+    },
+    "completude": "Pedigree {pourcentage} known ({connus}/{total})",
+    "sous_estime": "Incomplete ancestry: coefficient probably underestimated",
+    "ancetres_communs_label": "Common ancestors:",
+    "aucun_ancetre_commun": "no known common ancestor",
+    "autres": {
+      "one": "+ {count} more",
+      "other": "+ {count} more"
+    },
+    "chemins_tronques": "Partial list (very deep ancestry); the coefficient remains exact.",
+    "erreur_boucle": "Cannot compute: the pedigree contains a loop. Check the father and mother.",
+    "erreur": "Coefficient unavailable"
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",

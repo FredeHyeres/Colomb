@@ -393,11 +393,12 @@ function reinitialiserFiltres() {
 
 // ===== DETAIL PIGEON =====
 async function openDetailPigeon(id) {
-  const [p, perfs, sante, lignees] = await Promise.all([
+  const [p, perfs, sante, lignees, consang] = await Promise.all([
     apiFetch(`/pigeons/${id}`),
     apiFetch(`/performances/pigeon/${id}`),
     apiFetch(`/sante/pigeon/${id}`),
     apiFetch('/lignees/'),
+    fetchConsanguinite(id),
   ]);
   const lignee = lignees.find(l => l.id === p.lignee_id);
 
@@ -517,7 +518,8 @@ async function openDetailPigeon(id) {
             : t('pigeons.detail.unknown_female')}
         </div>
       </div>
-    </div>`);
+    </div>
+    ${consangBlocFiche(consang)}`);
 
   // ── Section performances ──────────────────────────────────────────────────
   const sectionPerfs = section(`
