@@ -1273,7 +1273,7 @@
       "bouton": "🧬 Mating matrix",
       "titre": "🧬 Mating matrix",
       "retour": "← Back to pairs",
-      "intro": "Offspring inbreeding for every male × female pair (lost and deceased pigeons excluded). Click a cell to form the pair.",
+      "intro": "Offspring inbreeding for every male × female pair (lost and deceased pigeons and ancestors outside the loft excluded). Click a cell to form the pair.",
       "reproducteurs": "Breeders only",
       "compte": "{males} males × {femelles} females",
       "coin_aide": "Males in rows, females in columns",
@@ -1484,7 +1484,7 @@
         "mise": "Stake",
         "eligible": "Eligible"
       },
-      "footer": "Printed on {date} — Colombophilie V3",
+      "footer": "Printed on {date} — Colombophilie V4",
       "error": "Error generating the sheet"
     },
     "stats_as": {
