@@ -50,3 +50,12 @@ class ConsanguiniteResponse(BaseModel):
             ],
             chemins_tronques=analyse.chemins_tronques,
         )
+
+
+# Lien direct entre le mâle et la femelle d'un couple (cf. Genealogie.lien).
+LienParente = Literal["pere_fille", "mere_fils", "ancetre", "freres", "demi_freres"]
+
+
+class SimulationCoupleResponse(ConsanguiniteResponse):
+    """Consanguinité prévisionnelle des jeunes d'un couple envisagé."""
+    lien: Optional[LienParente] = None

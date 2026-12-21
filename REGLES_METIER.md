@@ -39,6 +39,7 @@
 | G9 | Une boucle déjà présente dans l'ascendance d'un pigeon rend son coefficient incalculable → 409 | `routers/pigeons.py` |
 | G10 | **Arbre pedigree** : en tête, le coefficient, son niveau et la complétude. Chaque ancêtre commun porte un **numéro** (par contribution décroissante) et une **couleur**, identiques à chaque occurrence dans l'arbre. Sous l'arbre, la liste des ancêtres communs (chemins, contribution, total = coefficient) inclut ceux situés au-delà des 4 générations affichées | `frontend/js/pedigree.js` |
 | G11 | **PDF du pedigree** : coefficient, niveau et complétude dans l'en-tête ; ancêtres communs encadrés et numérotés comme à l'écran ; légende dans la colonne de droite (15 ancêtres au plus, puis « + n autres », total = coefficient). Textes en fr/nl/en, police standard du PDF | `frontend/js/pedigree-pdf.js` |
+| G12 | **Couples** : dès que le mâle et la femelle sont choisis, le formulaire affiche la consanguinité prévisionnelle des jeunes, son niveau, le **lien direct** (père et fille, mère et fils, ancêtre direct, frère et sœur, demi-frère et demi-sœur) et les ancêtres communs. Au niveau **très élevé**, une confirmation est demandée ; la création n'est jamais bloquée. La liste des couples et le détail d'un couple affichent le même coefficient | `routers/couples.py`, `frontend/js/couples.js` |
 
 ---
 

@@ -233,6 +233,36 @@ def test_est_ancetre_tolere_une_boucle_existante():
     assert g.est_ancetre("A", "A") is True
 
 
+# ── Lien direct entre le mâle et la femelle d'un couple ──────────────────────
+
+@pytest.mark.parametrize("male, femelle, attendu", [
+    ("Eclair", "Comete", "freres"),
+    ("Champion", "Comete", "pere_fille"),
+    ("Eclair", "Diamant", "mere_fils"),
+    ("Sultan", "Comete", "ancetre"),      # grand-père × petite-fille
+    ("Eclair", "Perle", "ancetre"),       # petit-fils × grand-mère
+    ("Champion", "Diamant", "freres"),
+    ("Aquilon", "Comete", None),
+    ("Eclair", None, None),
+    ("Eclair", "Eclair", None),
+])
+def test_lien(male, femelle, attendu):
+    assert demo().lien(male, femelle) == attendu
+
+
+def test_lien_demi_freres():
+    g = genealogie(A=("P", "M1"), B=("P", "M2"), C=("P2", "M1"), D=("P", None), E=("P", None))
+    assert g.lien("A", "B") == "demi_freres"
+    assert g.lien("A", "C") == "demi_freres"
+    # Mère inconnue des deux côtés : seul le père est un parent commun connu.
+    assert g.lien("D", "E") == "demi_freres"
+
+
+def test_lien_tolere_une_boucle_existante():
+    g = Genealogie({"A": ("B", None), "B": ("A", None), "C": (None, None)})
+    assert g.lien("C", "A") is None
+
+
 # ── Niveaux d'alerte ─────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("coefficient, attendu", [

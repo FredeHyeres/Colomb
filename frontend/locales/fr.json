@@ -1163,6 +1163,7 @@
       "case": "Case",
       "male": "♂️ Mâle",
       "femelle": "♀️ Femelle",
+      "consanguinite": "Consanguinité des jeunes",
       "annee": "Année",
       "nichees": "Nichées",
       "actions": "Actions"
@@ -1258,6 +1259,13 @@
       "deleted": "Couple supprimé",
       "nichee_delete_confirm": "Supprimer cette nichée ?",
       "nichee_deleted": "Nichée supprimée"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Couple très consanguin",
+      "message": "Les jeunes de <strong>{male} × {femelle}</strong> auraient un coefficient de consanguinité de <strong>{coefficient}</strong> ({niveau}).",
+      "question": "Créer ce couple quand même ?",
+      "retour": "← Revenir au formulaire",
+      "creer": "Créer quand même"
     }
   },
   "calendrier": {
@@ -1495,7 +1503,17 @@
     },
     "chemins_tronques": "Liste partielle (ascendance très profonde) ; le coefficient reste exact.",
     "erreur_boucle": "Calcul impossible : la généalogie contient une boucle. Vérifiez le père et la mère.",
-    "erreur": "Coefficient indisponible"
+    "erreur": "Coefficient indisponible",
+    "titre_jeunes": "Consanguinité des jeunes",
+    "lien_label": "Lien :",
+    "lien": {
+      "pere_fille": "Père et fille",
+      "mere_fils": "Mère et fils",
+      "ancetre": "Ancêtre direct et descendant",
+      "freres": "Frère et sœur",
+      "demi_freres": "Demi-frère et demi-sœur"
+    },
+    "calcul_en_cours": "Calcul de la consanguinité…"
   },
   "pedigree": {
     "titre": "🌳 Arbre généalogique",

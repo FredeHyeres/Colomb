@@ -11,6 +11,12 @@ from database import get_db
 from models.couple import Couple
 from models.nichee import Nichee
 from models.pigeon import Pigeon, Sexe, Statut
+from schemas.consanguinite import SimulationCoupleResponse
+from services.consanguinite import (
+    CycleGenealogique,
+    charger_genealogie,
+    niveau_alerte,
+)
 
 router = APIRouter(tags=["Couples"])
 
@@ -65,8 +71,19 @@ def _nichee_dict(n):
     }
 
 
-def _couple_dict(c):
-    return {
+def _consanguinite_jeunes(c, genealogie):
+    """Coefficient prévisionnel des jeunes du couple (liste des couples)."""
+    if not (genealogie.contient(c.male_id) and genealogie.contient(c.femelle_id)):
+        return None
+    try:
+        coefficient = genealogie.parente(c.male_id, c.femelle_id)
+    except CycleGenealogique:
+        return {"erreur": "boucle"}
+    return {"coefficient": coefficient, "niveau": niveau_alerte(coefficient)}
+
+
+def _couple_dict(c, genealogie=None):
+    d = {
         "id": c.id,
         "male_id": c.male_id,
         "femelle_id": c.femelle_id,
@@ -79,6 +96,9 @@ def _couple_dict(c):
         "nichees": [_nichee_dict(n) for n in sorted(c.nichees, key=lambda n: n.date_ponte or date_type.min)],
         "nb_nichees": len(c.nichees),
     }
+    if genealogie is not None:
+        d["consanguinite"] = _consanguinite_jeunes(c, genealogie)
+    return d
 
 
 async def _load_couple(couple_id: str, db: AsyncSession):
@@ -113,7 +133,37 @@ async def get_couples(
     if actif is not None:
         query = query.where(Couple.actif == actif)
     result = await db.execute(query)
-    return [_couple_dict(c) for c in result.scalars().all()]
+    couples = result.scalars().all()
+    genealogie = await charger_genealogie(db)
+    return [_couple_dict(c, genealogie) for c in couples]
+
+
+# Déclarée avant /couples/{couple_id}, qui capterait sinon « simulation ».
+@router.get("/couples/simulation", response_model=SimulationCoupleResponse)
+async def simuler_couple(
+    male_id: str = Query(...),
+    femelle_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Consanguinité prévisionnelle (Wright) des jeunes d'un couple envisagé,
+    avec le lien direct entre les deux pigeons. Simple information : la
+    création d'un couple n'est jamais bloquée."""
+    genealogie = await charger_genealogie(db)
+    if not genealogie.contient(male_id):
+        raise HTTPException(status_code=404, detail="Mâle introuvable")
+    if not genealogie.contient(femelle_id):
+        raise HTTPException(status_code=404, detail="Femelle introuvable")
+    try:
+        analyse = genealogie.analyser_accouplement(male_id, femelle_id)
+    except CycleGenealogique as e:
+        matricule = genealogie.matricules.get(e.pigeon_id, e.pigeon_id)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Boucle généalogique autour de {matricule} : corrigez son père ou sa mère",
+        )
+    reponse = SimulationCoupleResponse.depuis_analyse(analyse)
+    reponse.lien = genealogie.lien(male_id, femelle_id)
+    return reponse
 
 
 @router.get("/couples/{couple_id}")

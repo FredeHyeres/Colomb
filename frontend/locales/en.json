@@ -1163,6 +1163,7 @@
       "case": "Box",
       "male": "♂️ Male",
       "femelle": "♀️ Female",
+      "consanguinite": "Offspring inbreeding",
       "annee": "Year",
       "nichees": "Clutches",
       "actions": "Actions"
@@ -1258,6 +1259,13 @@
       "deleted": "Pair deleted",
       "nichee_delete_confirm": "Delete this clutch?",
       "nichee_deleted": "Clutch deleted"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Highly inbred pair",
+      "message": "The offspring of <strong>{male} × {femelle}</strong> would have an inbreeding coefficient of <strong>{coefficient}</strong> ({niveau}).",
+      "question": "Create this pair anyway?",
+      "retour": "← Back to the form",
+      "creer": "Create anyway"
     }
   },
   "calendrier": {
@@ -1495,7 +1503,17 @@
     },
     "chemins_tronques": "Partial list (very deep ancestry); the coefficient remains exact.",
     "erreur_boucle": "Cannot compute: the pedigree contains a loop. Check the father and mother.",
-    "erreur": "Coefficient unavailable"
+    "erreur": "Coefficient unavailable",
+    "titre_jeunes": "Offspring inbreeding",
+    "lien_label": "Relationship:",
+    "lien": {
+      "pere_fille": "Father and daughter",
+      "mere_fils": "Mother and son",
+      "ancetre": "Direct ancestor and descendant",
+      "freres": "Brother and sister",
+      "demi_freres": "Half-brother and half-sister"
+    },
+    "calcul_en_cours": "Calculating inbreeding…"
   },
   "pedigree": {
     "titre": "🌳 Pedigree",
