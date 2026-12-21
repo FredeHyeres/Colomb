@@ -59,3 +59,32 @@ LienParente = Literal["pere_fille", "mere_fils", "ancetre", "freres", "demi_frer
 class SimulationCoupleResponse(ConsanguiniteResponse):
     """Consanguinité prévisionnelle des jeunes d'un couple envisagé."""
     lien: Optional[LienParente] = None
+
+
+# ── Matrice d'accouplement ────────────────────────────────────────────────────
+
+class PigeonMatrice(BaseModel):
+    id: str
+    matricule: str
+    statut: Optional[str] = None
+    couleur_plumage: Optional[str] = None
+
+
+class CelluleMatrice(BaseModel):
+    """Jeunes d'une paire mâle × femelle. Sur une boucle généalogique, seul
+    `erreur` est renseigné."""
+    coefficient: Optional[float] = None
+    niveau: Optional[NiveauConsanguinite] = None
+    # Pedigree des jeunes connu à 50 % au moins (sinon F est probablement
+    # sous-estimé).
+    fiable: Optional[bool] = None
+    # Couple actif déjà formé par cette paire.
+    couple_id: Optional[str] = None
+    erreur: Optional[Literal["boucle"]] = None
+
+
+class MatriceAccouplementResponse(BaseModel):
+    males: List[PigeonMatrice]
+    femelles: List[PigeonMatrice]
+    # cellules[i][j] : jeunes de males[i] × femelles[j]
+    cellules: List[List[CelluleMatrice]]

@@ -12,6 +12,7 @@ async function loadCouples() {
 
   if (couples.length === 0) {
     content.innerHTML = `
+      ${boutonMatriceCouples()}
       <div class="empty-state">
         <div class="empty-state-icon">💑</div>
         <div class="empty-state-text">${t('couples.empty.title')}</div>
@@ -21,6 +22,7 @@ async function loadCouples() {
   }
 
   content.innerHTML = `
+    ${boutonMatriceCouples()}
     ${actifs.length > 0 ? `
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title">${t('couples.active_section', { count: actifs.length })}</div>
@@ -473,6 +475,171 @@ async function saveJeuneFromNichee(coupleId) {
   }
 }
 
+// ── Matrice d'accouplement ────────────────────────────────────────────────────
+// Consanguinité des jeunes pour chaque paire mâle × femelle (GET /couples/matrice).
+// Un clic sur une case ouvre le formulaire prérempli, ou le détail du couple
+// si la paire forme déjà un couple actif.
+
+function boutonMatriceCouples() {
+  return `
+    <div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
+      <button class="btn btn-secondary" onclick="openMatriceAccouplement()">
+        ${t('couples.matrice.bouton')}</button>
+    </div>`;
+}
+
+// Recharge la vue affichée de l'écran Couples : la matrice si elle est
+// ouverte (couple formé ou modifié depuis une case), sinon la liste.
+function rechargerVueCouples() {
+  if (document.getElementById('matrice-zone')) chargerMatrice();
+  else loadCouples();
+}
+
+function openMatriceAccouplement() {
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;
+        gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+        <div class="card-title" style="margin-bottom:0;">${t('couples.matrice.titre')}</div>
+        <button class="btn btn-secondary" style="font-size:12px; padding:6px 12px;"
+          onclick="loadCouples()">${t('couples.matrice.retour')}</button>
+      </div>
+      <div style="font-size:13px; color:var(--text-light); margin-bottom:12px;">
+        ${t('couples.matrice.intro')}</div>
+      <div style="display:flex; justify-content:space-between; align-items:center;
+        gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+          <input type="checkbox" id="matrice-reproducteurs" onchange="chargerMatrice()">
+          ${t('couples.matrice.reproducteurs')}
+        </label>
+        ${legendeMatrice()}
+      </div>
+      <div id="matrice-zone"></div>
+    </div>`;
+  chargerMatrice();
+}
+
+function legendeMatrice() {
+  const carre = (style) => `<span style="width:12px; height:12px; border-radius:3px;
+    flex-shrink:0; ${style}"></span>`;
+  const niveaux = Object.keys(CONSANG_COULEURS).map(niveau => `
+    <span style="display:inline-flex; align-items:center; gap:4px;">
+      ${carre(`background:${consangCouleur(niveau).bg};`)}
+      ${t(`consanguinite.niveau.${niveau}`)}</span>`).join('');
+  return `
+    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+      font-size:12px; color:var(--text-light);">
+      ${niveaux}
+      <span><strong>?</strong> ${t('couples.matrice.legende_sous_estime')}</span>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        ${carre('background:#BDC3C7; box-shadow:inset 0 0 0 2px rgba(0,0,0,0.55);')}
+        ${t('couples.matrice.legende_couple')}</span>
+    </div>`;
+}
+
+// Numéro du dernier chargement : une réponse plus ancienne est ignorée.
+let _matriceChargement = 0;
+
+async function chargerMatrice() {
+  const zone = document.getElementById('matrice-zone');
+  if (!zone) return;
+  const reproducteurs = document.getElementById('matrice-reproducteurs')?.checked || false;
+  const chargement = ++_matriceChargement;
+  // Garde la position de défilement après un rechargement (couple créé).
+  const ancien = zone.querySelector('.matrice-container');
+  const defilement = ancien ? [ancien.scrollLeft, ancien.scrollTop] : null;
+  if (!ancien) {
+    zone.innerHTML = `<div style="font-size:13px; color:var(--text-light);">
+      ${t('consanguinite.calcul_en_cours')}</div>`;
+  }
+
+  let matrice = null;
+  try {
+    matrice = await apiFetch(`/couples/matrice?reproducteurs=${reproducteurs}`);
+  } catch (err) {
+    console.error(err);
+  }
+  const zoneActuelle = document.getElementById('matrice-zone');
+  if (!zoneActuelle || chargement !== _matriceChargement) return;
+  zoneActuelle.innerHTML = matrice
+    ? renderMatrice(matrice, reproducteurs)
+    : `<div style="font-size:13px; color:#C0392B;">⚠️ ${t('couples.matrice.erreur')}</div>`;
+  const nouveau = zoneActuelle.querySelector('.matrice-container');
+  if (nouveau && defilement) [nouveau.scrollLeft, nouveau.scrollTop] = defilement;
+}
+
+function renderMatrice({ males, femelles, cellules }, reproducteurs) {
+  if (males.length === 0 || femelles.length === 0) {
+    return `<div class="empty-state" style="padding:24px;">
+      <div class="empty-state-sub">${t(reproducteurs
+        ? 'couples.matrice.vide_reproducteurs'
+        : 'couples.matrice.vide')}</div></div>`;
+  }
+  const infobulle = (p) => escHtml([
+    p.matricule,
+    p.statut ? t(`status.${p.statut}`) : null,
+    p.couleur_plumage,
+  ].filter(Boolean).join(' · '));
+
+  return `
+    <div style="font-size:12px; color:var(--text-light); margin-bottom:6px;">
+      ${t('couples.matrice.compte', { males: males.length, femelles: femelles.length })}</div>
+    <div class="matrice-container">
+      <table class="matrice-accouplement">
+        <thead>
+          <tr>
+            <th class="matrice-coin" title="${t('couples.matrice.coin_aide')}">♂ \\ ♀</th>
+            ${femelles.map(f => `
+              <th title="${infobulle(f)}"><span class="matrice-femelle">${escHtml(f.matricule)}</span></th>`
+            ).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${males.map((m, i) => `
+            <tr>
+              <th class="matrice-ligne" title="${infobulle(m)}">${escHtml(m.matricule)}</th>
+              ${femelles.map((f, j) => `<td>${caseMatrice(m, f, cellules[i][j])}</td>`).join('')}
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function caseMatrice(male, femelle, cellule) {
+  const paire = `${male.matricule} × ${femelle.matricule}`;
+  const donnees = `data-male="${male.id}" data-femelle="${femelle.id}"`
+    + (cellule.couple_id ? ` data-couple="${cellule.couple_id}"` : '');
+  const action = t(cellule.couple_id ? 'couples.matrice.case_couple' : 'couples.matrice.case_former');
+  const classeCouple = cellule.couple_id ? ' matrice-couple' : '';
+
+  if (cellule.erreur) {
+    const titre = [paire, t('consanguinite.erreur_boucle'), action].join('\n');
+    return `<button class="matrice-case matrice-boucle${classeCouple}" ${donnees}
+      title="${escHtml(titre)}" onclick="clicCaseMatrice(this)">⚠️</button>`;
+  }
+  const couleur = consangCouleur(cellule.niveau);
+  const titre = [
+    t('couples.matrice.case_titre', {
+      paire,
+      coefficient: fmtPourcent(cellule.coefficient),
+      niveau: t(`consanguinite.niveau.${cellule.niveau}`),
+    }),
+    cellule.fiable ? null : t('consanguinite.sous_estime'),
+    action,
+  ].filter(Boolean).join('\n');
+  return `<button class="matrice-case${classeCouple}" ${donnees}
+    style="background:${couleur.bg}; color:${couleur.fg};"
+    title="${escHtml(titre)}" onclick="clicCaseMatrice(this)">${fmtPourcent(cellule.coefficient)}${
+      cellule.fiable ? '' : '<sup>?</sup>'}</button>`;
+}
+
+function clicCaseMatrice(bouton) {
+  const { male, femelle, couple } = bouton.dataset;
+  if (couple) openDetailCouple(couple);
+  else openAddCouple({ male_id: male, femelle_id: femelle });
+}
+
+
 // ── Formulaire ajout couple ───────────────────────────────────────────────────
 
 // Simulation en cours ou affichée dans le formulaire : { male_id, femelle_id, promesse }.
@@ -630,7 +797,7 @@ async function creerCouple(data) {
     _coupleEnAttente = null;
     showNotification(t('couples.add.msg.created'));
     closeModal();
-    loadCouples();
+    rechargerVueCouples();
   } catch (err) {
     console.error(err);
   }
@@ -700,7 +867,7 @@ function dissolveCouple(id, label) {
       await apiFetch(`/couples/${id}/dissoudre`, { method: 'PATCH' });
       showNotification(t('couples.msg.dissolved'));
       closeModal();
-      loadCouples();
+      rechargerVueCouples();
     } catch (err) {
       console.error(err);
     }
@@ -713,7 +880,7 @@ function deleteCouple(id, label) {
       await apiFetch(`/couples/${id}`, { method: 'DELETE' });
       showNotification(t('couples.msg.deleted'));
       closeModal();
-      loadCouples();
+      rechargerVueCouples();
     } catch (err) {
       console.error(err);
     }

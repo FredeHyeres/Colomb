@@ -1266,6 +1266,23 @@
       "question": "Dit koppel toch aanmaken?",
       "retour": "← Terug naar het formulier",
       "creer": "Toch aanmaken"
+    },
+    "matrice": {
+      "bouton": "🧬 Koppelingsmatrix",
+      "titre": "🧬 Koppelingsmatrix",
+      "retour": "← Terug naar de koppels",
+      "intro": "Inteelt van de jongen voor elk paar man × vrouw (verloren en overleden duiven uitgesloten). Klik op een vakje om het koppel te vormen.",
+      "reproducteurs": "Alleen kweekduiven",
+      "compte": "{males} mannen × {femelles} vrouwen",
+      "coin_aide": "Mannen in rijen, vrouwen in kolommen",
+      "legende_sous_estime": "stamboom weinig bekend, coëfficiënt waarschijnlijk onderschat",
+      "legende_couple": "bestaand koppel",
+      "case_titre": "{paire}: {coefficient} ({niveau})",
+      "case_former": "Klik om dit koppel te vormen",
+      "case_couple": "Bestaand koppel: klik voor de details",
+      "vide": "Geen paar mogelijk: er is minstens één man en één vrouw nodig.",
+      "vide_reproducteurs": "Geen paar mogelijk onder de kweekduiven.",
+      "erreur": "De koppelingsmatrix kon niet worden geladen."
     }
   },
   "calendrier": {

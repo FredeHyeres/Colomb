@@ -299,6 +299,96 @@ td {
 
 tr:hover td { background: var(--bg); }
 
+/* ===== MATRICE D'ACCOUPLEMENT (consanguinité) ===== */
+.matrice-container {
+  /* Le tableau défile dans son cadre au lieu d'élargir la page
+     (.main, élément flex, s'étirerait à sa largeur). */
+  contain: inline-size;
+  overflow: auto;
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.matrice-accouplement {
+  width: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.matrice-accouplement th,
+.matrice-accouplement td {
+  padding: 3px;
+  border-bottom: 1px solid var(--border);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.matrice-accouplement thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
+  vertical-align: bottom;
+  text-align: center;
+}
+
+.matrice-accouplement th.matrice-ligne {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg-card);
+  padding: 3px 10px;
+  border-right: 2px solid var(--border);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.matrice-accouplement thead th.matrice-coin {
+  left: 0;
+  z-index: 3;
+  border-right: 2px solid var(--border);
+  font-size: 14px;
+  color: var(--text-light);
+}
+
+.matrice-accouplement .matrice-femelle {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  padding: 4px 0;
+}
+
+.matrice-accouplement tr:hover td { background: transparent; }
+
+.matrice-case {
+  width: 62px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.matrice-case:hover,
+.matrice-case:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.matrice-case.matrice-couple { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.55); }
+
+.matrice-case.matrice-boucle {
+  background: var(--bg);
+  color: var(--text-light);
+}
+
+.matrice-case sup { font-size: 10px; margin-left: 1px; }
+
 tr:last-child td { border-bottom: none; }
 
 /* ===== BADGES ===== */

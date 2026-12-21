@@ -101,3 +101,75 @@ def test_consanguinite_jeunes_pour_la_liste():
     }
     assert couples._consanguinite_jeunes(couple("Fantome", "Zephyr"), g) is None
     assert couples._consanguinite_jeunes(couple("Boucle1", "Boucle2"), g) == {"erreur": "boucle"}
+
+
+# ── Matrice d'accouplement ────────────────────────────────────────────────────
+
+from models.pigeon import Sexe, Statut  # noqa: E402  (après le skip hors Docker)
+
+
+def candidat(nom, sexe, statut=Statut.reproducteur):
+    return SimpleNamespace(
+        id=nom, matricule=nom.upper(), sexe=sexe, statut=statut, couleur_plumage=None,
+    )
+
+
+@pytest.fixture
+def matrice(client, monkeypatch):
+    """Client dont la base propose 3 mâles, 3 femelles et un couple actif.
+    `appels` garde la valeur du filtre « reproducteurs seulement »."""
+    appels = []
+
+    async def candidats(db, reproducteurs):
+        appels.append(reproducteurs)
+        males = [candidat(n, Sexe.male) for n in ("Eclair", "Hermes", "Boucle1")]
+        femelles = [candidat(n, Sexe.femelle) for n in ("Comete", "Zephyr", "Boucle2")]
+        return males, femelles
+
+    async def couples_actifs(db):
+        return {("Hermes", "Zephyr"): "couple-hz"}
+
+    monkeypatch.setattr(couples, "_candidats_matrice", candidats)
+    monkeypatch.setattr(couples, "_couples_actifs", couples_actifs)
+    return client, appels
+
+
+def test_matrice_forme(matrice):
+    client, appels = matrice
+    r = client.get("/couples/matrice")
+    assert r.status_code == 200  # et non capté par /couples/{couple_id}
+    corps = r.json()
+    assert [m["matricule"] for m in corps["males"]] == ["ECLAIR", "HERMES", "BOUCLE1"]
+    assert [f["matricule"] for f in corps["femelles"]] == ["COMETE", "ZEPHYR", "BOUCLE2"]
+    assert corps["males"][0]["statut"] == "reproducteur"
+    assert len(corps["cellules"]) == 3 and all(len(ligne) == 3 for ligne in corps["cellules"])
+    assert appels == [False]
+
+
+def test_matrice_cellules(matrice):
+    client, _ = matrice
+    cellules = client.get("/couples/matrice").json()["cellules"]
+    eclair_comete = cellules[0][0]
+    assert eclair_comete["coefficient"] == pytest.approx(0.375)
+    assert eclair_comete["niveau"] == "tres_elevee"
+    assert eclair_comete["fiable"] is True
+    assert "couple_id" not in eclair_comete
+    # Hermès et Zéphyr sans ascendance : pedigree des jeunes connu à 2/14.
+    assert cellules[1][1] == {
+        "coefficient": 0, "niveau": "faible", "fiable": False, "couple_id": "couple-hz",
+    }
+    # Une boucle ne touche que les paires qui la contiennent.
+    assert cellules[2][2] == {"erreur": "boucle"}
+    assert cellules[2][1]["erreur"] == "boucle"
+    assert cellules[1][2] == {"erreur": "boucle"}
+    assert cellules[0][1]["niveau"] == "faible"
+
+
+def test_matrice_filtre_reproducteurs(matrice):
+    client, appels = matrice
+    assert client.get("/couples/matrice", params={"reproducteurs": "true"}).status_code == 200
+    assert appels == [True]
+
+
+def test_matrice_statuts_exclus():
+    assert set(couples.STATUTS_HORS_MATRICE) == {Statut.perdu, Statut.decede}
