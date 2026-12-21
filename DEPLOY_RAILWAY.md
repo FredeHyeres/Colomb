@@ -81,7 +81,10 @@ et isolation des données par schéma PostgreSQL.
 
 5. **Redémarrages suivants** : `demo_init.py` détecte que chaque schéma est
    déjà seedé (`COUNT(*)` sur `feed_ingredients`) et passe directement
-   (⏭️). Aucune donnée n'est re-seedée.
+   (⏭️). Aucune donnée n'est re-seedée. Il ajoute seulement au type
+   `statut` de chaque schéma la valeur `ancetre` (ancêtre hors colombier,
+   consanguinité) si elle manque, car `create_all` ne modifie pas un type
+   enum existant.
 
 ---
 
