@@ -107,8 +107,8 @@ async def main():
             await conn.execute("""
                 INSERT INTO pigeons
                   (id, date_creation, matricule, annee_naissance, sexe, statut,
-                   lignee_id, pere_id, mere_id, notes)
-                VALUES ($1, now(), $2,$3,$4::sexe,$5::statut,$6,$7,$8,$9)
+                   lignee_id, pere_id, mere_id, notes, titre_propriete)
+                VALUES ($1, now(), $2,$3,$4::sexe,$5::statut,$6,$7,$8,$9, TRUE)
             """, pid, mat, annee, sexe, statut, L[lignee], pere_id, mere_id, nom)
 
     print(f"✅ {len(P)} pigeons insérés")
@@ -430,14 +430,14 @@ async def main():
     for pk in concours_pigs:
         await conn.execute("""
             INSERT INTO nutrition_assignments
-              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe)
-            VALUES ($1,$2,$3,$4,$5,$6)
+              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe, created_at)
+            VALUES ($1,$2,$3,$4,$5,$6, now())
         """, P[pk], PLAN["Demi-fond Saison"], date(2026,3,1), date(2026,6,30), False, "concours")
     for pk in actif_pigs:
         await conn.execute("""
             INSERT INTO nutrition_assignments
-              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe)
-            VALUES ($1,$2,$3,$4,$5,$6)
+              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe, created_at)
+            VALUES ($1,$2,$3,$4,$5,$6, now())
         """, P[pk], PLAN["Intersaison"], date(2026,1,1), date(2026,2,28), False, "actif")
 
     aff_n = await conn.fetchval("SELECT COUNT(*) FROM nutrition_assignments")
