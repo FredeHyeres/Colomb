@@ -1497,6 +1497,25 @@
     "erreur_boucle": "Calcul impossible : la généalogie contient une boucle. Vérifiez le père et la mère.",
     "erreur": "Coefficient indisponible"
   },
+  "pedigree": {
+    "titre": "🌳 Arbre généalogique",
+    "erreur_chargement": "Erreur de chargement",
+    "export_pdf": "📄 Exporter PDF",
+    "ancetres_communs": {
+      "titre": "Ancêtres communs",
+      "aide": "Ancêtres présents à la fois du côté du père et du côté de la mère. Chacun porte le même numéro et la même couleur partout dans l'arbre.",
+      "col_ancetre": "Ancêtre",
+      "col_chemins": "Chemins",
+      "col_contribution": "Contribution",
+      "nb_chemins": {
+        "one": "{count} chemin",
+        "other": "{count} chemins"
+      },
+      "hors_arbre": "au-delà de l'arbre affiché",
+      "total": "Total (coefficient)",
+      "notation": "Chemin 2×3 : l'ancêtre est en 2e génération du côté du père et en 3e du côté de la mère."
+    }
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",

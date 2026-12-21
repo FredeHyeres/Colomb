@@ -49,9 +49,39 @@ function consangCompletude(analyse) {
   });
 }
 
-// [[2, 2], [3, 3]] → « 2×2, 3×3 » (génération côté père × côté mère)
-function consangChemins(chemins) {
-  return chemins.map(([p, m]) => `${p}×${m}`).join(', ');
+// [[2, 2], [3, 3]] → « 2×2, 3×3 » (génération côté père × côté mère).
+// Au-delà de `max` chemins, la liste se termine par « … ».
+function consangChemins(chemins, max = Infinity) {
+  const texte = chemins.slice(0, max).map(([p, m]) => `${p}×${m}`).join(', ');
+  return chemins.length > max ? `${texte}, …` : texte;
+}
+
+// Couleurs des marqueurs d'ancêtres communs (arbre pedigree, puis PDF).
+// Elles se distinguent du bleu et du rouge des sexes et des couleurs de niveau.
+const CONSANG_MARQUEURS = [
+  '#8E44AD', '#16A085', '#D81B60', '#3949AB',
+  '#A0522D', '#546E7A', '#827717', '#00838F',
+];
+
+// Numéro et couleur de chaque ancêtre commun, dans l'ordre renvoyé par le
+// backend (contribution décroissante) : Map id → { numero, couleur }.
+function consangMarqueurs(analyse) {
+  const marqueurs = new Map();
+  (analyse?.ancetres_communs || []).forEach((a, i) => {
+    marqueurs.set(a.id, {
+      numero: i + 1,
+      couleur: CONSANG_MARQUEURS[i % CONSANG_MARQUEURS.length],
+    });
+  });
+  return marqueurs;
+}
+
+// Pastille ronde numérotée d'un ancêtre commun.
+function consangPastille(marqueur, taille = 20) {
+  return `<span style="display:inline-flex; align-items:center; justify-content:center;
+    width:${taille}px; height:${taille}px; border-radius:50%; flex-shrink:0;
+    background:${marqueur.couleur}; color:#FFFFFF; font-weight:700;
+    font-size:${Math.round(taille * 0.55)}px; line-height:1;">${marqueur.numero}</span>`;
 }
 
 // Bloc complet pour la fiche pigeon : badge, niveau, complétude,

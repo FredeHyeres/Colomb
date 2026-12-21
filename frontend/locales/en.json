@@ -1497,6 +1497,25 @@
     "erreur_boucle": "Cannot compute: the pedigree contains a loop. Check the father and mother.",
     "erreur": "Coefficient unavailable"
   },
+  "pedigree": {
+    "titre": "🌳 Pedigree",
+    "erreur_chargement": "Loading error",
+    "export_pdf": "📄 Export PDF",
+    "ancetres_communs": {
+      "titre": "Common ancestors",
+      "aide": "Ancestors found on both the father's and the mother's side. Each one has the same number and colour everywhere in the tree.",
+      "col_ancetre": "Ancestor",
+      "col_chemins": "Paths",
+      "col_contribution": "Contribution",
+      "nb_chemins": {
+        "one": "{count} path",
+        "other": "{count} paths"
+      },
+      "hors_arbre": "beyond the tree shown",
+      "total": "Total (coefficient)",
+      "notation": "Path 2×3: the ancestor is in the 2nd generation on the father's side and the 3rd on the mother's side."
+    }
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",
