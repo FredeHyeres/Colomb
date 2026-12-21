@@ -2,7 +2,7 @@
 
 > Document de référence extrait du code source.  
 > Toute nouvelle fonctionnalité doit être vérifiée par rapport à ces règles.  
-> Dernière mise à jour : 2026-05-30
+> Dernière mise à jour : 2026-12-21
 
 ---
 
@@ -31,6 +31,17 @@
 | G1 | Le **père** doit obligatoirement être un **mâle** | `routers/pigeons.py` |
 | G2 | La **mère** doit obligatoirement être une **femelle** | `routers/pigeons.py` |
 | G3 | Arbre pedigree affiché sur **4 générations maximum** (limite récursion) | `routers/pigeons.py` |
+| G4 | **Pas de boucle généalogique** : un pigeon ne peut avoir pour père ou mère ni lui-même ni l'un de ses descendants → 400 | `routers/pigeons.py` |
+| G5 | **Coefficient de consanguinité (Wright)** F = parenté entre le père et la mère, calculé à la volée sur **toute l'ascendance connue** (rien n'est stocké). Un ancêtre inconnu compte comme non apparenté : F est un minimum | `services/consanguinite.py` |
+| G6 | Niveaux d'alerte, bornes basses incluses : **faible** < 6,25 % · **modérée** 6,25–12,5 % · **élevée** 12,5–25 % · **très élevée** ≥ 25 %. Repères : cousins germains 6,25 %, demi-frère × demi-sœur 12,5 %, frère × sœur ou père × fille 25 % | `services/consanguinite.py` |
+| G7 | **Complétude** du pedigree mesurée sur 3 générations d'ascendants (14 positions) ; sous **50 %**, le coefficient est signalé comme probablement sous-estimé | `services/consanguinite.py` |
+| G8 | **Ancêtres communs** (chemins de Wright) : seuls ceux qui relient le père et la mère ; chaque chemin est noté « génération côté père × génération côté mère » (le père et la mère sont en génération 1). Liste plafonnée sur les ascendances très profondes, le coefficient restant exact | `services/consanguinite.py` |
+| G9 | Une boucle déjà présente dans l'ascendance d'un pigeon rend son coefficient incalculable → 409 | `routers/pigeons.py` |
+| G10 | **Arbre pedigree** : en tête, le coefficient, son niveau et la complétude. Chaque ancêtre commun porte un **numéro** (par contribution décroissante) et une **couleur**, identiques à chaque occurrence dans l'arbre. Sous l'arbre, la liste des ancêtres communs (chemins, contribution, total = coefficient) inclut ceux situés au-delà des 4 générations affichées | `frontend/js/pedigree.js` |
+| G11 | **PDF du pedigree** : coefficient, niveau et complétude dans l'en-tête ; ancêtres communs encadrés et numérotés comme à l'écran ; légende dans la colonne de droite (15 ancêtres au plus, puis « + n autres », total = coefficient). Textes en fr/nl/en, police standard du PDF | `frontend/js/pedigree-pdf.js` |
+| G12 | **Couples** : dès que le mâle et la femelle sont choisis, le formulaire affiche la consanguinité prévisionnelle des jeunes, son niveau, le **lien direct** (père et fille, mère et fils, ancêtre direct, frère et sœur, demi-frère et demi-sœur) et les ancêtres communs. Au niveau **très élevé**, une confirmation est demandée ; la création n'est jamais bloquée. La liste des couples et le détail d'un couple affichent le même coefficient | `routers/couples.py`, `frontend/js/couples.js` |
+| G13 | **Matrice d'accouplement** : consanguinité prévisionnelle des jeunes pour chaque paire mâle × femelle, hors pigeons perdus, décédés et ancêtres (G14), avec un filtre « reproducteurs seulement ». Les cases prennent les couleurs de niveau des couples ; « ? » signale un pedigree des jeunes connu à moins de 50 %, un cadre foncé un couple actif déjà formé. Un clic ouvre le formulaire prérempli, ou le détail du couple s'il existe | `routers/couples.py`, `frontend/js/couples.js` |
+| G14 | **Ancêtres hors colombier** : statut « Ancêtre (hors colombier) ». Ces pigeons comptent dans le pedigree et la consanguinité, mais pas dans le tableau de bord ; ils sont absents des listes de choix (couples, matrice, concours, performances, santé, sport, nutrition). La liste des pigeons les affiche, avec un filtre. Dans l'arbre, une case inconnue au-dessus d'un pigeon connu ouvre un formulaire court (matricule, année ; sexe imposé par la case) : le pigeon de ce matricule est relié s'il existe déjà (casse ignorée, sexe et absence de boucle contrôlés), sinon il est créé au statut ancêtre. Création et lien sont enregistrés ensemble ; une case renseignée entre-temps renvoie 409 | `routers/pigeons.py`, `frontend/js/pedigree.js` |
 
 ---
 

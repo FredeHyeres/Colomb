@@ -5,7 +5,7 @@
 
 </div>
 
-> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, concours, santé, sport et intelligence artificielle. Déploiement via **Docker Desktop**.
+> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et intelligence artificielle. Déploiement via **Docker Desktop**.
 
 ![Python](https://img.shields.io/badge/Python-FastAPI-blue?logo=python)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql)
@@ -18,8 +18,9 @@
 
 | Version | Branche | Tag | Statut |
 |---------|---------|-----|--------|
-| V3.3 (actuelle) | `main` | [v3.3](../../releases/tag/v3.3) | ✅ Production |
-| V3 | `main` | [v3.0.0](../../releases/tag/v3.0.0) | ✅ Production |
+| V4.0 (actuelle) | `main` | [v4.0.0](../../releases/tag/v4.0.0) | ✅ Production |
+| V3.3 | — | [v3.3](../../releases/tag/v3.3) | 🔒 Archivée |
+| V3 | `v3` | [v3.0.0](../../releases/tag/v3.0.0) | 🔒 Archivée |
 | V2 | `v2` | [v2.0.0](../../releases/tag/v2.0.0) | 🔒 Archivée |
 | V1 | `v1` | [v1.0.0](../../releases/tag/v1.0.0) | 🔒 Archivée |
 
@@ -72,6 +73,18 @@
 | 🌱 **Seeds par langue** | `seed_fr.py` / `seed_nl.py` / `seed_en.py` — catalogue nutrition de base chargé automatiquement au premier lancement selon la langue choisie |
 | 🐦 **Élevages de démo optionnels** | `seed_demo_fr.py` / `seed_demo_nl.py` / `seed_demo_en.py` — élevage complet de démonstration (pigeons, concours, entraînements) à charger manuellement |
 
+### ✅ V4.0 — Consanguinité (stable sur `main`)
+
+| Module | Description |
+|---|---|
+| 🧬 **Coefficient de Wright** | Calculé à la volée sur toute l'ascendance connue · 4 niveaux : faible (< 6,25 %), modérée, élevée, très élevée (≥ 25 %) · part du pedigree connue sur 3 générations, avec alerte quand le coefficient est probablement sous-estimé · garde-fou contre les boucles généalogiques |
+| 🌳 **Arbre et PDF du pedigree** | Coefficient en tête · ancêtres communs numérotés et colorés à chaque apparition · liste des contributions sous l'arbre · mêmes informations dans le PDF |
+| 💑 **Couples** | Consanguinité prévisionnelle des jeunes dès le choix du mâle et de la femelle · lien de parenté (frère et sœur, père et fille…) · confirmation au niveau très élevé, sans jamais bloquer · colonne dans la liste et bloc dans le détail du couple |
+| 🧮 **Matrice d'accouplement** | Toutes les paires mâle × femelle dans un tableau coloré · filtre « reproducteurs seulement » · un clic forme le couple |
+| 🏛️ **Ancêtres hors colombier** | Statut dédié : les ascendants extérieurs comptent dans le pedigree et la consanguinité sans apparaître dans le tableau de bord, les couples, le sport ou les concours · ajout direct depuis une case « Inconnu » de l'arbre |
+
+> ℹ️ Une installation existante est mise à jour automatiquement au démarrage du backend (nouveau statut « ancêtre » en base). Détails : [docs/CONSANGUINITE.md](docs/CONSANGUINITE.md) · règles G4 à G14 dans [REGLES_METIER.md](REGLES_METIER.md).
+
 ---
 
 ## 🛠️ Stack technique
@@ -93,7 +106,7 @@
 ### Installation
 
 ```bash
-# Cloner la version stable V3 (recommandé)
+# Cloner la version stable V4 (recommandé)
 git clone https://github.com/FredeHyeres/Colomb.git
 cd Colomb
 
@@ -125,6 +138,8 @@ docker exec colombo_backend python seed_demo_en.py
 ```
 
 > ℹ️ Le catalogue nutrition de base (`seed_fr.py` / `seed_nl.py` / `seed_en.py`) est chargé automatiquement au premier lancement selon la langue de l'élevage.
+>
+> ℹ️ L'élevage de démo s'ajoute à une installation existante : il garde votre fiche éleveur, réutilise les lignées, ingrédients, mélanges et plans de même nom, et se charge en une seule transaction (en cas d'erreur, rien n'est enregistré). S'il est déjà chargé, le relancer ne modifie rien.
 
 ---
 
@@ -133,6 +148,20 @@ docker exec colombo_backend python seed_demo_en.py
 ![Accueil](Images/acceuil.PNG)
 ![Mon élevage](Images/mon_elevage.PNG)
 ![Menu](Images/Menu.PNG)
+
+### Consanguinité (V4)
+
+**Arbre généalogique** — coefficient, ancêtres communs numérotés et cases « Inconnu » pour ajouter un ancêtre :
+
+![Arbre généalogique avec consanguinité](Images/consanguinite_arbre.png)
+
+**Nouveau couple** — consanguinité prévisionnelle des jeunes et lien de parenté :
+
+![Formulaire de couple](Images/consanguinite_couple.png)
+
+**Matrice d'accouplement** — toutes les paires mâle × femelle :
+
+![Matrice d'accouplement](Images/matrice_accouplement.png)
 
 ---
 

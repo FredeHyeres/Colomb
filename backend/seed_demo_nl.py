@@ -5,6 +5,7 @@ Gebruik: docker exec colombo_backend python seed_demo_nl.py
 import asyncio
 import asyncpg
 import uuid
+import json
 from datetime import date
 from database import ASYNCPG_DSN as DSN
 
@@ -13,45 +14,7 @@ def uid():
     return str(uuid.uuid4())
 
 
-async def main(schema: str = None):
-    conn = await asyncpg.connect(DSN)
-    if schema:
-        await conn.execute(f'SET search_path TO "{schema}"')
-
-    # ══════════════════════════════════════════════════════
-    # STAP 3 — LIEFHEBBER
-    # ══════════════════════════════════════════════════════
-    eleveur_id = uid()
-    await conn.execute("""
-        INSERT INTO eleveur
-          (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-    """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
-        "Hyères, Var, PACA", "06 12 34 56 78",
-        "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
-    print("✅ Liefhebber ingevoegd")
-
-    # ══════════════════════════════════════════════════════
-    # STAP 4 — LIJNEN
-    # ══════════════════════════════════════════════════════
-    lignees_data = [
-        ("Janssen",       "België",      "#1565C0"),
-        ("Van Loon",      "Nederland",   "#2E7D32"),
-        ("Vandenabeele",  "België",      "#6A1B9A"),
-        ("Geerinckx",     "België",      "#E65100"),
-        ("Delbar",        "Frankrijk",   "#AD1457"),
-        ("Lokale PACA",   "Frankrijk-PACA", "#00838F"),
-    ]
-    L = {}
-    for nom, origine, couleur in lignees_data:
-        lid = uid()
-        await conn.execute("""
-            INSERT INTO lignees (id, nom, origine, couleur_label)
-            VALUES ($1,$2,$3,$4)
-        """, lid, nom, origine, couleur)
-        L[nom] = lid
-    print(f"✅ {len(L)} lijnen ingevoegd")
-
+async def _charger(conn):
     # ══════════════════════════════════════════════════════
     # STAP 5 — DUIVEN  (key, ringnummer, jaar, geslacht, status, lijn, vader_key, moeder_key, naam)
     # ══════════════════════════════════════════════════════
@@ -94,6 +57,54 @@ async def main(schema: str = None):
         ("P_G314","FR-2026-014014",2026,"femelle","actif","Van Loon",   "P_G203","P_G204","Aube"),
     ]
 
+    # Demo al geladen? Dan stoppen we voordat er iets wordt geschreven.
+    deja = await conn.fetchval(
+        "SELECT matricule FROM pigeons WHERE matricule = ANY($1::text[]) LIMIT 1",
+        [g[1] for g in G1 + G2 + G3])
+    if deja:
+        print(f"⏭️  Demo al geladen (ring {deja} aanwezig): niets gewijzigd.")
+        return False
+
+    # ══════════════════════════════════════════════════════
+    # STAP 3 — LIEFHEBBER
+    # ══════════════════════════════════════════════════════
+    # De app kent maar één liefhebbersfiche: die van de installatie blijft.
+    if await conn.fetchval("SELECT COUNT(*) FROM eleveur"):
+        print("ℹ️  Bestaande liefhebbersfiche behouden (geen demofiche toegevoegd)")
+    else:
+        eleveur_id = uid()
+        await conn.execute("""
+            INSERT INTO eleveur
+              (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
+            "Hyères, Var, PACA", "06 12 34 56 78",
+            "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
+        print("✅ Liefhebber ingevoegd")
+
+    # ══════════════════════════════════════════════════════
+    # STAP 4 — LIJNEN
+    # ══════════════════════════════════════════════════════
+    lignees_data = [
+        ("Janssen",       "België",      "#1565C0"),
+        ("Van Loon",      "Nederland",   "#2E7D32"),
+        ("Vandenabeele",  "België",      "#6A1B9A"),
+        ("Geerinckx",     "België",      "#E65100"),
+        ("Delbar",        "Frankrijk",   "#AD1457"),
+        ("Lokale PACA",   "Frankrijk-PACA", "#00838F"),
+    ]
+    L = {}
+    for nom, origine, couleur in lignees_data:
+        lid = await conn.fetchval("""
+            INSERT INTO lignees (id, nom, origine, couleur_label)
+            VALUES ($1,$2,$3,$4)
+            ON CONFLICT (nom) DO UPDATE SET nom = EXCLUDED.nom
+            RETURNING id
+        """, uid(), nom, origine, couleur)
+        L[nom] = lid
+    print(f"✅ {len(L)} lijnen ingevoegd")
+
+    # Duiven invoegen (gegevens bovenaan de functie)
     P = {}
     for gen_data in (G1, G2, G3):
         for key, mat, annee, sexe, statut, lignee, pere_key, mere_key, nom in gen_data:
@@ -147,7 +158,7 @@ async def main(schema: str = None):
                 VALUES ($1,$2,$3,$4,$5,$6)
             """, uid(), cid, ponte, eclosion, nb, notes)
 
-    nb_n = await conn.fetchval("SELECT COUNT(*) FROM nichees")
+    nb_n = sum(len(nichees) for *_, nichees in couples_def)
     print(f"✅ 5 koppels, {nb_n} nesten ingevoegd")
 
     # ══════════════════════════════════════════════════════
@@ -323,36 +334,108 @@ async def main(schema: str = None):
     print(f"✅ {sess_count} trainingen, {res_count} trainingsresultaten ingevoegd")
 
     # ══════════════════════════════════════════════════════
-    # STAP 10 — VOEDING
-    # De voedingscatalogus (grondstoffen, supplementen, mengsels, schema's)
-    # is al ingevoegd door seed_nl.py: we halen hier enkel de bestaande ids
-    # op voor de toewijzingen hieronder (vermijdt dubbels / UniqueViolation).
+    # STAP 10 — VOEDING (catalogus basis, version eenvoudig)
     # ══════════════════════════════════════════════════════
-    ING_NAMES = [
-        "Maïs", "Tarwe", "Gerst", "Witte dari", "Erwten", "Voederwikke",
-        "Linzen", "Kardizaad", "Gepelde zonnebloempitten", "Hennepzaad",
-        "Pinda's", "Esparcette",
+    ING_DATA = [
+        ("Maïs",                       "energie"),
+        ("Tarwe",                      "energie"),
+        ("Gerst",                      "depuratif"),
+        ("Witte dari",                 "energie"),
+        ("Erwten",                     "proteine"),
+        ("Voederwikke",                "proteine"),
+        ("Linzen",                     "proteine"),
+        ("Kardizaad",                  "energie"),
+        ("Gepelde zonnebloempitten",   "graisse"),
+        ("Hennepzaad",                 "graisse"),
+        ("Pinda's",                    "graisse"),
+        ("Esparcette",                 "depuratif"),
     ]
     ING = {}
-    for name in ING_NAMES:
-        ING[name] = await conn.fetchval("SELECT id FROM feed_ingredients WHERE name = $1", name)
+    for name, cat in ING_DATA:
+        row = await conn.fetchrow("""
+            INSERT INTO feed_ingredients (name, category, created_at)
+            VALUES ($1,$2::ingredientcategory, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, cat)
+        ING[name] = row["id"]
 
-    SUP_NAMES = ["Elektrolyten", "Probiotica", "Aminozuren", "Biergist", "Zalmolie"]
+    SUP_DATA = [
+        ("Elektrolyten", "electrolyte","5 ml/l"),
+        ("Probiotica",   "probiotique","2 g/kg"),
+        ("Aminozuren",   "autre",     "5 ml/kg"),
+        ("Biergist",     "autre",     "3 g/kg"),
+        ("Zalmolie",     "autre",     "3 ml/kg"),
+    ]
     SUP = {}
-    for name in SUP_NAMES:
-        SUP[name] = await conn.fetchval("SELECT id FROM supplements WHERE name = $1", name)
+    for name, stype, dosage in SUP_DATA:
+        row = await conn.fetchrow("""
+            INSERT INTO supplements (name, type, dosage, created_at)
+            VALUES ($1,$2::supplementtype,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, stype, dosage)
+        SUP[name] = row["id"]
 
-    MIX_NAMES = ["Rustmengsel", "Licht sportmengsel", "Energiemengsel", "Wedvluchtmengsel", "Herstelmengsel"]
+    print(f"✅ {len(ING)} grondstoffen, {len(SUP)} supplementen ingevoegd")
+
+    def make_comp(ings, sups):
+        items = []
+        for n, pct in ings:
+            items.append({"id": f"ing_{ING[n]}", "type": "ingredient", "name": n, "pct": pct})
+        for n, qty, unit in sups:
+            items.append({"id": f"sup_{SUP[n]}", "type": "supplement", "name": n,
+                          "quantity": qty, "unit": unit})
+        return json.dumps(items)
+
+    MIXES_DEF = [
+        ("Rustmengsel",       "recuperation",
+         [("Gerst",40),("Tarwe",30),("Voederwikke",20),("Esparcette",10)],
+         [("Probiotica","2","g/kg")]),
+        ("Licht sportmengsel","entrainement",
+         [("Maïs",25),("Tarwe",25),("Witte dari",25),("Erwten",25)],
+         [("Elektrolyten","5","ml/l")]),
+        ("Energiemengsel",    "entrainement",
+         [("Maïs",35),("Witte dari",25),("Kardizaad",20),("Hennepzaad",10),("Erwten",10)],
+         [("Zalmolie","3","ml/kg")]),
+        ("Wedvluchtmengsel",  "pre_panier",
+         [("Maïs",30),("Witte dari",25),("Pinda's",20),("Gepelde zonnebloempitten",15),("Hennepzaad",10)],
+         [("Aminozuren","5","ml/kg"),("Biergist","3","g/kg")]),
+        ("Herstelmengsel",    "recuperation",
+         [("Gerst",35),("Tarwe",30),("Linzen",20),("Esparcette",15)],
+         [("Elektrolyten","8","ml/l"),("Probiotica","3","g/kg")]),
+    ]
     MIX = {}
-    for name in MIX_NAMES:
-        MIX[name] = await conn.fetchval("SELECT id FROM feed_mixes WHERE name = $1", name)
+    for mname, usage, ings, sups in MIXES_DEF:
+        row = await conn.fetchrow("""
+            INSERT INTO feed_mixes (name, usage, composition, created_at)
+            VALUES ($1,$2::mixusage,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, mname, usage, make_comp(ings, sups))
+        MIX[mname] = row["id"]
+    print(f"✅ {len(MIX)} mengsels ingevoegd")
 
-    PLAN_NAMES = ["Halve fond seizoen", "Rustperiode"]
+    def day_json(*names):
+        return json.dumps([MIX[n] for n in names])
+
+    PLANS_DEF = [
+        ("Halve fond seizoen","wedvlucht",
+         day_json("Licht sportmengsel"),day_json("Licht sportmengsel"),day_json("Energiemengsel"),
+         day_json("Energiemengsel"),day_json("Wedvluchtmengsel"),day_json("Herstelmengsel"),
+         day_json("Rustmengsel")),
+        ("Rustperiode","rust",
+         day_json("Rustmengsel"),day_json("Licht sportmengsel"),day_json("Licht sportmengsel"),
+         day_json("Energiemengsel"),day_json("Energiemengsel"),day_json("Herstelmengsel"),
+         day_json("Rustmengsel")),
+    ]
     PLAN = {}
-    for name in PLAN_NAMES:
-        PLAN[name] = await conn.fetchval("SELECT id FROM nutrition_plans WHERE name = $1", name)
-
-    print(f"✅ {len(ING)} grondstoffen, {len(SUP)} supplementen, {len(MIX)} mengsels, {len(PLAN)} schema's opgehaald")
+    for name,goal,lun,mar,mer,jeu,ven,sam,dim in PLANS_DEF:
+        row = await conn.fetchrow("""
+            INSERT INTO nutrition_plans
+              (name, goal, lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche, created_at)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, goal, lun, mar, mer, jeu, ven, sam, dim)
+        PLAN[name] = row["id"]
+    print(f"✅ {len(PLAN)} voedingsschema's ingevoegd")
 
     concours_pigs = ["P_G202","P_G203","P_G205","P_G207","P_G301","P_G302","P_G305","P_G307"]
     actif_pigs    = ["P_G303","P_G304","P_G308","P_G309","P_G310","P_G312"]
@@ -369,11 +452,27 @@ async def main(schema: str = None):
             VALUES ($1,$2,$3,$4,$5,$6)
         """, P[pk], PLAN["Rustperiode"], date(2026,1,1), date(2026,2,28), False, "actief")
 
-    aff_n = await conn.fetchval("SELECT COUNT(*) FROM nutrition_assignments")
+    aff_n = len(concours_pigs) + len(actif_pigs)
     print(f"✅ {aff_n} voedingstoewijzingen ingevoegd")
 
-    await conn.close()
-    print("\n🎉 Seed succesvol voltooid !")
+    return True
+
+
+async def main(schema: str = None):
+    conn = await asyncpg.connect(DSN)
+    if schema:
+        await conn.execute(f'SET search_path TO "{schema}"')
+    try:
+        # Eén enkele transactie: bij een fout wordt niets opgeslagen.
+        async with conn.transaction():
+            charge = await _charger(conn)
+    except Exception:
+        print("❌ Laden mislukt: er zijn geen demogegevens opgeslagen.")
+        raise
+    finally:
+        await conn.close()
+    if charge:
+        print("\n🎉 Seed succesvol voltooid !")
 
 
 if __name__ == "__main__":

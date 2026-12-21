@@ -201,6 +201,11 @@
     .badge-retraite    { background: #8e44ad; }
     .badge-perdu       { background: #e67e22; }
     .badge-decede      { background: #7f8c8d; }
+    .badge-ancetre     { background: #6c3483; }
+    .badge-faible      { background: #27ae60; }
+    .badge-moderee     { background: #f1c40f; color: #4d3b00; }
+    .badge-elevee      { background: #e67e22; }
+    .badge-tres-elevee { background: #c0392b; }
     .badge-ok          { background: #27ae60; }
     .badge-warn        { background: #e67e22; }
     .badge-err         { background: #e74c3c; }
@@ -262,7 +267,7 @@
 <aside id="sidebar">
   <div id="sidebar-logo">
     🕊️ Colomb
-    <span class="version">v3.0</span>
+    <span class="version">v4.0</span>
   </div>
   <nav>
     <a href="#presentation" class="section-title">Général</a>
@@ -276,6 +281,7 @@
     <a href="#performances">6. Performances</a>
     <a href="#sante">7. Santé</a>
     <a href="#couples">8. Couples &amp; Reproduction</a>
+    <a href="#consanguinite" class="sub">8.1 Consanguinité et matrice</a>
     <a href="#eleveur">9. Mon Élevage</a>
 
     <a href="#sport" class="section-title">Sport &amp; IA</a>
@@ -304,7 +310,7 @@
     <h1>🕊️ Manuel d'utilisation — Colomb</h1>
     <div class="subtitle">Application de gestion d'élevage colombophile</div>
     <div class="meta">
-      <span>📅 Version 3.0 — Mai 2026</span>
+      <span>📅 Version 4.0 — Décembre 2026</span>
       <span>👨‍💻 Développeur : F. Tourneur</span>
       <span>✉️ <a href="mailto:fredtour86@gmail.com" style="color:#85c1e9;">fredtour86@gmail.com</a></span>
     </div>
@@ -315,7 +321,7 @@
   <h2>1. Présentation générale</h2>
   <p>Colomb est une application web de gestion d'élevage de pigeons voyageurs. Elle se compose de deux espaces distincts accessibles depuis la barre de navigation latérale :</p>
   <ul>
-    <li><strong>Colomb — Gestion d'élevage</strong> (<code>/</code>) : suivi des pigeons, lignées, performances, santé, couples et profil éleveur.</li>
+    <li><strong>Colomb — Gestion d'élevage</strong> (<code>/</code>) : suivi des pigeons, lignées, pedigrees et consanguinité, performances, santé, couples et profil éleveur.</li>
     <li><strong>Colomb Sport</strong> (<code>/sport/</code>) : entraînements, nutrition, analyses statistiques et recommandations par intelligence artificielle.</li>
   </ul>
   <p>Les deux espaces communiquent avec le même serveur backend. Le lien <strong>🏃 Sport &amp; IA</strong> en bas de la barre de navigation de l'espace élevage permet de basculer vers le module sport.</p>
@@ -338,7 +344,7 @@
   <table>
     <thead><tr><th>Indicateur</th><th>Description</th></tr></thead>
     <tbody>
-      <tr><td>Total pigeons</td><td>Tous statuts confondus</td></tr>
+      <tr><td>Total pigeons</td><td>Tous statuts confondus, sauf les ancêtres hors colombier</td></tr>
       <tr><td>Actifs</td><td>Pigeons avec le statut <span class="badge badge-actif">Actif</span></td></tr>
       <tr><td>Reproducteurs</td><td>Pigeons avec le statut <span class="badge badge-reproducteur">Reproducteur</span></td></tr>
       <tr><td>En concours</td><td>Pigeons avec le statut <span class="badge badge-concours">Concours</span></td></tr>
@@ -373,6 +379,7 @@
       <tr><td><span class="badge badge-retraite">Retraité</span></td><td>Retiré de la compétition</td></tr>
       <tr><td><span class="badge badge-perdu">Perdu</span></td><td>Perdu, conservé dans l'historique</td></tr>
       <tr><td><span class="badge badge-decede">Décédé</span></td><td>Décédé, conservé dans l'historique</td></tr>
+      <tr><td><span class="badge badge-ancetre">Ancêtre</span></td><td>Ascendant qui n'a jamais été dans le colombier (grand-père d'un pigeon acheté, par exemple). Il compte dans le pedigree et la consanguinité, mais n'apparaît ni au tableau de bord, ni dans les couples, les concours, les performances, la santé ou le module Sport. Voir <a href="#consanguinite">§ 8.1</a>.</td></tr>
     </tbody>
   </table>
 
@@ -396,13 +403,20 @@
 
   <h3>Fiche détaillée (👁️)</h3>
   <p>Affiche en une seule vue : photo, informations principales, notes, généalogie (père et mère cliquables), historique des performances, historique santé.</p>
+  <p>Le bloc <strong>Consanguinité</strong> donne le coefficient du pigeon avec son niveau en couleur, la part de son pedigree connue et ses principaux ancêtres communs (cliquables). Voir <a href="#consanguinite">§ 8.1</a>.</p>
   <p>Boutons en bas : <strong>Fermer</strong> — <strong>🖨️ Imprimer</strong> (PDF) — <strong>🌳 Pedigree</strong> — <strong>✏️ Modifier</strong>.</p>
 
   <h3>Photo</h3>
   <p>Dans la fiche détaillée, cliquer sur <strong>📷 Photo</strong> pour sélectionner une image. Formats acceptés : JPG, JPEG, PNG, WEBP.</p>
 
   <h3>Pedigree (🌳)</h3>
-  <p>Arbre généalogique sur 4 générations. Chaque ancêtre indique matricule, sexe, couleur de plumage et lignée. Bouton <strong>🖨️ PDF Pedigree</strong> disponible.</p>
+  <p>Arbre généalogique : le pigeon, ses parents, ses grands-parents et ses arrière-grands-parents. Une génération s'affiche dès qu'un ancêtre de la génération précédente est connu. Chaque case indique matricule, sexe, année et couleur de plumage ; un clic ouvre la fiche de l'ancêtre.</p>
+  <ul>
+    <li><strong>En tête de l'arbre</strong> : coefficient de consanguinité du pigeon, son niveau et la part du pedigree connue. Un avertissement apparaît quand l'ascendance est trop incomplète pour se fier au chiffre.</li>
+    <li><strong>Ancêtres communs</strong> : un ancêtre présent à la fois du côté du père et du côté de la mère porte un numéro et une couleur, les mêmes à chaque endroit de l'arbre où il apparaît. Le tableau sous l'arbre donne pour chacun ses chemins (<code>2×3</code> : 2<sup>e</sup> génération côté père, 3<sup>e</sup> côté mère) et sa part dans le coefficient.</li>
+    <li><strong>Ajouter un ancêtre</strong> : une case <em>Inconnu</em> placée au-dessus d'un pigeon connu porte un bouton <strong>+ Ajouter</strong>. Saisissez le matricule : si ce pigeon est déjà dans l'app, il est relié tel quel ; sinon, il est créé au statut <span class="badge badge-ancetre">Ancêtre</span> et l'année de naissance est demandée. Le sexe est imposé par la case.</li>
+    <li><strong>📄 Exporter PDF</strong> : le PDF reprend l'arbre, le coefficient et les ancêtres communs.</li>
+  </ul>
 
   <h3>Supprimer un pigeon (🗑️)</h3>
   <p>Confirmation requise. <strong>Cas bloquant :</strong> si le pigeon a des affectations nutritionnelles actives, la suppression est refusée. Une fenêtre propose :</p>
@@ -472,10 +486,13 @@
 
   <h3>Créer un couple</h3>
   <p>Champs : Mâle (obligatoire), Femelle (obligatoire), Case colombier, Année (obligatoire), Notes.</p>
-  <div class="info-box tip">À la création, les deux pigeons passent automatiquement au statut <strong>Reproducteur</strong>.</div>
+  <p>Dès que le mâle et la femelle sont choisis, un bandeau <strong>Consanguinité des jeunes</strong> affiche le coefficient que leurs jeunes auraient, son niveau, la part du pedigree connue, leur lien de parenté direct s'il y en a un (frère et sœur, père et fille, demi-frère et demi-sœur…) et les ancêtres qu'ils ont en commun.</p>
+  <div class="info-box warn"><strong>Couple très consanguin</strong>Au niveau <span class="badge badge-tres-elevee">Très élevée</span> (25 % et plus), une confirmation est demandée avant de créer le couple : <b>← Revenir au formulaire</b> ou <b>Créer quand même</b>. L'app ne bloque jamais un accouplement : la décision reste à l'éleveur.</div>
+  <div class="info-box tip">À la création, les deux pigeons passent automatiquement au statut <b>Reproducteur</b>.</div>
+  <p>La liste des couples comporte une colonne <strong>Consanguinité des jeunes</strong>.</p>
 
   <h3>Fiche détaillée d'un couple (👁️)</h3>
-  <p>Affiche encadrés mâle/femelle, case, année, statut, notes, tableau des nichées. Si le couple est actif : bouton <strong>+ Ajouter une nichée</strong>.</p>
+  <p>Affiche encadrés mâle/femelle, case, année, statut, notes, consanguinité des jeunes, tableau des nichées. Si le couple est actif : bouton <strong>+ Ajouter une nichée</strong>.</p>
   <p>Actions par nichée : ✏️ Modifier — 🐣 Créer un jeune — 🗑️ Supprimer.</p>
 
   <h3>Créer un jeune pigeon depuis une nichée (🐣)</h3>
@@ -486,6 +503,31 @@
 
   <h3>Supprimer un couple (🗑️)</h3>
   <div class="info-box danger"><strong>Attention :</strong> la suppression est définitive et entraîne la suppression de toutes les nichées associées.</div>
+
+  <span class="anchor" id="consanguinite"></span>
+  <h3>8.1 Consanguinité et matrice d'accouplement (🧬)</h3>
+  <p>Le <strong>coefficient de consanguinité</strong> (méthode de Wright) mesure la probabilité que les deux copies d'un gène d'un pigeon viennent d'un même ancêtre. Il est calculé sur toute l'ascendance connue, pas seulement sur les générations affichées dans l'arbre.</p>
+  <table>
+    <thead><tr><th>Niveau</th><th>Coefficient</th><th>Repère</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge badge-faible">Faible</span></td><td>moins de 6,25 %</td><td>aucun ancêtre commun proche</td></tr>
+      <tr><td><span class="badge badge-moderee">Modérée</span></td><td>de 6,25 % à moins de 12,5 %</td><td>cousins germains : 6,25 %</td></tr>
+      <tr><td><span class="badge badge-elevee">Élevée</span></td><td>de 12,5 % à moins de 25 %</td><td>demi-frère × demi-sœur : 12,5 %</td></tr>
+      <tr><td><span class="badge badge-tres-elevee">Très élevée</span></td><td>25 % et plus</td><td>frère × sœur, père × fille : 25 %</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><strong>Pedigree connu</strong> : part des 14 ancêtres des 3 premières générations (parents, grands-parents, arrière-grands-parents) renseignés dans l'app. Un ancêtre inconnu compte comme non apparenté : sous 50 %, le coefficient est signalé comme <em>probablement sous-estimé</em> (dans la matrice, par un <strong>?</strong>).</li>
+    <li><strong>Consanguinité des jeunes</strong> : pour un couple, c'est le coefficient qu'auraient ses jeunes, calculé avant même leur naissance.</li>
+    <li>Pour compléter un pedigree sans encombrer l'élevage, ajoutez les ascendants extérieurs depuis l'arbre (statut <span class="badge badge-ancetre">Ancêtre</span>, voir <a href="#pigeons">§ 4</a>).</li>
+  </ul>
+  <p><strong>Matrice d'accouplement</strong> : bouton <strong>🧬 Matrice d'accouplement</strong> en haut de la page Couples. Elle présente toutes les paires possibles, mâles en lignes et femelles en colonnes, chaque case colorée selon la consanguinité des jeunes.</p>
+  <ul>
+    <li>Case encadrée : couple déjà formé (un clic ouvre son détail).</li>
+    <li>Autre case : un clic ouvre le formulaire de couple avec le mâle et la femelle déjà choisis.</li>
+    <li>Case à cocher <strong>Reproducteurs seulement</strong> pour réduire le tableau.</li>
+    <li>Les pigeons perdus, décédés et les ancêtres hors colombier n'y figurent pas.</li>
+  </ul>
 
   <!-- ─── 9. MON ÉLEVAGE ─── -->
   <span class="anchor" id="eleveur"></span>
@@ -647,6 +689,21 @@
     <li>Les curseurs sont plafonnés dynamiquement pour éviter tout dépassement.</li>
   </ul>
 
+  <h3>Consanguinité</h3>
+  <ul>
+    <li>Le coefficient informe, il ne bloque rien : seule une confirmation est demandée au niveau Très élevée à la création d'un couple.</li>
+    <li>Pas de boucle généalogique : un pigeon ne peut être ni son propre parent, ni le parent d'un de ses ancêtres.</li>
+    <li>Le calcul est refait à chaque affichage : modifier un père ou une mère met à jour tous les coefficients concernés.</li>
+  </ul>
+
+  <h3>Statut Ancêtre (hors colombier)</h3>
+  <ul>
+    <li>Compte dans les fiches, les arbres, les PDF de pedigree et tous les calculs de consanguinité.</li>
+    <li>Exclu du tableau de bord, des formulaires de couple, de la matrice d'accouplement, des concours, des performances, de la santé et du module Sport (nutrition comprise).</li>
+    <li>Visible dans la liste des pigeons (filtre Statut → Ancêtre). Il se crée depuis une case <em>Inconnu</em> de l'arbre ou en choisissant ce statut dans le formulaire du pigeon.</li>
+    <li>Une installation existante est mise à jour automatiquement : le statut est ajouté à la base au démarrage du serveur.</li>
+  </ul>
+
   <h3>Couples et statuts</h3>
   <ul>
     <li>Création d'un couple → les deux pigeons passent automatiquement en <strong>Reproducteur</strong>.</li>
@@ -686,6 +743,31 @@
         <td><em>"La mère doit être une femelle"</em></td>
         <td>Mâle sélectionné dans le champ Mère</td>
         <td>Choisir un pigeon de sexe femelle</td>
+      </tr>
+      <tr>
+        <td><em>"Boucle généalogique : … est un descendant de ce pigeon"</em></td>
+        <td>Le père ou la mère choisi descend déjà de ce pigeon : il deviendrait son propre ancêtre</td>
+        <td>Vérifier le père et la mère choisis</td>
+      </tr>
+      <tr>
+        <td><em>"Un pigeon ne peut pas être son propre parent"</em></td>
+        <td>Le pigeon est choisi comme son propre père ou sa propre mère</td>
+        <td>Choisir un autre pigeon</td>
+      </tr>
+      <tr>
+        <td><em>"Calcul impossible : la généalogie contient une boucle"</em></td>
+        <td>Généalogie incohérente (par exemple après un import)</td>
+        <td>Corriger le père ou la mère du pigeon indiqué</td>
+      </tr>
+      <tr>
+        <td><em>"… est une femelle : elle ne peut pas être le père"</em> (ou l'inverse)</td>
+        <td>Ajout d'un ancêtre depuis l'arbre : le matricule saisi existe déjà avec l'autre sexe</td>
+        <td>Vérifier le matricule saisi</td>
+      </tr>
+      <tr>
+        <td><em>"Saisissez une année de naissance entre 1900 et 2100"</em></td>
+        <td>Création d'un nouvel ancêtre sans année de naissance</td>
+        <td>Renseigner l'année</td>
       </tr>
       <tr>
         <td><em>"Choisissez un pigeon"</em></td>

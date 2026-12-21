@@ -18,6 +18,7 @@ class Statut(enum.Enum):
     retraite = "retraite"
     perdu = "perdu"
     decede = "decede"
+    ancetre = "ancetre"    # ancêtre hors colombier : sert au pedigree seulement
 
 
 class Pigeon(Base):

@@ -160,10 +160,17 @@ function badgeStatut(statut) {
     'perdu':        ['badge-perdu',        'status.perdu'],
     'retraite':     ['badge-retraite',     'status.retraite'],
     'decede':       ['badge-decede',       'status.decede'],
+    'ancetre':      ['badge-ancetre',      'status.ancetre'],
   };
   const [cls, key] = map[statut] || ['', null];
   const label = key ? t(key) : statut;
   return `<span class="badge ${cls}">${label}</span>`;
+}
+
+// Ancêtre hors colombier (règle G14) : il sert au pedigree et à la
+// consanguinité, mais n'entre ni dans les compteurs ni dans les listes de choix.
+function estAncetre(p) {
+  return p?.statut === 'ancetre';
 }
 
 // ===== PHOTO PIGEON =====

@@ -17,7 +17,7 @@ DSN = (
 
 REQUIRED_ENUMS = {
     "sexe_enum":       {"male", "femelle"},
-    "statut_enum":     {"actif", "reproducteur", "concours", "retraite", "perdu", "decede"},
+    "statut_enum":     {"actif", "reproducteur", "concours", "retraite", "perdu", "decede", "ancetre"},
     "sante_type_enum": {"vaccination", "traitement", "visite_veterinaire", "observation"},
 }
 

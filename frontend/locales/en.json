@@ -51,7 +51,9 @@
     "concours": "Racing",
     "perdu": "Lost",
     "retraite": "Retired",
-    "decede": "Deceased"
+    "decede": "Deceased",
+    "ancetre": "Ancestor",
+    "ancetre_detail": "Ancestor (outside the loft)"
   },
   "page": {
     "dashboard": { "title": "Dashboard" },
@@ -1041,7 +1043,7 @@
       "intro": "The CSV file must use <strong>;</strong> as a separator with the columns:",
       "columns": "matricule ; annee_naissance ; sexe ; couleur_plumage ; statut ; colombier_case ; notes",
       "sexe_values": "Sex values: <code>male</code> / <code>femelle</code>",
-      "statut_values": "Status values: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code>",
+      "statut_values": "Status values: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code> · <code>ancetre</code>",
       "file_label": "CSV file",
       "select_file": "Select a CSV file",
       "submit": "Import",
@@ -1163,6 +1165,7 @@
       "case": "Box",
       "male": "♂️ Male",
       "femelle": "♀️ Female",
+      "consanguinite": "Offspring inbreeding",
       "annee": "Year",
       "nichees": "Clutches",
       "actions": "Actions"
@@ -1258,6 +1261,30 @@
       "deleted": "Pair deleted",
       "nichee_delete_confirm": "Delete this clutch?",
       "nichee_deleted": "Clutch deleted"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Highly inbred pair",
+      "message": "The offspring of <strong>{male} × {femelle}</strong> would have an inbreeding coefficient of <strong>{coefficient}</strong> ({niveau}).",
+      "question": "Create this pair anyway?",
+      "retour": "← Back to the form",
+      "creer": "Create anyway"
+    },
+    "matrice": {
+      "bouton": "🧬 Mating matrix",
+      "titre": "🧬 Mating matrix",
+      "retour": "← Back to pairs",
+      "intro": "Offspring inbreeding for every male × female pair (lost and deceased pigeons and ancestors outside the loft excluded). Click a cell to form the pair.",
+      "reproducteurs": "Breeders only",
+      "compte": "{males} males × {femelles} females",
+      "coin_aide": "Males in rows, females in columns",
+      "legende_sous_estime": "pedigree poorly known, coefficient probably underestimated",
+      "legende_couple": "existing pair",
+      "case_titre": "{paire}: {coefficient} ({niveau})",
+      "case_former": "Click to form this pair",
+      "case_couple": "Existing pair: click to see the details",
+      "vide": "No pair possible: at least one male and one female are needed.",
+      "vide_reproducteurs": "No pair possible among the breeders.",
+      "erreur": "The mating matrix could not be loaded."
     }
   },
   "calendrier": {
@@ -1457,7 +1484,7 @@
         "mise": "Stake",
         "eligible": "Eligible"
       },
-      "footer": "Printed on {date} — Colombophilie V3",
+      "footer": "Printed on {date} — Colombophilie V4",
       "error": "Error generating the sheet"
     },
     "stats_as": {
@@ -1475,6 +1502,91 @@
         "score_as": "AS score"
       }
     }
+  },
+  "consanguinite": {
+    "titre": "Inbreeding",
+    "aide": "Wright's coefficient: probability that both copies of a gene come from the same ancestor. An unknown ancestor counts as unrelated.",
+    "niveau": {
+      "faible": "Low",
+      "moderee": "Moderate",
+      "elevee": "High",
+      "tres_elevee": "Very high"
+    },
+    "completude": "Pedigree {pourcentage} known ({connus}/{total})",
+    "sous_estime": "Incomplete ancestry: coefficient probably underestimated",
+    "ancetres_communs_label": "Common ancestors:",
+    "aucun_ancetre_commun": "no known common ancestor",
+    "autres": {
+      "one": "+ {count} more",
+      "other": "+ {count} more"
+    },
+    "chemins_tronques": "Partial list (very deep ancestry); the coefficient remains exact.",
+    "erreur_boucle": "Cannot compute: the pedigree contains a loop. Check the father and mother.",
+    "erreur": "Coefficient unavailable",
+    "titre_jeunes": "Offspring inbreeding",
+    "lien_label": "Relationship:",
+    "lien": {
+      "pere_fille": "Father and daughter",
+      "mere_fils": "Mother and son",
+      "ancetre": "Direct ancestor and descendant",
+      "freres": "Brother and sister",
+      "demi_freres": "Half-brother and half-sister"
+    },
+    "calcul_en_cours": "Calculating inbreeding…"
+  },
+  "pedigree": {
+    "titre": "🌳 Pedigree",
+    "erreur_chargement": "Loading error",
+    "export_pdf": "📄 Export PDF",
+    "ancetres_communs": {
+      "titre": "Common ancestors",
+      "aide": "Ancestors found on both the father's and the mother's side. Each one has the same number and colour everywhere in the tree.",
+      "col_ancetre": "Ancestor",
+      "col_chemins": "Paths",
+      "col_contribution": "Contribution",
+      "nb_chemins": {
+        "one": "{count} path",
+        "other": "{count} paths"
+      },
+      "hors_arbre": "beyond the tree shown",
+      "total": "Total (coefficient)",
+      "notation": "Path 2×3: the ancestor is in the 2nd generation on the father's side and the 3rd on the mother's side."
+    },
+    "ancetre": {
+      "ajouter": "Add",
+      "ajouter_pere": "Add the father (ancestor outside the loft)",
+      "ajouter_mere": "Add the mother (ancestor outside the loft)",
+      "titre_pere": "Father of {matricule}",
+      "titre_mere": "Mother of {matricule}",
+      "intro": "Enter the ancestor's ring number. If it is not in the app yet, it is created with the status “Ancestor (outside the loft)”: it counts in the pedigree and inbreeding, but does not appear in the dashboard, pairs, sport or races.",
+      "annee_exemple": "e.g. {annee}",
+      "sexe": "Sex: {sexe} (set by the pedigree box)",
+      "existe": "{matricule} is already in the app ({statut}): it will be linked as is, without a new record.",
+      "mauvais_sexe_pere": "{matricule} is a female: it cannot be the father.",
+      "mauvais_sexe_mere": "{matricule} is a male: it cannot be the mother.",
+      "lui_meme": "A pigeon cannot be its own parent.",
+      "relier": "Link",
+      "matricule_requis": "Enter a ring number.",
+      "annee_requise": "Enter a birth year between 1900 and 2100.",
+      "cree": "Ancestor {matricule} created and added to the pedigree",
+      "relie": "{matricule} linked to the pedigree",
+      "deja_connu": "This box was filled in meanwhile: the pedigree has been refreshed."
+    }
+  },
+  "pedigree_pdf": {
+    "generation": "Generating PDF...",
+    "telecharge": "PDF downloaded ✅",
+    "erreur": "PDF error: {message}",
+    "titre": "PEDIGREE",
+    "licence": "License: {numero}",
+    "genere_le": "Generated on {date}",
+    "performances": "Performances",
+    "sante": "Health",
+    "classement": "pos.{rang}",
+    "engages": "{count} entered",
+    "meilleure_perf": "Perf: {classement} {concours}",
+    "vaccin": "Vaccine: {produit}",
+    "visite": "Vet visit {date}"
   },
   "setup": {
     "title": "Welcome to Colomb",

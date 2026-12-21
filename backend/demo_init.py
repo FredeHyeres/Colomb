@@ -59,6 +59,38 @@ async def create_tables(schema: str) -> None:
     logger.info(f"✅ Tables prêtes dans le schéma {schema}")
 
 
+async def migrate_statut_ancetre(schema: str) -> None:
+    """Ajoute la valeur 'ancetre' au type enum du statut des pigeons du schéma.
+
+    create_all ne modifie pas un type enum déjà créé : sur une base démo
+    seedée avant la consanguinité (livrable 6), le type « statut » de chaque
+    schéma n'a pas cette valeur, et toute requête qui la cite échouerait.
+    main.py ne migre que le schéma par défaut : les schémas démo le sont ici.
+    Sans effet si la valeur existe déjà.
+    """
+    conn = await asyncpg.connect(ASYNCPG_DSN)
+    try:
+        # Le type réellement utilisé par la colonne pigeons.statut du schéma.
+        row = await conn.fetchrow("""
+            SELECT tn.nspname AS type_schema, t.typname AS type_name
+            FROM pg_attribute a
+            JOIN pg_class c      ON c.oid = a.attrelid
+            JOIN pg_namespace cn ON cn.oid = c.relnamespace
+            JOIN pg_type t       ON t.oid = a.atttypid
+            JOIN pg_namespace tn ON tn.oid = t.typnamespace
+            WHERE cn.nspname = $1 AND c.relname = 'pigeons' AND a.attname = 'statut'
+        """, schema)
+        if row is None:
+            return
+        await conn.execute(
+            f'ALTER TYPE "{row["type_schema"]}"."{row["type_name"]}" '
+            f"ADD VALUE IF NOT EXISTS 'ancetre'"
+        )
+        logger.info(f"✅ Statut 'ancetre' présent dans {row['type_schema']}.{row['type_name']}")
+    finally:
+        await conn.close()
+
+
 async def _table_count(schema: str, table: str) -> int:
     conn = await asyncpg.connect(ASYNCPG_DSN)
     try:
@@ -70,6 +102,7 @@ async def _table_count(schema: str, table: str) -> int:
 async def init_schema(lang: str, schema: str) -> None:
     logger.info(f"--- Initialisation {schema} ({lang}) ---")
     await create_tables(schema)
+    await migrate_statut_ancetre(schema)
 
     if await _table_count(schema, "feed_ingredients") > 0:
         logger.info(f"⏭️  {schema} : catalogue nutrition déjà seedé, on passe.")
