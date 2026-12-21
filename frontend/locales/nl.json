@@ -1497,6 +1497,25 @@
     "erreur_boucle": "Berekening onmogelijk: de stamboom bevat een lus. Controleer vader en moeder.",
     "erreur": "Coëfficiënt niet beschikbaar"
   },
+  "pedigree": {
+    "titre": "🌳 Stamboom",
+    "erreur_chargement": "Laadfout",
+    "export_pdf": "📄 PDF exporteren",
+    "ancetres_communs": {
+      "titre": "Gemeenschappelijke voorouders",
+      "aide": "Voorouders die zowel langs vaderszijde als langs moederszijde voorkomen. Elk draagt overal in de stamboom hetzelfde nummer en dezelfde kleur.",
+      "col_ancetre": "Voorouder",
+      "col_chemins": "Paden",
+      "col_contribution": "Bijdrage",
+      "nb_chemins": {
+        "one": "{count} pad",
+        "other": "{count} paden"
+      },
+      "hors_arbre": "buiten de getoonde stamboom",
+      "total": "Totaal (coëfficiënt)",
+      "notation": "Pad 2×3: de voorouder staat in de 2e generatie langs vaderszijde en in de 3e langs moederszijde."
+    }
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",

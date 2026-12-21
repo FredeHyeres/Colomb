@@ -4,8 +4,8 @@
 
 | Livrable | Branche | État |
 |---|---|---|
-| 1 — Socle et coefficient d'un pigeon | `feat/consanguinite-socle` | fait |
-| 2 — Arbre pedigree | — | à faire |
+| 1 — Socle et coefficient d'un pigeon | `feat/consanguinite-socle` | fait (PR #4) |
+| 2 — Arbre pedigree | `feat/consanguinite-arbre` | fait |
 | 3 — PDF du pedigree | — | à faire |
 | 4 — Couples | — | à faire |
 | 5 — Matrice d'accouplement | — | à faire |
@@ -106,5 +106,5 @@
 Seuils réglables par l'éleveur (étape ultérieure possible), consanguinité génomique, parenté moyenne de la population, import et export CSV des parents, police du PDF.
 
 ## 5. Remarques en passant (non corrigées, hors sujet)
-- `pedigree.js:103-124` : la couleur est indexée sur `'mâle'` alors que la valeur réelle est `'male'`. Le résultat est le même grâce au repli, mais c'est fragile. Ce sera corrigé au passage dans le livrable 2, puisqu'on y réécrit ce code.
+- ~~`pedigree.js:103-124` : la couleur est indexée sur `'mâle'` alors que la valeur réelle est `'male'`.~~ Corrigé au livrable 2.
 - `GET /pigeons/{id}/pedigree` envoie jusqu'à 15 requêtes SQL séquentielles. On peut le réécrire avec le chargement en une seule requête du livrable 1 (gain de performance, pas indispensable).

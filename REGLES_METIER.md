@@ -2,7 +2,7 @@
 
 > Document de référence extrait du code source.  
 > Toute nouvelle fonctionnalité doit être vérifiée par rapport à ces règles.  
-> Dernière mise à jour : 2026-12-20
+> Dernière mise à jour : 2026-12-21
 
 ---
 
@@ -37,6 +37,7 @@
 | G7 | **Complétude** du pedigree mesurée sur 3 générations d'ascendants (14 positions) ; sous **50 %**, le coefficient est signalé comme probablement sous-estimé | `services/consanguinite.py` |
 | G8 | **Ancêtres communs** (chemins de Wright) : seuls ceux qui relient le père et la mère ; chaque chemin est noté « génération côté père × génération côté mère » (le père et la mère sont en génération 1). Liste plafonnée sur les ascendances très profondes, le coefficient restant exact | `services/consanguinite.py` |
 | G9 | Une boucle déjà présente dans l'ascendance d'un pigeon rend son coefficient incalculable → 409 | `routers/pigeons.py` |
+| G10 | **Arbre pedigree** : en tête, le coefficient, son niveau et la complétude. Chaque ancêtre commun porte un **numéro** (par contribution décroissante) et une **couleur**, identiques à chaque occurrence dans l'arbre. Sous l'arbre, la liste des ancêtres communs (chemins, contribution, total = coefficient) inclut ceux situés au-delà des 4 générations affichées | `frontend/js/pedigree.js` |
 
 ---
 
