@@ -13,7 +13,8 @@ visiteur. Le principe du mode démo est décrit dans
   Let's Encrypt obtenu par Caddy)
 - Code : `/root/colomb-demo`, clone de la branche `demo`
 - Fichiers : [`docker-compose.hetzner.yml`](docker-compose.hetzner.yml),
-  [`.env.hetzner.example`](.env.hetzner.example)
+  [`.env.hetzner.example`](.env.hetzner.example),
+  [`reset_demo_hetzner.sh`](reset_demo_hetzner.sh) (remise à zéro nocturne)
 
 ---
 
@@ -86,15 +87,40 @@ sans re-seeder les schémas déjà remplis.
 
 ## 4. Remettre les données de démo à zéro
 
-Les visiteurs d'une même langue partagent les mêmes données. Pour repartir
-de l'élevage de démonstration d'origine :
+Les visiteurs d'une même langue partagent les mêmes données. Chaque nuit, à
+3 h UTC (4 h à Paris en hiver, 5 h en été), la démo repart de l'élevage de
+démonstration d'origine.
+
+Le script [`reset_demo_hetzner.sh`](reset_demo_hetzner.sh) :
+
+1. supprime les photos envoyées par les visiteurs ;
+2. arrête l'application et supprime les schémas `demo_fr`, `demo_nl` et `demo_en` ;
+3. relance l'application ; `demo_init.py` recrée et re-remplit les trois schémas.
+
+La démo est indisponible une quinzaine de secondes.
+
+Installation (à refaire si le script change) :
 
 ```bash
 cd /root/colomb-demo
-docker exec colomb_demo_db psql -U colomb -d colomb_demo \
-  -c 'DROP SCHEMA demo_fr CASCADE; DROP SCHEMA demo_nl CASCADE; DROP SCHEMA demo_en CASCADE;'
-docker restart colomb_demo_app      # demo_init recrée et re-seede les 3 schémas
+install -m 755 reset_demo_hetzner.sh /usr/local/sbin/colomb-demo-reset
+cat > /etc/cron.d/colomb-demo-reset <<'CRON'
+# Remise à zéro nocturne des données de la démo Colomb
+# (script : /usr/local/sbin/colomb-demo-reset, voir /root/colomb-demo/DEPLOY_HETZNER.md).
+# 3 h UTC = 4 h à Paris en hiver, 5 h en été.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 3 * * * root /usr/local/sbin/colomb-demo-reset >> /var/log/colomb-demo-reset.log 2>&1
+CRON
 ```
+
+Remise à zéro à la main, et journal des remises à zéro :
+
+```bash
+colomb-demo-reset
+tail /var/log/colomb-demo-reset.log
+```
+
+Pour arrêter les remises à zéro nocturnes : `rm /etc/cron.d/colomb-demo-reset`.
 
 ## 5. Arrêter ou retirer la démo
 
@@ -104,4 +130,6 @@ docker compose -f docker-compose.hetzner.yml --env-file .env.hetzner down       
 docker compose -f docker-compose.hetzner.yml --env-file .env.hetzner down -v     # + suppression des données
 ```
 
-Retirer ensuite le bloc `colomb.…sslip.io` du Caddyfile et recharger Caddy.
+Retirer ensuite le bloc `colomb.…sslip.io` du Caddyfile et recharger Caddy,
+puis la remise à zéro nocturne :
+`rm /etc/cron.d/colomb-demo-reset /usr/local/sbin/colomb-demo-reset`.
