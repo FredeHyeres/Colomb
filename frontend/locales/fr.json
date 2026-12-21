@@ -1273,7 +1273,7 @@
       "bouton": "🧬 Matrice d'accouplement",
       "titre": "🧬 Matrice d'accouplement",
       "retour": "← Retour aux couples",
-      "intro": "Consanguinité des jeunes pour chaque paire mâle × femelle (pigeons perdus et décédés exclus). Cliquez sur une case pour former le couple.",
+      "intro": "Consanguinité des jeunes pour chaque paire mâle × femelle (pigeons perdus, décédés et ancêtres hors colombier exclus). Cliquez sur une case pour former le couple.",
       "reproducteurs": "Reproducteurs seulement",
       "compte": "{males} mâles × {femelles} femelles",
       "coin_aide": "Mâles en lignes, femelles en colonnes",
@@ -1484,7 +1484,7 @@
         "mise": "Mise",
         "eligible": "Éligible"
       },
-      "footer": "Édité le {date} — Colombophilie V3",
+      "footer": "Édité le {date} — Colombophilie V4",
       "error": "Erreur lors de la génération de la feuille"
     },
     "stats_as": {
