@@ -16,6 +16,7 @@ env/
 
 # Variables d'environnement - NE JAMAIS POUSSER SUR GITHUB
 .env
+.env.hetzner
 
 # Docker
 .docker/
