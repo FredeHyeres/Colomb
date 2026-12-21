@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consanguinité du pigeon voyageur : calcul du coefficient de Wright | Colomb</title>
+  <meta name="description" content="Comprendre et calculer la consanguinité chez le pigeon voyageur : coefficient de Wright expliqué, exemples (frère × sœur 25 %), tableau de repères et calcul automatique gratuit avec Colomb.">
+  <meta name="author" content="Tourneur Fred">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Consanguinité du pigeon voyageur : calcul du coefficient de Wright">
+  <meta property="og:description" content="Le coefficient de consanguinité expliqué aux colombophiles : méthode de Wright, exemples chiffrés, repères et calcul automatique avec Colomb.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/Images/consanguinite_arbre.png">
+  <meta property="og:url" content="https://fredehyeres.github.io/Colomb/consanguinite/">
+  <meta property="og:locale" content="fr_FR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://fredehyeres.github.io/Colomb/consanguinite/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/frontend/images/Logo_Colomb.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "Consanguinité du pigeon voyageur : comprendre et calculer le coefficient de Wright",
+        "description": "Le coefficient de consanguinité expliqué aux colombophiles : méthode de Wright, exemples chiffrés, repères et calcul automatique avec Colomb.",
+        "inLanguage": "fr",
+        "author": { "@type": "Person", "name": "Tourneur Fred" },
+        "datePublished": "2026-12-21",
+        "dateModified": "2026-12-21",
+        "image": "https://raw.githubusercontent.com/FredeHyeres/Colomb/main/Images/consanguinite_arbre.png",
+        "mainEntityOfPage": "https://fredehyeres.github.io/Colomb/consanguinite/"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Colomb", "item": "https://fredehyeres.github.io/Colomb/" },
+          { "@type": "ListItem", "position": 2, "name": "Consanguinité", "item": "https://fredehyeres.github.io/Colomb/consanguinite/" }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <!-- Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-7S18DSNEKV"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-7S18DSNEKV');
+  </script>
+
+  <style>
+    :root {
+      --accent: #6c5ce7;
+      --accent-dark: #5341d6;
+      --bg: #ffffff;
+      --bg-alt: #f7f6fb;
+      --text: #2d2d3a;
+      --text-muted: #6b6b7b;
+      --border: #e3e1f0;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(108, 92, 231, 0.08);
+      --faible: #27AE60;
+      --moderee: #F1C40F;
+      --elevee: #E67E22;
+      --tres-elevee: #C0392B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.7;
+      font-size: 1.05rem;
+    }
+
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: var(--accent-dark); }
+
+    .wrap { max-width: 780px; margin: 0 auto; padding: 0 20px; }
+
+    /* ===== EN-TÊTE ===== */
+    .top-bar {
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+    .top-bar .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+    .brand img { width: 36px; height: 36px; border-radius: 8px; }
+    .top-bar .cta-small {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      padding: 8px 16px;
+      border-radius: 999px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .top-bar .cta-small:hover { background: var(--accent-dark); }
+
+    header.hero {
+      background: linear-gradient(180deg, var(--bg-alt) 0%, var(--bg) 100%);
+      padding: 28px 0 32px;
+    }
+    .breadcrumb { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px; }
+    .breadcrumb a { color: var(--text-muted); }
+    h1 {
+      font-size: clamp(1.7rem, 4vw, 2.4rem);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .lede {
+      margin-top: 14px;
+      font-size: 1.15rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== SOMMAIRE ===== */
+    nav.toc {
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin: 8px 0 8px;
+    }
+    nav.toc strong { display: block; margin-bottom: 6px; }
+    nav.toc ol { padding-left: 22px; }
+    nav.toc li { margin: 2px 0; }
+
+    /* ===== CONTENU ===== */
+    main section { padding: 28px 0 8px; }
+    h2 {
+      font-size: clamp(1.35rem, 3vw, 1.7rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      margin-bottom: 14px;
+      scroll-margin-top: 16px;
+    }
+    h3 { font-size: 1.12rem; margin: 22px 0 8px; }
+    p { margin: 0 0 14px; }
+    ul, ol { margin: 0 0 14px; padding-left: 24px; }
+    li { margin: 4px 0; }
+
+    .formula {
+      background: #fff;
+      border: 2px solid var(--accent);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin: 8px 0 18px;
+      text-align: center;
+      font-size: 1.35rem;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .formula sup { font-size: 0.78em; vertical-align: 0.6em; line-height: 0; }
+    .formula sub { font-size: 0.7em; }
+
+    .calc {
+      background: var(--bg-alt);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 14px 18px;
+      margin: 8px 0 18px;
+    }
+    .calc ul { margin-bottom: 6px; }
+    .calc .total { font-weight: 800; }
+
+    .note {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    table.repere {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin: 8px 0 12px;
+    }
+    table.repere th, table.repere td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    table.repere th { background: var(--bg-alt); }
+    table.repere td:last-child, table.repere th:last-child { text-align: right; white-space: nowrap; }
+    table.repere tr:last-child td { border-bottom: none; }
+
+    .chip {
+      display: inline-block;
+      min-width: 92px;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 12px;
+      margin-right: 10px;
+    }
+    .chip.faible { background: var(--faible); }
+    .chip.moderee { background: var(--moderee); color: #4D3B00; }
+    .chip.elevee { background: var(--elevee); }
+    .chip.tres-elevee { background: var(--tres-elevee); }
+    ul.niveaux { list-style: none; padding-left: 0; }
+    ul.niveaux li { margin: 8px 0; }
+
+    figure {
+      margin: 10px 0 22px;
+    }
+    figure img {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin: 0 auto;
+    }
+    figure.narrow img { max-width: 420px; }
+    figcaption {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .colomb-box {
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 22px 8px;
+      margin: 8px 0 18px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 18px; }
+    .cta {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      padding: 12px 26px;
+      border-radius: 999px;
+      text-decoration: none;
+      box-shadow: var(--shadow);
+    }
+    .cta:hover { background: var(--accent-dark); }
+    .cta-secondary {
+      display: inline-block;
+      background: #fff;
+      color: var(--accent-dark);
+      font-weight: 700;
+      padding: 10px 24px;
+      border-radius: 999px;
+      text-decoration: none;
+      border: 2px solid var(--accent);
+    }
+    .cta-secondary:hover { background: var(--bg-alt); }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 10px 0;
+      background: #fff;
+    }
+    details summary { font-weight: 700; cursor: pointer; }
+    details[open] summary { margin-bottom: 8px; }
+    details p:last-child { margin-bottom: 0; }
+
+    footer {
+      margin-top: 40px;
+      padding: 28px 0;
+      background: var(--bg-alt);
+      border-top: 1px solid var(--border);
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    footer p { margin: 4px 0; }
+
+    @media (max-width: 540px) {
+      body { font-size: 1rem; }
+      .formula { font-size: 1.1rem; padding: 14px 10px; }
+      .chip { min-width: 80px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="wrap">
+      <a class="brand" href="../">
+        <img src="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/frontend/images/Logo_Colomb.png" alt="Logo Colomb" width="36" height="36">
+        Colomb
+      </a>
+      <a class="cta-small" href="../">Découvrir Colomb</a>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="wrap">
+      <p class="breadcrumb"><a href="../">Colomb</a> › Consanguinité</p>
+      <h1>Consanguinité du pigeon voyageur : comprendre et calculer le coefficient</h1>
+      <p class="lede">
+        Le coefficient de consanguinité mesure à quel point le père et la mère d'un jeune sont
+        apparentés. Voici ce qu'il représente, comment le calculer avec la méthode de Wright,
+        et quels repères utiliser pour choisir vos accouplements.
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <nav class="toc" aria-label="Sommaire">
+      <strong>Sommaire</strong>
+      <ol>
+        <li><a href="#definition">Qu'est-ce que la consanguinité ?</a></li>
+        <li><a href="#wright">Le coefficient de Wright</a></li>
+        <li><a href="#exemples">Deux exemples pas à pas</a></li>
+        <li><a href="#reperes">Tableau de repères</a></li>
+        <li><a href="#lire">Bien lire le coefficient</a></li>
+        <li><a href="#strategies">Consanguinité, élevage en ligne et croisement</a></li>
+        <li><a href="#colomb">Le calcul automatique avec Colomb</a></li>
+        <li><a href="#faq">Questions fréquentes</a></li>
+      </ol>
+    </nav>
+
+    <!-- 1 -->
+    <section id="definition">
+      <h2>1. Qu'est-ce que la consanguinité ?</h2>
+      <p>
+        Un pigeon reçoit deux copies de chacun de ses gènes : l'une vient de son père, l'autre de
+        sa mère. Quand le père et la mère ont un ancêtre commun, ces deux copies peuvent être
+        <strong>la même copie</strong>, transmise par cet ancêtre des deux côtés du pedigree.
+      </p>
+      <p>
+        Le <strong>coefficient de consanguinité F</strong>, défini par le généticien Sewall Wright
+        en 1922, est la probabilité que ce soit le cas pour un gène pris au hasard. À 0 %, le père
+        et la mère n'ont aucun ancêtre commun connu. À 25 %, en moyenne un gène sur quatre du jeune
+        porte deux copies identiques héritées du même ancêtre.
+      </p>
+      <h3>Pourquoi s'en soucier ?</h3>
+      <ul>
+        <li>
+          <strong>Elle fixe les qualités.</strong> Avec deux copies identiques, le jeune transmet
+          plus régulièrement ce qu'il a reçu. C'est ce que recherchent les éleveurs qui
+          concentrent le sang d'un ancêtre de valeur.
+        </li>
+        <li>
+          <strong>Elle révèle aussi les défauts cachés.</strong> Un défaut porté en un seul
+          exemplaire (récessif) ne se voit pas ; en double exemplaire, il apparaît. Une
+          consanguinité élevée peut aussi s'accompagner d'une baisse de vitalité, de fécondité ou de
+          résistance : c'est la <em>dépression de consanguinité</em>.
+        </li>
+        <li>
+          <strong>Le coefficient chiffre ce compromis.</strong> Repérer un ancêtre commun à l'œil
+          sur un pedigree ne dit pas combien il pèse ; le calcul, si.
+        </li>
+      </ul>
+    </section>
+
+    <!-- 2 -->
+    <section id="wright">
+      <h2>2. Le coefficient de Wright</h2>
+      <p>La consanguinité d'un jeune se calcule à partir de son père et de sa mère :</p>
+      <div class="formula" role="math" aria-label="F égale la somme de un demi puissance n1 plus n2 plus 1, multiplié par 1 plus F A">
+        F = Σ (½)<sup>n₁ + n₂ + 1</sup> × (1 + F<sub>A</sub>)
+      </div>
+      <ul>
+        <li>
+          La somme porte sur chaque <strong>chemin</strong> qui relie le père à la mère en
+          passant par un ancêtre commun A. Un chemin ne passe jamais deux fois par le même pigeon.
+          Un même ancêtre peut être relié par plusieurs chemins : chacun compte.
+        </li>
+        <li>
+          <strong>n₁</strong> est le nombre de générations entre le père et l'ancêtre commun
+          (0 si le père est lui-même l'ancêtre commun), <strong>n₂</strong> la même chose du côté
+          de la mère.
+        </li>
+        <li>
+          <strong>F<sub>A</sub></strong> est la consanguinité de l'ancêtre commun lui-même. Elle
+          vaut 0 s'il n'est pas consanguin ; sinon, cet ancêtre pèse un peu plus.
+        </li>
+      </ul>
+      <p class="note">
+        Dans Colomb, un chemin est noté « 2×2 » : la génération de l'ancêtre du côté du père puis
+        du côté de la mère, en comptant le père et la mère comme génération 1. Avec cette notation,
+        un chemin vaut (½)<sup>g₁ + g₂ − 1</sup> × (1 + F<sub>A</sub>) : c'est le même calcul.
+      </p>
+    </section>
+
+    <!-- 3 -->
+    <section id="exemples">
+      <h2>3. Deux exemples pas à pas</h2>
+
+      <h3>Frère × sœur : 25 %</h3>
+      <p>
+        Le jeune est issu d'un frère et d'une sœur. Ils ont le même père (le grand-père GP du
+        jeune) et la même mère (la grand-mère GM), eux-mêmes non apparentés.
+      </p>
+      <div class="calc">
+        <ul>
+          <li>Ancêtre commun GP : père → GP ← mère, n₁ = 1, n₂ = 1 → (½)³ = 12,5 %</li>
+          <li>Ancêtre commun GM : même chemin → 12,5 %</li>
+        </ul>
+        <span class="total">F = 12,5 % + 12,5 % = 25 %</span>
+      </div>
+      <figure>
+        <img src="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/Images/consanguinite_arbre.png"
+             alt="Arbre généalogique d'un pigeon issu d'un frère et d'une sœur, coefficient de consanguinité 25 %, deux ancêtres communs numérotés"
+             width="897" height="814" loading="lazy">
+        <figcaption>
+          Dans Colomb, l'arbre d'un pigeon issu d'un frère et d'une sœur : les deux ancêtres
+          communs sont numérotés 1 et 2, chacun relié par un chemin 2×2 qui apporte 12,5 %.
+        </figcaption>
+      </figure>
+
+      <h3>Frère × sœur sur deux générations : 37,5 %</h3>
+      <p>
+        Prenons maintenant un mâle et une femelle issus de ce couple frère × sœur, et
+        accouplons-les à leur tour.
+      </p>
+      <div class="calc">
+        <ul>
+          <li>
+            Leurs parents (le frère et la sœur de la génération précédente) sont deux ancêtres
+            communs à 12,5 % chacun → 25 %
+          </li>
+          <li>
+            Leurs grands-parents GP et GM sont reliés chacun par deux chemins de 3×3, soit
+            2 × (½)⁵ = 6,25 % par grand-parent → 12,5 %
+          </li>
+        </ul>
+        <span class="total">F = 25 % + 12,5 % = 37,5 %</span>
+      </div>
+      <p>
+        Un accouplement frère × sœur ne donne donc pas toujours 25 % : tout dépend de ce que
+        contient le pedigree au-dessus des parents.
+      </p>
+      <figure class="narrow">
+        <img src="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/Images/consanguinite_couple.png"
+             alt="Formulaire de nouveau couple dans Colomb : consanguinité prévisionnelle des jeunes 37,5 %, lien frère et sœur, ancêtres communs"
+             width="490" height="616" loading="lazy">
+        <figcaption>
+          À la création du couple, Colomb affiche la consanguinité prévisionnelle des jeunes
+          (37,5 %), le lien de parenté et le détail des ancêtres communs.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- 4 -->
+    <section id="reperes">
+      <h2>4. Tableau de repères</h2>
+      <table class="repere">
+        <thead>
+          <tr><th>Accouplement</th><th>Consanguinité des jeunes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Frère × sœur</td><td>25 %</td></tr>
+          <tr><td>Père × fille, mère × fils</td><td>25 %</td></tr>
+          <tr><td>Demi-frère × demi-sœur</td><td>12,5 %</td></tr>
+          <tr><td>Oncle × nièce, tante × neveu</td><td>12,5 %</td></tr>
+          <tr><td>Grand-père × petite-fille, grand-mère × petit-fils</td><td>12,5 %</td></tr>
+          <tr><td>Cousin × cousine germains</td><td>6,25 %</td></tr>
+          <tr><td>Cousins issus de germains</td><td>1,56 %</td></tr>
+          <tr><td>Pigeons sans ancêtre commun</td><td>0 %</td></tr>
+        </tbody>
+      </table>
+      <p class="note">
+        Ces valeurs supposent que les ancêtres en jeu ne sont pas eux-mêmes consanguins et que
+        les parents ne sont pas apparentés par une autre voie ; sinon le coefficient est plus
+        élevé, comme dans l'exemple à 37,5 %.
+      </p>
+    </section>
+
+    <!-- 5 -->
+    <section id="lire">
+      <h2>5. Bien lire le coefficient</h2>
+
+      <h3>Des niveaux pour se repérer</h3>
+      <p>Colomb classe le coefficient en quatre niveaux, calés sur les parentés classiques :</p>
+      <ul class="niveaux">
+        <li><span class="chip faible">Faible</span>moins de 6,25 % (en dessous des cousins germains)</li>
+        <li><span class="chip moderee">Modérée</span>de 6,25 % à moins de 12,5 %</li>
+        <li><span class="chip elevee">Élevée</span>de 12,5 % (demi-frère × demi-sœur) à moins de 25 %</li>
+        <li><span class="chip tres-elevee">Très élevée</span>25 % et plus (frère × sœur, père × fille)</li>
+      </ul>
+      <p>
+        Ce sont des repères, pas des interdits : la décision d'accoupler reste celle de l'éleveur.
+      </p>
+
+      <h3>Un minimum, jamais un maximum</h3>
+      <p>
+        Un ancêtre inconnu est compté comme non apparenté. Plus le pedigree a de trous, plus le
+        coefficient risque d'être <strong>sous-estimé</strong>. C'est pourquoi Colomb affiche la
+        part connue des trois générations d'ascendants (14 cases) et prévient quand elle passe
+        sous 50 %.
+      </p>
+
+      <h3>Toute l'ascendance compte</h3>
+      <p>
+        Un ancêtre commun éloigné apporte peu : un arrière-arrière-grand-parent du jeune, présent
+        des deux côtés (chemin 4×4), ne pèse qu'environ 0,8 % par chemin. Mais ces petites contributions s'additionnent quand
+        les mêmes noms reviennent souvent. Colomb fait le calcul sur toute l'ascendance connue, pas seulement sur l'arbre
+        affiché.
+      </p>
+
+      <h3>C'est le couple qui compte</h3>
+      <p>
+        La consanguinité d'un jeune dépend uniquement de la parenté entre son père et sa mère.
+        Deux parents très consanguins mais sans ancêtre commun entre eux donnent des jeunes à
+        0 %.
+      </p>
+    </section>
+
+    <!-- 6 -->
+    <section id="strategies">
+      <h2>6. Consanguinité, élevage en ligne et croisement</h2>
+      <ul>
+        <li>
+          <strong>Consanguinité étroite</strong> (frère × sœur, père × fille, 25 % et plus) :
+          fixe vite un type, mais avec le plus de risques de défauts et de perte de vitalité.
+        </li>
+        <li>
+          <strong>Élevage en ligne</strong> : des accouplements plus éloignés (demi-frères,
+          oncle × nièce, cousins) autour d'un ancêtre de valeur. Le coefficient reste modéré
+          tandis que le sang de cet ancêtre se concentre.
+        </li>
+        <li>
+          <strong>Croisement</strong> : deux souches sans ancêtre commun, jeunes à 0 %. Le
+          croisement de deux lignées consanguines est souvent utilisé pour obtenir des jeunes
+          vigoureux (effet d'hétérosis).
+        </li>
+      </ul>
+      <p>
+        Comparer ces options demande de calculer chaque combinaison possible : c'est exactement
+        ce que fait la matrice d'accouplement de Colomb.
+      </p>
+    </section>
+
+    <!-- 7 -->
+    <section id="colomb">
+      <h2>7. Le calcul automatique avec Colomb</h2>
+      <div class="colomb-box">
+        <p>
+          <strong>Colomb</strong> est un logiciel colombophile <strong>gratuit et open source</strong>
+          pour gérer un élevage de pigeons voyageurs. Il fait tous ces calculs pour vous, en
+          français, en néerlandais et en anglais :
+        </p>
+        <ul>
+          <li><strong>Fiche pigeon</strong> : coefficient, niveau et part du pedigree connue.</li>
+          <li>
+            <strong>Arbre pedigree</strong> : ancêtres communs numérotés et colorés, contributions
+            de chacun, export PDF.
+          </li>
+          <li>
+            <strong>Nouveau couple</strong> : consanguinité des futurs jeunes dès le choix du mâle
+            et de la femelle, lien de parenté, confirmation demandée au niveau très élevé.
+          </li>
+          <li>
+            <strong>Matrice d'accouplement</strong> : toutes les paires mâle × femelle en couleur ;
+            un clic forme le couple.
+          </li>
+          <li>
+            <strong>Ancêtres hors colombier</strong> : ajoutez les ascendants que vous n'avez pas
+            au colombier pour compléter le pedigree et fiabiliser le coefficient.
+          </li>
+        </ul>
+        <p>
+          Colomb s'installe sur votre ordinateur avec Docker Desktop : vos données restent chez
+          vous.
+        </p>
+        <div class="cta-row">
+          <a class="cta" href="https://github.com/FredeHyeres/Colomb/archive/refs/heads/main.zip" rel="noopener">Télécharger Colomb</a>
+          <a class="cta-secondary" href="../">Découvrir toutes les fonctions</a>
+        </div>
+      </div>
+      <figure>
+        <img src="https://raw.githubusercontent.com/FredeHyeres/Colomb/main/Images/matrice_accouplement.png"
+             alt="Matrice d'accouplement de Colomb : consanguinité des jeunes pour chaque paire mâle × femelle, en couleur selon le niveau"
+             width="738" height="738" loading="lazy">
+        <figcaption>
+          La matrice d'accouplement : la consanguinité des jeunes pour chaque paire mâle × femelle
+          du colombier.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- 8 -->
+    <section id="faq">
+      <h2>8. Questions fréquentes</h2>
+
+      <details>
+        <summary>Quel coefficient de consanguinité est acceptable pour un pigeon voyageur ?</summary>
+        <p>
+          Il n'existe pas de seuil universel. Les repères les plus utilisés sont ceux des parentés
+          classiques : 6,25 % pour des cousins germains, 12,5 % pour des demi-frères, 25 % pour un
+          frère et une sœur. À partir de 25 %, les risques de défauts et de perte de vitalité
+          deviennent importants ; c'est pourquoi Colomb demande une confirmation à ce niveau,
+          sans jamais bloquer l'accouplement.
+        </p>
+      </details>
+
+      <details>
+        <summary>Sur combien de générations faut-il calculer ?</summary>
+        <p>
+          Sur toutes celles que vous connaissez. Les ancêtres proches pèsent le plus ; les
+          ancêtres lointains apportent peu chacun, mais leurs contributions s'additionnent. Un
+          pedigree bien renseigné sur trois ou quatre générations donne déjà une estimation
+          utile.
+        </p>
+      </details>
+
+      <details>
+        <summary>Mon pigeon est à 0 % alors que sa souche est consanguine : est-ce normal ?</summary>
+        <p>
+          Oui, si son père et sa mère n'ont aucun ancêtre commun connu : c'est un croisement.
+          Sinon, vérifiez que leurs pedigrees sont complets, car un ancêtre inconnu compte comme
+          non apparenté.
+        </p>
+      </details>
+
+      <details>
+        <summary>Frère × sœur, est-ce toujours 25 % ?</summary>
+        <p>
+          Non, c'est un minimum : 25 % quand leurs propres parents ne sont ni apparentés ni
+          consanguins. Si le
+          pedigree contient d'autres liens, le coefficient monte, par exemple à 37,5 % quand le
+          frère et la sœur sont eux-mêmes issus d'un frère et d'une sœur.
+        </p>
+      </details>
+
+      <details>
+        <summary>Pourquoi ne pas simplement compter les ancêtres en double sur le pedigree ?</summary>
+        <p>
+          Parce qu'un ancêtre répété d'un seul côté (seulement chez le père, par exemple) ne rend
+          pas le jeune consanguin, et qu'un ancêtre commun ne pèse pas pareil selon sa génération.
+          Seuls les ancêtres communs au père et à la mère comptent, chacun selon ses chemins.
+        </p>
+      </details>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>
+        <a href="../">Colomb — logiciel colombophile gratuit</a>
+        ·
+        <a href="https://github.com/FredeHyeres/Colomb" target="_blank" rel="noopener">GitHub — FredeHyeres/Colomb</a>
+      </p>
+      <p>© Tourneur Fred — Gratuit, non commercial</p>
+    </div>
+  </footer>
+
+</body>
+</html>
