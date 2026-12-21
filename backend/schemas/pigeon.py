@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated, Literal, Optional
 from enum import Enum
 from datetime import datetime
 
@@ -16,6 +16,7 @@ class StatutEnum(str, Enum):
     retraite = "retraite"
     perdu = "perdu"
     decede = "decede"
+    ancetre = "ancetre"
 
 
 class LigneeResponse(BaseModel):
@@ -67,3 +68,17 @@ class PigeonDetail(PigeonResponse):
 
     class Config:
         from_attributes = True
+
+
+class ParentAjout(BaseModel):
+    """Parent ajouté depuis une case « Inconnu » de l'arbre (règle G14) : le
+    pigeon de ce matricule est relié s'il existe, sinon il est créé au statut
+    « ancêtre » (l'année est alors obligatoire)."""
+    role: Literal["pere", "mere"]
+    matricule: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+    annee_naissance: Optional[int] = Field(None, ge=1900, le=2100)
+
+
+class ParentAjoutResponse(BaseModel):
+    parent: PigeonResponse
+    cree: bool

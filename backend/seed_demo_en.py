@@ -5,6 +5,7 @@ Usage: docker exec colombo_backend python seed_demo_en.py
 import asyncio
 import asyncpg
 import uuid
+import json
 from datetime import date
 from database import ASYNCPG_DSN as DSN
 
@@ -13,45 +14,7 @@ def uid():
     return str(uuid.uuid4())
 
 
-async def main(schema: str = None):
-    conn = await asyncpg.connect(DSN)
-    if schema:
-        await conn.execute(f'SET search_path TO "{schema}"')
-
-    # ══════════════════════════════════════════════════════
-    # STEP 3 — FANCIER
-    # ══════════════════════════════════════════════════════
-    eleveur_id = uid()
-    await conn.execute("""
-        INSERT INTO eleveur
-          (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-    """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
-        "Hyères, Var, PACA", "06 12 34 56 78",
-        "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
-    print("✅ Fancier inserted")
-
-    # ══════════════════════════════════════════════════════
-    # STEP 4 — BLOODLINES
-    # ══════════════════════════════════════════════════════
-    lignees_data = [
-        ("Janssen",       "Belgium",        "#1565C0"),
-        ("Van Loon",      "Netherlands",    "#2E7D32"),
-        ("Vandenabeele",  "Belgium",        "#6A1B9A"),
-        ("Geerinckx",     "Belgium",        "#E65100"),
-        ("Delbar",        "France",         "#AD1457"),
-        ("Lokale PACA",   "France-PACA",    "#00838F"),
-    ]
-    L = {}
-    for nom, origine, couleur in lignees_data:
-        lid = uid()
-        await conn.execute("""
-            INSERT INTO lignees (id, nom, origine, couleur_label)
-            VALUES ($1,$2,$3,$4)
-        """, lid, nom, origine, couleur)
-        L[nom] = lid
-    print(f"✅ {len(L)} bloodlines inserted")
-
+async def _charger(conn):
     # ══════════════════════════════════════════════════════
     # STEP 5 — PIGEONS  (key, ring number, year, sex, status, bloodline, sire_key, dam_key, name)
     # ══════════════════════════════════════════════════════
@@ -94,6 +57,54 @@ async def main(schema: str = None):
         ("P_G314","FR-2026-014014",2026,"femelle","actif","Van Loon",   "P_G203","P_G204","Aube"),
     ]
 
+    # Demo already loaded? Stop before writing anything.
+    deja = await conn.fetchval(
+        "SELECT matricule FROM pigeons WHERE matricule = ANY($1::text[]) LIMIT 1",
+        [g[1] for g in G1 + G2 + G3])
+    if deja:
+        print(f"⏭️  Demo already loaded (ring {deja} present): nothing changed.")
+        return False
+
+    # ══════════════════════════════════════════════════════
+    # STEP 3 — FANCIER
+    # ══════════════════════════════════════════════════════
+    # The app handles a single fancier profile: keep the one from setup.
+    if await conn.fetchval("SELECT COUNT(*) FROM eleveur"):
+        print("ℹ️  Existing fancier profile kept (no demo profile added)")
+    else:
+        eleveur_id = uid()
+        await conn.execute("""
+            INSERT INTO eleveur
+              (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
+            "Hyères, Var, PACA", "06 12 34 56 78",
+            "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
+        print("✅ Fancier inserted")
+
+    # ══════════════════════════════════════════════════════
+    # STEP 4 — BLOODLINES
+    # ══════════════════════════════════════════════════════
+    lignees_data = [
+        ("Janssen",       "Belgium",        "#1565C0"),
+        ("Van Loon",      "Netherlands",    "#2E7D32"),
+        ("Vandenabeele",  "Belgium",        "#6A1B9A"),
+        ("Geerinckx",     "Belgium",        "#E65100"),
+        ("Delbar",        "France",         "#AD1457"),
+        ("Lokale PACA",   "France-PACA",    "#00838F"),
+    ]
+    L = {}
+    for nom, origine, couleur in lignees_data:
+        lid = await conn.fetchval("""
+            INSERT INTO lignees (id, nom, origine, couleur_label)
+            VALUES ($1,$2,$3,$4)
+            ON CONFLICT (nom) DO UPDATE SET nom = EXCLUDED.nom
+            RETURNING id
+        """, uid(), nom, origine, couleur)
+        L[nom] = lid
+    print(f"✅ {len(L)} bloodlines inserted")
+
+    # Insert the pigeons (data at the top of the function)
     P = {}
     for gen_data in (G1, G2, G3):
         for key, mat, annee, sexe, statut, lignee, pere_key, mere_key, nom in gen_data:
@@ -147,7 +158,7 @@ async def main(schema: str = None):
                 VALUES ($1,$2,$3,$4,$5,$6)
             """, uid(), cid, ponte, eclosion, nb, notes)
 
-    nb_n = await conn.fetchval("SELECT COUNT(*) FROM nichees")
+    nb_n = sum(len(nichees) for *_, nichees in couples_def)
     print(f"✅ 5 pairs, {nb_n} nests inserted")
 
     # ══════════════════════════════════════════════════════
@@ -323,36 +334,108 @@ async def main(schema: str = None):
     print(f"✅ {sess_count} training sessions, {res_count} training results inserted")
 
     # ══════════════════════════════════════════════════════
-    # STEP 10 — NUTRITION
-    # The nutrition catalogue (ingredients, supplements, mixes, plans) is
-    # already inserted by seed_en.py: just fetch the existing ids for the
-    # assignments below (avoids duplicates / UniqueViolation).
+    # STEP 10 — NUTRITION (basic catalogue, simple version)
     # ══════════════════════════════════════════════════════
-    ING_NAMES = [
-        "Corn", "Wheat", "Barley", "White dari (sorghum)", "Peas", "Vetch",
-        "Lentils", "Safflower seed", "Hulled sunflower seeds", "Hemp seed",
-        "Peanuts", "Sainfoin",
+    ING_DATA = [
+        ("Corn",                   "energie"),
+        ("Wheat",                  "energie"),
+        ("Barley",                 "depuratif"),
+        ("White dari (sorghum)",   "energie"),
+        ("Peas",                   "proteine"),
+        ("Vetch",                  "proteine"),
+        ("Lentils",                "proteine"),
+        ("Safflower seed",         "energie"),
+        ("Hulled sunflower seeds", "graisse"),
+        ("Hemp seed",              "graisse"),
+        ("Peanuts",                "graisse"),
+        ("Sainfoin",               "depuratif"),
     ]
     ING = {}
-    for name in ING_NAMES:
-        ING[name] = await conn.fetchval("SELECT id FROM feed_ingredients WHERE name = $1", name)
+    for name, cat in ING_DATA:
+        row = await conn.fetchrow("""
+            INSERT INTO feed_ingredients (name, category, created_at)
+            VALUES ($1,$2::ingredientcategory, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, cat)
+        ING[name] = row["id"]
 
-    SUP_NAMES = ["Electrolytes", "Probiotics", "Amino acids", "Brewer's yeast", "Salmon oil"]
+    SUP_DATA = [
+        ("Electrolytes",   "electrolyte","5 ml/l"),
+        ("Probiotics",     "probiotique","2 g/kg"),
+        ("Amino acids",    "autre",     "5 ml/kg"),
+        ("Brewer's yeast", "autre",     "3 g/kg"),
+        ("Salmon oil",     "autre",     "3 ml/kg"),
+    ]
     SUP = {}
-    for name in SUP_NAMES:
-        SUP[name] = await conn.fetchval("SELECT id FROM supplements WHERE name = $1", name)
+    for name, stype, dosage in SUP_DATA:
+        row = await conn.fetchrow("""
+            INSERT INTO supplements (name, type, dosage, created_at)
+            VALUES ($1,$2::supplementtype,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, stype, dosage)
+        SUP[name] = row["id"]
 
-    MIX_NAMES = ["Resting mix", "Light sport mix", "Energy mix", "Pre-race mix", "Recovery mix"]
+    print(f"✅ {len(ING)} ingredients, {len(SUP)} supplements inserted")
+
+    def make_comp(ings, sups):
+        items = []
+        for n, pct in ings:
+            items.append({"id": f"ing_{ING[n]}", "type": "ingredient", "name": n, "pct": pct})
+        for n, qty, unit in sups:
+            items.append({"id": f"sup_{SUP[n]}", "type": "supplement", "name": n,
+                          "quantity": qty, "unit": unit})
+        return json.dumps(items)
+
+    MIXES_DEF = [
+        ("Resting mix",     "recuperation",
+         [("Barley",40),("Wheat",30),("Vetch",20),("Sainfoin",10)],
+         [("Probiotics","2","g/kg")]),
+        ("Light sport mix", "entrainement",
+         [("Corn",25),("Wheat",25),("White dari (sorghum)",25),("Peas",25)],
+         [("Electrolytes","5","ml/l")]),
+        ("Energy mix",      "entrainement",
+         [("Corn",35),("White dari (sorghum)",25),("Safflower seed",20),("Hemp seed",10),("Peas",10)],
+         [("Salmon oil","3","ml/kg")]),
+        ("Pre-race mix",    "pre_panier",
+         [("Corn",30),("White dari (sorghum)",25),("Peanuts",20),("Hulled sunflower seeds",15),("Hemp seed",10)],
+         [("Amino acids","5","ml/kg"),("Brewer's yeast","3","g/kg")]),
+        ("Recovery mix",    "recuperation",
+         [("Barley",35),("Wheat",30),("Lentils",20),("Sainfoin",15)],
+         [("Electrolytes","8","ml/l"),("Probiotics","3","g/kg")]),
+    ]
     MIX = {}
-    for name in MIX_NAMES:
-        MIX[name] = await conn.fetchval("SELECT id FROM feed_mixes WHERE name = $1", name)
+    for mname, usage, ings, sups in MIXES_DEF:
+        row = await conn.fetchrow("""
+            INSERT INTO feed_mixes (name, usage, composition, created_at)
+            VALUES ($1,$2::mixusage,$3, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, mname, usage, make_comp(ings, sups))
+        MIX[mname] = row["id"]
+    print(f"✅ {len(MIX)} feed mixes inserted")
 
-    PLAN_NAMES = ["Middle-distance season", "Off-season"]
+    def day_json(*names):
+        return json.dumps([MIX[n] for n in names])
+
+    PLANS_DEF = [
+        ("Middle-distance season","racing",
+         day_json("Light sport mix"),day_json("Light sport mix"),day_json("Energy mix"),
+         day_json("Energy mix"),day_json("Pre-race mix"),day_json("Recovery mix"),
+         day_json("Resting mix")),
+        ("Off-season","resting",
+         day_json("Resting mix"),day_json("Light sport mix"),day_json("Light sport mix"),
+         day_json("Energy mix"),day_json("Energy mix"),day_json("Recovery mix"),
+         day_json("Resting mix")),
+    ]
     PLAN = {}
-    for name in PLAN_NAMES:
-        PLAN[name] = await conn.fetchval("SELECT id FROM nutrition_plans WHERE name = $1", name)
-
-    print(f"✅ {len(ING)} ingredients, {len(SUP)} supplements, {len(MIX)} mixes, {len(PLAN)} plans fetched")
+    for name,goal,lun,mar,mer,jeu,ven,sam,dim in PLANS_DEF:
+        row = await conn.fetchrow("""
+            INSERT INTO nutrition_plans
+              (name, goal, lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche, created_at)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now())
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
+        """, name, goal, lun, mar, mer, jeu, ven, sam, dim)
+        PLAN[name] = row["id"]
+    print(f"✅ {len(PLAN)} nutrition plans inserted")
 
     concours_pigs = ["P_G202","P_G203","P_G205","P_G207","P_G301","P_G302","P_G305","P_G307"]
     actif_pigs    = ["P_G303","P_G304","P_G308","P_G309","P_G310","P_G312"]
@@ -369,11 +452,27 @@ async def main(schema: str = None):
             VALUES ($1,$2,$3,$4,$5,$6)
         """, P[pk], PLAN["Off-season"], date(2026,1,1), date(2026,2,28), False, "active")
 
-    aff_n = await conn.fetchval("SELECT COUNT(*) FROM nutrition_assignments")
+    aff_n = len(concours_pigs) + len(actif_pigs)
     print(f"✅ {aff_n} nutrition assignments inserted")
 
-    await conn.close()
-    print("\n🎉 Seed completed successfully!")
+    return True
+
+
+async def main(schema: str = None):
+    conn = await asyncpg.connect(DSN)
+    if schema:
+        await conn.execute(f'SET search_path TO "{schema}"')
+    try:
+        # A single transaction: if anything fails, nothing is saved.
+        async with conn.transaction():
+            charge = await _charger(conn)
+    except Exception:
+        print("❌ Loading failed: no demo data was saved.")
+        raise
+    finally:
+        await conn.close()
+    if charge:
+        print("\n🎉 Seed completed successfully!")
 
 
 if __name__ == "__main__":

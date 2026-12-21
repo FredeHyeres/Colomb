@@ -19,5 +19,6 @@ COPY . .
 # Créer le dossier uploads pour les photos
 RUN mkdir -p /app/uploads
 
-# Lancer FastAPI avec uvicorn
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Lancer FastAPI avec uvicorn, sans --reload : uvicorn doit être le PID 1
+# pour qu'un échec au démarrage arrête le conteneur et déclenche restart: always.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

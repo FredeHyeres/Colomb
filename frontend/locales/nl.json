@@ -51,7 +51,9 @@
     "concours": "Wedvlucht",
     "perdu": "Verloren",
     "retraite": "Gepensioneerd",
-    "decede": "Overleden"
+    "decede": "Overleden",
+    "ancetre": "Voorouder",
+    "ancetre_detail": "Voorouder (buiten het duivenhok)"
   },
   "page": {
     "dashboard": { "title": "Dashboard" },
@@ -1041,7 +1043,7 @@
       "intro": "Het CSV-bestand moet <strong>;</strong> als scheidingsteken gebruiken met de kolommen:",
       "columns": "matricule ; annee_naissance ; sexe ; couleur_plumage ; statut ; colombier_case ; notes",
       "sexe_values": "Waarden geslacht: <code>male</code> / <code>femelle</code>",
-      "statut_values": "Waarden status: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code>",
+      "statut_values": "Waarden status: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code> · <code>ancetre</code>",
       "file_label": "CSV-bestand",
       "select_file": "Selecteer een CSV-bestand",
       "submit": "Importeren",
@@ -1163,6 +1165,7 @@
       "case": "Hok",
       "male": "♂️ Man",
       "femelle": "♀️ Vrouw",
+      "consanguinite": "Inteelt van de jongen",
       "annee": "Jaar",
       "nichees": "Broedsels",
       "actions": "Acties"
@@ -1258,6 +1261,30 @@
       "deleted": "Koppel verwijderd",
       "nichee_delete_confirm": "Dit broedsel verwijderen?",
       "nichee_deleted": "Broedsel verwijderd"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Sterk ingeteeld koppel",
+      "message": "De jongen van <strong>{male} × {femelle}</strong> zouden een inteeltcoëfficiënt van <strong>{coefficient}</strong> hebben ({niveau}).",
+      "question": "Dit koppel toch aanmaken?",
+      "retour": "← Terug naar het formulier",
+      "creer": "Toch aanmaken"
+    },
+    "matrice": {
+      "bouton": "🧬 Koppelingsmatrix",
+      "titre": "🧬 Koppelingsmatrix",
+      "retour": "← Terug naar de koppels",
+      "intro": "Inteelt van de jongen voor elk paar man × vrouw (verloren en overleden duiven uitgesloten). Klik op een vakje om het koppel te vormen.",
+      "reproducteurs": "Alleen kweekduiven",
+      "compte": "{males} mannen × {femelles} vrouwen",
+      "coin_aide": "Mannen in rijen, vrouwen in kolommen",
+      "legende_sous_estime": "stamboom weinig bekend, coëfficiënt waarschijnlijk onderschat",
+      "legende_couple": "bestaand koppel",
+      "case_titre": "{paire}: {coefficient} ({niveau})",
+      "case_former": "Klik om dit koppel te vormen",
+      "case_couple": "Bestaand koppel: klik voor de details",
+      "vide": "Geen paar mogelijk: er is minstens één man en één vrouw nodig.",
+      "vide_reproducteurs": "Geen paar mogelijk onder de kweekduiven.",
+      "erreur": "De koppelingsmatrix kon niet worden geladen."
     }
   },
   "calendrier": {
@@ -1475,6 +1502,91 @@
         "score_as": "AS-score"
       }
     }
+  },
+  "consanguinite": {
+    "titre": "Inteelt",
+    "aide": "Inteeltcoëfficiënt van Wright: kans dat beide kopieën van een gen van dezelfde voorouder komen. Een onbekende voorouder telt als niet verwant.",
+    "niveau": {
+      "faible": "Laag",
+      "moderee": "Matig",
+      "elevee": "Hoog",
+      "tres_elevee": "Zeer hoog"
+    },
+    "completude": "Stamboom voor {pourcentage} bekend ({connus}/{total})",
+    "sous_estime": "Onvolledige afstamming: coëfficiënt waarschijnlijk onderschat",
+    "ancetres_communs_label": "Gemeenschappelijke voorouders:",
+    "aucun_ancetre_commun": "geen gemeenschappelijke voorouder bekend",
+    "autres": {
+      "one": "+ {count} andere",
+      "other": "+ {count} andere"
+    },
+    "chemins_tronques": "Onvolledige lijst (zeer diepe afstamming); de coëfficiënt blijft exact.",
+    "erreur_boucle": "Berekening onmogelijk: de stamboom bevat een lus. Controleer vader en moeder.",
+    "erreur": "Coëfficiënt niet beschikbaar",
+    "titre_jeunes": "Inteelt van de jongen",
+    "lien_label": "Verwantschap:",
+    "lien": {
+      "pere_fille": "Vader en dochter",
+      "mere_fils": "Moeder en zoon",
+      "ancetre": "Rechtstreekse voorouder en afstammeling",
+      "freres": "Broer en zus",
+      "demi_freres": "Halfbroer en halfzus"
+    },
+    "calcul_en_cours": "Inteelt wordt berekend…"
+  },
+  "pedigree": {
+    "titre": "🌳 Stamboom",
+    "erreur_chargement": "Laadfout",
+    "export_pdf": "📄 PDF exporteren",
+    "ancetres_communs": {
+      "titre": "Gemeenschappelijke voorouders",
+      "aide": "Voorouders die zowel langs vaderszijde als langs moederszijde voorkomen. Elk draagt overal in de stamboom hetzelfde nummer en dezelfde kleur.",
+      "col_ancetre": "Voorouder",
+      "col_chemins": "Paden",
+      "col_contribution": "Bijdrage",
+      "nb_chemins": {
+        "one": "{count} pad",
+        "other": "{count} paden"
+      },
+      "hors_arbre": "buiten de getoonde stamboom",
+      "total": "Totaal (coëfficiënt)",
+      "notation": "Pad 2×3: de voorouder staat in de 2e generatie langs vaderszijde en in de 3e langs moederszijde."
+    },
+    "ancetre": {
+      "ajouter": "Toevoegen",
+      "ajouter_pere": "Vader toevoegen (voorouder buiten het duivenhok)",
+      "ajouter_mere": "Moeder toevoegen (voorouder buiten het duivenhok)",
+      "titre_pere": "Vader van {matricule}",
+      "titre_mere": "Moeder van {matricule}",
+      "intro": "Voer het ringnummer van de voorouder in. Staat de duif nog niet in de app, dan wordt ze aangemaakt met de status “Voorouder (buiten het duivenhok)”: ze telt mee in de stamboom en de inteelt, maar verschijnt niet in het dashboard, de koppels, de sport of de wedvluchten.",
+      "annee_exemple": "bv. {annee}",
+      "sexe": "Geslacht: {sexe} (bepaald door het vak in de stamboom)",
+      "existe": "{matricule} staat al in de app ({statut}): deze duif wordt zonder nieuwe fiche verbonden.",
+      "mauvais_sexe_pere": "{matricule} is een vrouw: zij kan niet de vader zijn.",
+      "mauvais_sexe_mere": "{matricule} is een man: hij kan niet de moeder zijn.",
+      "lui_meme": "Een duif kan niet haar eigen ouder zijn.",
+      "relier": "Verbinden",
+      "matricule_requis": "Voer een ringnummer in.",
+      "annee_requise": "Voer een geboortejaar in tussen 1900 en 2100.",
+      "cree": "Voorouder {matricule} aangemaakt en toegevoegd aan de stamboom",
+      "relie": "{matricule} verbonden met de stamboom",
+      "deja_connu": "Dit vak is intussen ingevuld: de stamboom wordt vernieuwd."
+    }
+  },
+  "pedigree_pdf": {
+    "generation": "PDF wordt gemaakt...",
+    "telecharge": "PDF gedownload ✅",
+    "erreur": "PDF-fout: {message}",
+    "titre": "STAMBOOM",
+    "licence": "Vergunning: {numero}",
+    "genere_le": "Gemaakt op {date}",
+    "performances": "Prestaties",
+    "sante": "Gezondheid",
+    "classement": "pl.{rang}",
+    "engages": "{count} ingekorfd",
+    "meilleure_perf": "Prest.: {classement} {concours}",
+    "vaccin": "Vaccin: {produit}",
+    "visite": "Dierenarts {date}"
   },
   "setup": {
     "title": "Welkom bij Colomb",

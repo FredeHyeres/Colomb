@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, or_
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 from typing import Optional
@@ -11,6 +11,12 @@ from database import get_db
 from models.couple import Couple
 from models.nichee import Nichee
 from models.pigeon import Pigeon, Sexe, Statut
+from schemas.consanguinite import MatriceAccouplementResponse, SimulationCoupleResponse
+from services.consanguinite import (
+    CycleGenealogique,
+    charger_genealogie,
+    niveau_alerte,
+)
 
 router = APIRouter(tags=["Couples"])
 
@@ -65,8 +71,35 @@ def _nichee_dict(n):
     }
 
 
-def _couple_dict(c):
-    return {
+def _prevision(genealogie, male_id, femelle_id):
+    """Coefficient prévisionnel des jeunes d'une paire, ou erreur de boucle."""
+    try:
+        coefficient = genealogie.parente(male_id, femelle_id)
+    except CycleGenealogique:
+        return {"erreur": "boucle"}
+    return {"coefficient": coefficient, "niveau": niveau_alerte(coefficient)}
+
+
+def _consanguinite_jeunes(c, genealogie):
+    """Coefficient prévisionnel des jeunes du couple (liste des couples)."""
+    if not (genealogie.contient(c.male_id) and genealogie.contient(c.femelle_id)):
+        return None
+    return _prevision(genealogie, c.male_id, c.femelle_id)
+
+
+def _cellule_matrice(genealogie, male_id, femelle_id, couple_id=None):
+    """Case de la matrice d'accouplement : prévision, fiabilité du pedigree
+    des jeunes et couple actif déjà formé par la paire."""
+    cellule = _prevision(genealogie, male_id, femelle_id)
+    if "erreur" not in cellule:
+        cellule["fiable"] = genealogie.completude(male_id, femelle_id).fiable
+    if couple_id:
+        cellule["couple_id"] = couple_id
+    return cellule
+
+
+def _couple_dict(c, genealogie=None):
+    d = {
         "id": c.id,
         "male_id": c.male_id,
         "femelle_id": c.femelle_id,
@@ -79,6 +112,9 @@ def _couple_dict(c):
         "nichees": [_nichee_dict(n) for n in sorted(c.nichees, key=lambda n: n.date_ponte or date_type.min)],
         "nb_nichees": len(c.nichees),
     }
+    if genealogie is not None:
+        d["consanguinite"] = _consanguinite_jeunes(c, genealogie)
+    return d
 
 
 async def _load_couple(couple_id: str, db: AsyncSession):
@@ -113,7 +149,102 @@ async def get_couples(
     if actif is not None:
         query = query.where(Couple.actif == actif)
     result = await db.execute(query)
-    return [_couple_dict(c) for c in result.scalars().all()]
+    couples = result.scalars().all()
+    genealogie = await charger_genealogie(db)
+    return [_couple_dict(c, genealogie) for c in couples]
+
+
+# Déclarée avant /couples/{couple_id}, qui capterait sinon « simulation ».
+@router.get("/couples/simulation", response_model=SimulationCoupleResponse)
+async def simuler_couple(
+    male_id: str = Query(...),
+    femelle_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Consanguinité prévisionnelle (Wright) des jeunes d'un couple envisagé,
+    avec le lien direct entre les deux pigeons. Simple information : la
+    création d'un couple n'est jamais bloquée."""
+    genealogie = await charger_genealogie(db)
+    if not genealogie.contient(male_id):
+        raise HTTPException(status_code=404, detail="Mâle introuvable")
+    if not genealogie.contient(femelle_id):
+        raise HTTPException(status_code=404, detail="Femelle introuvable")
+    try:
+        analyse = genealogie.analyser_accouplement(male_id, femelle_id)
+    except CycleGenealogique as e:
+        matricule = genealogie.matricules.get(e.pigeon_id, e.pigeon_id)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Boucle généalogique autour de {matricule} : corrigez son père ou sa mère",
+        )
+    reponse = SimulationCoupleResponse.depuis_analyse(analyse)
+    reponse.lien = genealogie.lien(male_id, femelle_id)
+    return reponse
+
+
+# Statuts exclus de la matrice d'accouplement (l'ancêtre est hors colombier).
+STATUTS_HORS_MATRICE = (Statut.perdu, Statut.decede, Statut.ancetre)
+
+
+def _pigeon_matrice(p):
+    return {
+        "id": p.id,
+        "matricule": p.matricule,
+        "statut": p.statut.value if p.statut else None,
+        "couleur_plumage": p.couleur_plumage,
+    }
+
+
+async def _candidats_matrice(db: AsyncSession, reproducteurs: bool):
+    """Mâles et femelles proposés dans la matrice, triés par matricule."""
+    query = (
+        select(Pigeon.id, Pigeon.matricule, Pigeon.sexe, Pigeon.statut, Pigeon.couleur_plumage)
+        .where(or_(Pigeon.statut.is_(None), Pigeon.statut.notin_(STATUTS_HORS_MATRICE)))
+        .order_by(Pigeon.matricule)
+    )
+    if reproducteurs:
+        query = query.where(Pigeon.statut == Statut.reproducteur)
+    pigeons = (await db.execute(query)).all()
+    males = [p for p in pigeons if p.sexe == Sexe.male]
+    femelles = [p for p in pigeons if p.sexe == Sexe.femelle]
+    return males, femelles
+
+
+async def _couples_actifs(db: AsyncSession):
+    """(mâle, femelle) → id du couple actif formé par cette paire."""
+    result = await db.execute(
+        select(Couple.id, Couple.male_id, Couple.femelle_id).where(Couple.actif.is_(True))
+    )
+    return {(c.male_id, c.femelle_id): c.id for c in result.all()}
+
+
+# Déclarée avant /couples/{couple_id}, qui capterait sinon « matrice ».
+@router.get(
+    "/couples/matrice",
+    response_model=MatriceAccouplementResponse,
+    response_model_exclude_none=True,
+)
+async def matrice_accouplement(
+    reproducteurs: bool = Query(False, description="Reproducteurs seulement"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Consanguinité prévisionnelle des jeunes pour chaque paire mâle ×
+    femelle (pigeons perdus et décédés exclus). Une seule lecture de la
+    généalogie et une seule mémoïsation pour toutes les paires."""
+    males, femelles = await _candidats_matrice(db, reproducteurs)
+    couples_actifs = await _couples_actifs(db)
+    genealogie = await charger_genealogie(db)
+    return {
+        "males": [_pigeon_matrice(m) for m in males],
+        "femelles": [_pigeon_matrice(f) for f in femelles],
+        "cellules": [
+            [
+                _cellule_matrice(genealogie, m.id, f.id, couples_actifs.get((m.id, f.id)))
+                for f in femelles
+            ]
+            for m in males
+        ],
+    }
 
 
 @router.get("/couples/{couple_id}")

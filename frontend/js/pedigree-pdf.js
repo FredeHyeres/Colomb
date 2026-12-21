@@ -1,4 +1,7 @@
 // ===== EXPORT PDF PEDIGREE =====
+// A4 paysage : en-tête (éleveur, coefficient de consanguinité), arbre sur
+// 4 générations avec les ancêtres communs marqués, et à droite la légende
+// des ancêtres communs (voir consanguinite.js et pedigree.js).
 
 async function imageToBase64(url) {
   return new Promise((resolve) => {
@@ -27,19 +30,30 @@ function collectIds(node, ids = new Set()) {
   return ids;
 }
 
-async function exportPedigreePDF(pigeonId) {
-  showNotification('Génération du PDF...', 'info');
+// Les polices standard du PDF ne connaissent pas les espaces insécables
+// fines que Intl place avant « % » en français : on les remplace.
+function pdfTexte(texte) {
+  return String(texte ?? '').replace(/[\u202F\u00A0\u2009]/g, ' ');
+}
 
-  const [pedigree, lignees, eleveur] = await Promise.all([
+async function exportPedigreePDF(pigeonId) {
+  showNotification(t('pedigree_pdf.generation'), 'info');
+
+  const [pedigree, lignees, eleveur, analyse] = await Promise.all([
     apiFetch(`/pigeons/${pigeonId}/pedigree`),
     apiFetch('/lignees/'),
     apiFetch('/eleveur/'),
+    fetchConsanguinite(pigeonId),
   ]);
 
   const ligneesMap = {};
   lignees.forEach(l => { ligneesMap[l.id] = l; });
 
   const allIds = collectIds(pedigree);
+  const analyseOk = analyse && !analyse.erreur;
+  const marqueurs = analyseOk ? consangMarqueurs(analyse) : new Map();
+  const locale = getLocaleCode();
+  const dateLocale = (d) => new Date(d).toLocaleDateString(locale);
 
   // Chargement parallèle : photos + performances + santé
   const photosBase64 = {};
@@ -76,8 +90,42 @@ async function exportPedigreePDF(pigeonId) {
   const PW = 297, PH = 210;
   const MARGIN = 8;
   const HEADER_H = 28;
-  const today = new Date();
-  const dateStr = today.toLocaleDateString('fr-FR');
+  const dateStr = dateLocale(new Date());
+
+  // ── Helpers ───────────────────────────────────────────────────────────────────
+
+  function hexToRgb(hex) {
+    if (!hex || hex.length < 7) return { r: 127, g: 140, b: 141 };
+    return {
+      r: parseInt(hex.slice(1, 3), 16),
+      g: parseInt(hex.slice(3, 5), 16),
+      b: parseInt(hex.slice(5, 7), 16),
+    };
+  }
+
+  function truncate(text, maxChars) {
+    if (!text) return '';
+    return text.length > maxChars ? text.substring(0, maxChars - 1) + '…' : text;
+  }
+
+  function drawSeparator(x, ty, w) {
+    doc.setDrawColor(221, 227, 234);
+    doc.setLineWidth(0.2);
+    doc.setLineDashPattern([], 0);
+    doc.line(x + 1.5, ty, x + w - 1.5, ty);
+    return ty + 1.5;
+  }
+
+  // Pastille ronde numérotée d'un ancêtre commun (même couleur qu'à l'écran).
+  function drawPastille(marqueur, cx, cy, r) {
+    const c = hexToRgb(marqueur.couleur);
+    doc.setFillColor(c.r, c.g, c.b);
+    doc.circle(cx, cy, r, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(r * 2.7);
+    doc.setTextColor(255, 255, 255);
+    doc.text(String(marqueur.numero), cx, cy + r * 0.42, { align: 'center' });
+  }
 
   // ── En-tête ───────────────────────────────────────────────────────────────────
 
@@ -92,12 +140,13 @@ async function exportPedigreePDF(pigeonId) {
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(127, 140, 141);
-  doc.text('PEDIGREE', headerX, MARGIN + 8);
+  doc.text(pdfTexte(t('pedigree_pdf.titre')), headerX, MARGIN + 8);
 
   doc.setFontSize(18);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(41, 128, 185);
   doc.text(pedigree.matricule, headerX, MARGIN + 20);
+  const finMatricule = headerX + doc.getTextWidth(pedigree.matricule);
 
   const eleveurX = Math.round(PW * 0.52);
   let ety = MARGIN + 7;
@@ -126,7 +175,7 @@ async function exportPedigreePDF(pigeonId) {
   if (eleveur.numero_licence) {
     doc.setFontSize(7);
     doc.setTextColor(127, 140, 141);
-    doc.text(`Licence : ${eleveur.numero_licence}`, eleveurX, ety);
+    doc.text(pdfTexte(t('pedigree_pdf.licence', { numero: eleveur.numero_licence })), eleveurX, ety);
   }
 
   if (photosBase64['logo']) {
@@ -137,6 +186,55 @@ async function exportPedigreePDF(pigeonId) {
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(127, 140, 141);
   doc.text(dateStr, PW - MARGIN - 22, MARGIN + 7, { align: 'right' });
+
+  // Consanguinité : entre le matricule et le bloc éleveur.
+  (function drawEnteteConsanguinite() {
+    const bx = Math.max(finMatricule + 8, headerX + 60);
+    const largeur = eleveurX - 4 - bx;
+
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(127, 140, 141);
+    doc.text(pdfTexte(t('consanguinite.titre')).toUpperCase(), bx, MARGIN + 6);
+
+    if (!analyseOk) {
+      const message = analyse?.erreur === 'boucle'
+        ? t('consanguinite.erreur_boucle')
+        : t('consanguinite.erreur');
+      doc.setFontSize(7);
+      doc.setTextColor(192, 57, 43);
+      doc.text(doc.splitTextToSize(pdfTexte(message), largeur), bx, MARGIN + 11);
+      return;
+    }
+
+    // Badge coloré du coefficient, puis le niveau
+    const couleur = consangCouleur(analyse.niveau);
+    const fond = hexToRgb(couleur.bg), texte = hexToRgb(couleur.fg);
+    const pourcent = pdfTexte(fmtPourcent(analyse.coefficient));
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    const bw = doc.getTextWidth(pourcent) + 6;
+    doc.setFillColor(fond.r, fond.g, fond.b);
+    doc.roundedRect(bx, MARGIN + 8, bw, 6, 1.5, 1.5, 'F');
+    doc.setTextColor(texte.r, texte.g, texte.b);
+    doc.text(pourcent, bx + 3, MARGIN + 12.3);
+
+    doc.setFontSize(9);
+    doc.setTextColor(44, 62, 80);
+    doc.text(pdfTexte(t(`consanguinite.niveau.${analyse.niveau}`)), bx + bw + 3, MARGIN + 12.3);
+
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(127, 140, 141);
+    doc.text(pdfTexte(consangCompletude(analyse)), bx, MARGIN + 19);
+
+    if (!analyse.completude.fiable) {
+      doc.setFontSize(6.5);
+      doc.setTextColor(185, 119, 14);
+      const lignes = doc.splitTextToSize(pdfTexte(t('consanguinite.sous_estime')), largeur);
+      doc.text(lignes.slice(0, 2), bx, MARGIN + 23.5);
+    }
+  })();
 
   doc.setDrawColor(189, 195, 199);
   doc.setLineWidth(0.3);
@@ -179,32 +277,9 @@ async function exportPedigreePDF(pigeonId) {
     g3: BODY_H / 8,
   };
 
-  // ── Helpers ───────────────────────────────────────────────────────────────────
-
-  function hexToRgb(hex) {
-    if (!hex || hex.length < 7) return { r: 127, g: 140, b: 141 };
-    return {
-      r: parseInt(hex.slice(1, 3), 16),
-      g: parseInt(hex.slice(3, 5), 16),
-      b: parseInt(hex.slice(5, 7), 16),
-    };
-  }
-
-  function truncate(text, maxChars) {
-    if (!text) return '';
-    return text.length > maxChars ? text.substring(0, maxChars - 1) + '…' : text;
-  }
-
-  function drawSeparator(x, ty, w) {
-    doc.setDrawColor(221, 227, 234);
-    doc.setLineWidth(0.2);
-    doc.setLineDashPattern([], 0);
-    doc.line(x + 1.5, ty, x + w - 1.5, ty);
-    return ty + 1.5;
-  }
-
   // generation : 0=pigeon, 1=parents, 2=GP, 3=AGP
-  function drawCell(p, x, y, w, h, generation = 2) {
+  // sexeAttendu (« male » / « femelle ») sert au libellé d'une case inconnue.
+  function drawCell(p, x, y, w, h, generation = 2, sexeAttendu = 'male') {
     if ([x, y, w, h].some(v => isNaN(v) || v == null)) {
       console.warn('drawCell: coordonnées invalides', { x, y, w, h, matricule: p?.matricule });
       return;
@@ -220,7 +295,10 @@ async function exportPedigreePDF(pigeonId) {
       doc.setFontSize(6);
       doc.setFont('helvetica', 'italic');
       doc.setTextColor(127, 140, 141);
-      doc.text('Inconnu', x + w / 2, y + h / 2 + 1.5, { align: 'center' });
+      const inconnu = sexeAttendu === 'femelle'
+        ? t('pigeons.detail.unknown_female')
+        : t('pigeons.detail.unknown_male');
+      doc.text(pdfTexte(inconnu), x + w / 2, y + h / 2 + 1.5, { align: 'center' });
       return;
     }
 
@@ -233,6 +311,17 @@ async function exportPedigreePDF(pigeonId) {
     doc.setLineWidth(0.3);
     doc.setLineDashPattern([], 0);
     doc.rect(x, y, w, h, 'FD');
+
+    // Ancêtre commun : cadre et pastille de sa couleur, à chaque occurrence.
+    const marqueur = marqueurs.get(p.id);
+    if (marqueur) {
+      const c = hexToRgb(marqueur.couleur);
+      doc.setDrawColor(c.r, c.g, c.b);
+      doc.setLineWidth(0.9);
+      doc.rect(x, y, w, h, 'S');
+      doc.setLineWidth(0.3);
+      drawPastille(marqueur, x + w - 3.4, y + 3.4, 2.2);
+    }
 
     const pad = 1.8;
     let ty = y + 4.5;
@@ -315,6 +404,10 @@ async function exportPedigreePDF(pigeonId) {
       ty = drawSeparator(x, ty, w);
     }
 
+    const classement = (perf) => t('pedigree_pdf.classement', { rang: perf.classement });
+    const vaccin = (evt, max) => pdfTexte(t('pedigree_pdf.vaccin', { produit: truncate(evt.produit || '', max) }));
+    const visite = (evt) => pdfTexte(t('pedigree_pdf.visite', { date: evt.date ? dateLocale(evt.date) : '' }));
+
     // ── GÉNÉRATION 0 — tout ──────────────────────────────────────────────────
 
     if (generation === 0) {
@@ -322,7 +415,7 @@ async function exportPedigreePDF(pigeonId) {
         doc.setFontSize(5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(230, 126, 34);
-        doc.text('Performances', x + pad, ty);
+        doc.text(pdfTexte(t('pedigree_pdf.performances')), x + pad, ty);
         ty += 3;
 
         for (const perf of perfs) {
@@ -331,18 +424,20 @@ async function exportPedigreePDF(pigeonId) {
           doc.setFontSize(5);
           doc.setFont('helvetica', 'bold');
           doc.setTextColor(230, 126, 34);
-          doc.text(`cl.${perf.classement} - ${concours}`, x + pad, ty);
+          doc.text(pdfTexte(`${classement(perf)} - ${concours}`), x + pad, ty);
           ty += 2.8;
 
           if (ty + 2.5 > y + h - 2) break;
           const dist = perf.distance_km ? `${perf.distance_km}km` : '';
-          const eng  = perf.nb_pigeons_engages ? `${perf.nb_pigeons_engages} eng.` : '';
+          const eng  = perf.nb_pigeons_engages
+            ? t('pedigree_pdf.engages', { count: perf.nb_pigeons_engages })
+            : '';
           const detail = [dist, eng].filter(Boolean).join(' | ');
           if (detail) {
             doc.setFontSize(4.5);
             doc.setFont('helvetica', 'normal');
             doc.setTextColor(149, 165, 166);
-            doc.text(detail, x + pad, ty);
+            doc.text(pdfTexte(detail), x + pad, ty);
             ty += 2.5;
           }
         }
@@ -356,7 +451,7 @@ async function exportPedigreePDF(pigeonId) {
         doc.setFontSize(5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(39, 174, 96);
-        doc.text('Sante', x + pad, ty);
+        doc.text(pdfTexte(t('pedigree_pdf.sante')), x + pad, ty);
         ty += 3;
 
         for (const evt of santeAffichee) {
@@ -365,21 +460,20 @@ async function exportPedigreePDF(pigeonId) {
             doc.setFontSize(5);
             doc.setFont('helvetica', 'normal');
             doc.setTextColor(39, 174, 96);
-            doc.text('Vaccin: ' + truncate(evt.produit || '', 25), x + pad, ty);
+            doc.text(vaccin(evt, 25), x + pad, ty);
             ty += 2.5;
             if (evt.date && ty < y + h - 2) {
               doc.setFontSize(4);
               doc.setFont('helvetica', 'normal');
               doc.setTextColor(149, 165, 166);
-              doc.text(new Date(evt.date).toLocaleDateString('fr-FR'), x + pad, ty);
+              doc.text(dateLocale(evt.date), x + pad, ty);
               ty += 2.5;
             }
           } else if (evt.type === 'visite vétérinaire') {
-            const dateEvt = evt.date ? new Date(evt.date).toLocaleDateString('fr-FR') : '';
             doc.setFontSize(5);
             doc.setFont('helvetica', 'normal');
             doc.setTextColor(41, 128, 185);
-            doc.text('Visite ' + dateEvt, x + pad, ty);
+            doc.text(visite(evt), x + pad, ty);
             ty += 2.5;
           }
         }
@@ -399,7 +493,7 @@ async function exportPedigreePDF(pigeonId) {
         doc.setFontSize(4.5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(230, 126, 34);
-        doc.text(`cl.${perf.classement} ${concours}`, x + pad, ty);
+        doc.text(pdfTexte(`${classement(perf)} ${concours}`), x + pad, ty);
         ty += 2.8;
       }
 
@@ -413,13 +507,12 @@ async function exportPedigreePDF(pigeonId) {
           doc.setFontSize(4);
           doc.setFont('helvetica', 'normal');
           doc.setTextColor(39, 174, 96);
-          doc.text('Vaccin: ' + truncate(evt.produit || '', 18), x + pad, ty);
+          doc.text(vaccin(evt, 18), x + pad, ty);
         } else if (evt.type === 'visite vétérinaire') {
-          const dateEvt = evt.date ? new Date(evt.date).toLocaleDateString('fr-FR') : '';
           doc.setFontSize(4);
           doc.setFont('helvetica', 'normal');
           doc.setTextColor(41, 128, 185);
-          doc.text('Visite ' + dateEvt, x + pad, ty);
+          doc.text(visite(evt), x + pad, ty);
         }
         ty += 2.5;
       }
@@ -436,7 +529,10 @@ async function exportPedigreePDF(pigeonId) {
         doc.setFontSize(4);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(230, 126, 34);
-        doc.text(`Perf: cl.${bestPerf.classement} ${concours}`, x + pad, ty);
+        doc.text(pdfTexte(t('pedigree_pdf.meilleure_perf', {
+          classement: classement(bestPerf),
+          concours,
+        })), x + pad, ty);
         ty += 2.5;
       }
 
@@ -444,7 +540,7 @@ async function exportPedigreePDF(pigeonId) {
         doc.setFontSize(4);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(39, 174, 96);
-        doc.text('Vaccin: ' + truncate(lastVaccin.produit || '', 15), x + pad, ty);
+        doc.text(vaccin(lastVaccin, 15), x + pad, ty);
       }
     }
   }
@@ -461,6 +557,91 @@ async function exportPedigreePDF(pigeonId) {
     doc.line(midX, y2, x2, y2);
   }
 
+  // Légende des ancêtres communs, dans la colonne libre à droite de l'arbre.
+  function drawLegende() {
+    const lx = COL_X[4] + 2;
+    const lw = PW - MARGIN - lx;
+    const basMax = PH - 12;
+    let ly = BODY_TOP + 4;
+
+    doc.setDrawColor(221, 227, 234);
+    doc.setLineWidth(0.2);
+    doc.line(COL_X[4], BODY_TOP, COL_X[4], PH - 10);
+
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(44, 62, 80);
+    doc.text(pdfTexte(t('pedigree.ancetres_communs.titre')), lx, ly);
+    ly += 5;
+
+    const paragraphe = (texte, taille, rgb, espacement = 2.4) => {
+      doc.setFontSize(taille);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...rgb);
+      const lignes = doc.splitTextToSize(pdfTexte(texte), lw);
+      doc.text(lignes, lx, ly);
+      ly += lignes.length * espacement;
+    };
+
+    if (!analyseOk) {
+      const message = analyse?.erreur === 'boucle'
+        ? t('consanguinite.erreur_boucle')
+        : t('consanguinite.erreur');
+      paragraphe(message, 6.5, [192, 57, 43], 3);
+      return;
+    }
+
+    const ancetres = analyse.ancetres_communs || [];
+    if (ancetres.length === 0) {
+      paragraphe(t('consanguinite.aucun_ancetre_commun'), 6.5, [127, 140, 141], 3);
+      return;
+    }
+
+    let affiches = 0;
+    for (const a of ancetres) {
+      if (ly > basMax - 30) break;
+      const m = marqueurs.get(a.id);
+      drawPastille(m, lx + 2.2, ly - 1.3, 2.2);
+
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(44, 62, 80);
+      doc.text(a.matricule || '?', lx + 6, ly);
+      doc.text(pdfTexte(fmtPourcent(a.contribution)), lx + lw, ly, { align: 'right' });
+      ly += 3.4;
+
+      let detail = `${t('pedigree.ancetres_communs.nb_chemins', { count: a.chemins.length })}`
+        + ` · ${consangChemins(a.chemins, 6)}`;
+      if (!allIds.has(a.id)) detail += ` (${t('pedigree.ancetres_communs.hors_arbre')})`;
+      doc.setFontSize(5.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(127, 140, 141);
+      const lignes = doc.splitTextToSize(pdfTexte(detail), lw - 6);
+      doc.text(lignes, lx + 6, ly);
+      ly += lignes.length * 2.4 + 2.6;
+      affiches++;
+    }
+
+    const restants = ancetres.length - affiches;
+    if (restants > 0) {
+      paragraphe(t('consanguinite.autres', { count: restants }), 6, [127, 140, 141], 3);
+    }
+
+    ly = drawSeparator(lx - 1.5, ly - 1, lw + 3) + 2.2;
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(44, 62, 80);
+    doc.text(pdfTexte(t('pedigree.ancetres_communs.total')), lx, ly);
+    doc.text(pdfTexte(fmtPourcent(analyse.coefficient)), lx + lw, ly, { align: 'right' });
+    ly += 5;
+
+    paragraphe(t('pedigree.ancetres_communs.notation'), 5.5, [127, 140, 141]);
+    if (analyse.chemins_tronques) {
+      ly += 1;
+      paragraphe(t('consanguinite.chemins_tronques'), 5.5, [127, 140, 141]);
+    }
+  }
+
   // ── Dessin ────────────────────────────────────────────────────────────────────
   try {
     const p = pedigree;
@@ -469,16 +650,17 @@ async function exportPedigreePDF(pigeonId) {
     drawCell(p, COL_X[0], positions.g0[0] - heights.g0 / 2, COL_W[0], heights.g0, 0);
 
     // Génération 1 — parents
-    drawCell(p.pere, COL_X[1], positions.g1[0] - heights.g1 / 2, COL_W[1], heights.g1, 1);
-    drawCell(p.mere, COL_X[1], positions.g1[1] - heights.g1 / 2, COL_W[1], heights.g1, 1);
+    drawCell(p.pere, COL_X[1], positions.g1[0] - heights.g1 / 2, COL_W[1], heights.g1, 1, 'male');
+    drawCell(p.mere, COL_X[1], positions.g1[1] - heights.g1 / 2, COL_W[1], heights.g1, 1, 'femelle');
 
     drawConnector(COL_X[0] + COL_W[0], positions.g0[0], COL_X[1], positions.g1[0]);
     drawConnector(COL_X[0] + COL_W[0], positions.g0[0], COL_X[1], positions.g1[1]);
 
-    // Génération 2 — grands-parents
+    // Génération 2 — grands-parents (père, mère, père, mère)
     const gps = [p.pere?.pere, p.pere?.mere, p.mere?.pere, p.mere?.mere];
     gps.forEach((gp, i) => {
-      drawCell(gp, COL_X[2], positions.g2[i] - heights.g2 / 2, COL_W[2], heights.g2, 2);
+      drawCell(gp, COL_X[2], positions.g2[i] - heights.g2 / 2, COL_W[2], heights.g2, 2,
+        i % 2 ? 'femelle' : 'male');
     });
 
     drawConnector(COL_X[1] + COL_W[1], positions.g1[0], COL_X[2], positions.g2[0]);
@@ -486,7 +668,7 @@ async function exportPedigreePDF(pigeonId) {
     drawConnector(COL_X[1] + COL_W[1], positions.g1[1], COL_X[2], positions.g2[2]);
     drawConnector(COL_X[1] + COL_W[1], positions.g1[1], COL_X[2], positions.g2[3]);
 
-    // Génération 3 — arrière-grands-parents
+    // Génération 3 — arrière-grands-parents (père, mère, …)
     const agps = [
       p.pere?.pere?.pere, p.pere?.pere?.mere,
       p.pere?.mere?.pere, p.pere?.mere?.mere,
@@ -494,7 +676,8 @@ async function exportPedigreePDF(pigeonId) {
       p.mere?.mere?.pere, p.mere?.mere?.mere,
     ];
     agps.forEach((agp, i) => {
-      drawCell(agp, COL_X[3], positions.g3[i] - heights.g3 / 2, COL_W[3], heights.g3, 3);
+      drawCell(agp, COL_X[3], positions.g3[i] - heights.g3 / 2, COL_W[3], heights.g3, 3,
+        i % 2 ? 'femelle' : 'male');
     });
 
     gps.forEach((_, gi) => {
@@ -502,20 +685,22 @@ async function exportPedigreePDF(pigeonId) {
       drawConnector(COL_X[2] + COL_W[2], positions.g2[gi], COL_X[3], positions.g3[gi * 2 + 1]);
     });
 
+    drawLegende();
+
     // ── Pied de page ──────────────────────────────────────────────────────────
     const footerY = PH - 4;
     doc.setFontSize(7);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(127, 140, 141);
-    doc.text(`Généré le ${dateStr}`, MARGIN, footerY);
+    doc.text(pdfTexte(t('pedigree_pdf.genere_le', { date: dateStr })), MARGIN, footerY);
     doc.text(pedigree.matricule, PW / 2, footerY, { align: 'center' });
     doc.text('1 / 1', PW - MARGIN, footerY, { align: 'right' });
 
     const safe = pedigree.matricule.replace(/[^a-zA-Z0-9-]/g, '_');
     doc.save(`pedigree-${safe}.pdf`);
-    showNotification('PDF téléchargé ✅');
+    showNotification(t('pedigree_pdf.telecharge'));
   } catch (err) {
     console.error('Erreur PDF:', err);
-    showNotification('Erreur PDF : ' + err.message, 'danger');
+    showNotification(t('pedigree_pdf.erreur', { message: err.message }), 'danger');
   }
 }

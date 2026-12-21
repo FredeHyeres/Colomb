@@ -51,7 +51,9 @@
     "concours": "Concours",
     "perdu": "Perdu",
     "retraite": "Retraité",
-    "decede": "Décédé"
+    "decede": "Décédé",
+    "ancetre": "Ancêtre",
+    "ancetre_detail": "Ancêtre (hors colombier)"
   },
   "page": {
     "dashboard": { "title": "Tableau de bord" },
@@ -1041,7 +1043,7 @@
       "intro": "Le fichier CSV doit utiliser <strong>;</strong> comme séparateur avec les colonnes :",
       "columns": "matricule ; annee_naissance ; sexe ; couleur_plumage ; statut ; colombier_case ; notes",
       "sexe_values": "Valeurs sexe : <code>male</code> / <code>femelle</code>",
-      "statut_values": "Valeurs statut : <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code>",
+      "statut_values": "Valeurs statut : <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code> · <code>ancetre</code>",
       "file_label": "Fichier CSV",
       "select_file": "Sélectionnez un fichier CSV",
       "submit": "Importer",
@@ -1163,6 +1165,7 @@
       "case": "Case",
       "male": "♂️ Mâle",
       "femelle": "♀️ Femelle",
+      "consanguinite": "Consanguinité des jeunes",
       "annee": "Année",
       "nichees": "Nichées",
       "actions": "Actions"
@@ -1258,6 +1261,30 @@
       "deleted": "Couple supprimé",
       "nichee_delete_confirm": "Supprimer cette nichée ?",
       "nichee_deleted": "Nichée supprimée"
+    },
+    "confirm_consang": {
+      "titre": "⚠️ Couple très consanguin",
+      "message": "Les jeunes de <strong>{male} × {femelle}</strong> auraient un coefficient de consanguinité de <strong>{coefficient}</strong> ({niveau}).",
+      "question": "Créer ce couple quand même ?",
+      "retour": "← Revenir au formulaire",
+      "creer": "Créer quand même"
+    },
+    "matrice": {
+      "bouton": "🧬 Matrice d'accouplement",
+      "titre": "🧬 Matrice d'accouplement",
+      "retour": "← Retour aux couples",
+      "intro": "Consanguinité des jeunes pour chaque paire mâle × femelle (pigeons perdus et décédés exclus). Cliquez sur une case pour former le couple.",
+      "reproducteurs": "Reproducteurs seulement",
+      "compte": "{males} mâles × {femelles} femelles",
+      "coin_aide": "Mâles en lignes, femelles en colonnes",
+      "legende_sous_estime": "pedigree peu connu, coefficient probablement sous-estimé",
+      "legende_couple": "couple déjà formé",
+      "case_titre": "{paire} : {coefficient} ({niveau})",
+      "case_former": "Cliquez pour former ce couple",
+      "case_couple": "Couple déjà formé : cliquez pour voir le détail",
+      "vide": "Aucune paire possible : il faut au moins un mâle et une femelle.",
+      "vide_reproducteurs": "Aucune paire possible parmi les reproducteurs.",
+      "erreur": "Impossible de charger la matrice d'accouplement."
     }
   },
   "calendrier": {
@@ -1475,6 +1502,91 @@
         "score_as": "Score AS"
       }
     }
+  },
+  "consanguinite": {
+    "titre": "Consanguinité",
+    "aide": "Coefficient de Wright : probabilité que les deux copies d'un gène viennent d'un même ancêtre. Un ancêtre inconnu compte comme non apparenté.",
+    "niveau": {
+      "faible": "Faible",
+      "moderee": "Modérée",
+      "elevee": "Élevée",
+      "tres_elevee": "Très élevée"
+    },
+    "completude": "Pedigree connu à {pourcentage} ({connus}/{total})",
+    "sous_estime": "Ascendance incomplète : coefficient probablement sous-estimé",
+    "ancetres_communs_label": "Ancêtres communs :",
+    "aucun_ancetre_commun": "aucun ancêtre commun connu",
+    "autres": {
+      "one": "+ {count} autre",
+      "other": "+ {count} autres"
+    },
+    "chemins_tronques": "Liste partielle (ascendance très profonde) ; le coefficient reste exact.",
+    "erreur_boucle": "Calcul impossible : la généalogie contient une boucle. Vérifiez le père et la mère.",
+    "erreur": "Coefficient indisponible",
+    "titre_jeunes": "Consanguinité des jeunes",
+    "lien_label": "Lien :",
+    "lien": {
+      "pere_fille": "Père et fille",
+      "mere_fils": "Mère et fils",
+      "ancetre": "Ancêtre direct et descendant",
+      "freres": "Frère et sœur",
+      "demi_freres": "Demi-frère et demi-sœur"
+    },
+    "calcul_en_cours": "Calcul de la consanguinité…"
+  },
+  "pedigree": {
+    "titre": "🌳 Arbre généalogique",
+    "erreur_chargement": "Erreur de chargement",
+    "export_pdf": "📄 Exporter PDF",
+    "ancetres_communs": {
+      "titre": "Ancêtres communs",
+      "aide": "Ancêtres présents à la fois du côté du père et du côté de la mère. Chacun porte le même numéro et la même couleur partout dans l'arbre.",
+      "col_ancetre": "Ancêtre",
+      "col_chemins": "Chemins",
+      "col_contribution": "Contribution",
+      "nb_chemins": {
+        "one": "{count} chemin",
+        "other": "{count} chemins"
+      },
+      "hors_arbre": "au-delà de l'arbre affiché",
+      "total": "Total (coefficient)",
+      "notation": "Chemin 2×3 : l'ancêtre est en 2e génération du côté du père et en 3e du côté de la mère."
+    },
+    "ancetre": {
+      "ajouter": "Ajouter",
+      "ajouter_pere": "Ajouter le père (ancêtre hors colombier)",
+      "ajouter_mere": "Ajouter la mère (ancêtre hors colombier)",
+      "titre_pere": "Père de {matricule}",
+      "titre_mere": "Mère de {matricule}",
+      "intro": "Saisissez le matricule de l'ancêtre. S'il n'est pas encore dans l'app, il est créé au statut « Ancêtre (hors colombier) » : il compte dans le pedigree et la consanguinité, mais n'apparaît ni dans le tableau de bord, ni dans les couples, le sport ou les concours.",
+      "annee_exemple": "ex. {annee}",
+      "sexe": "Sexe : {sexe} (imposé par la case de l'arbre)",
+      "existe": "{matricule} est déjà dans l'app ({statut}) : il sera relié tel quel, sans nouvelle fiche.",
+      "mauvais_sexe_pere": "{matricule} est une femelle : elle ne peut pas être le père.",
+      "mauvais_sexe_mere": "{matricule} est un mâle : il ne peut pas être la mère.",
+      "lui_meme": "Un pigeon ne peut pas être son propre parent.",
+      "relier": "Relier",
+      "matricule_requis": "Saisissez un matricule.",
+      "annee_requise": "Saisissez une année de naissance entre 1900 et 2100.",
+      "cree": "Ancêtre {matricule} créé et ajouté à l'arbre",
+      "relie": "{matricule} relié à l'arbre",
+      "deja_connu": "Cette case a été renseignée entre-temps : l'arbre est actualisé."
+    }
+  },
+  "pedigree_pdf": {
+    "generation": "Génération du PDF...",
+    "telecharge": "PDF téléchargé ✅",
+    "erreur": "Erreur PDF : {message}",
+    "titre": "PEDIGREE",
+    "licence": "Licence : {numero}",
+    "genere_le": "Généré le {date}",
+    "performances": "Performances",
+    "sante": "Santé",
+    "classement": "cl.{rang}",
+    "engages": "{count} eng.",
+    "meilleure_perf": "Perf : {classement} {concours}",
+    "vaccin": "Vaccin : {produit}",
+    "visite": "Visite {date}"
   },
   "setup": {
     "title": "Bienvenue sur Colomb",
