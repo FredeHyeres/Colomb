@@ -653,7 +653,7 @@ let _coupleEnAttente = null;
 // clic dans la matrice d'accouplement) : male_id, femelle_id, annee,
 // case_numero, notes.
 async function openAddCouple(valeurs = {}) {
-  const pigeons = await apiFetch('/pigeons/');
+  const pigeons = (await apiFetch('/pigeons/')).filter(p => !estAncetre(p));
   const males    = pigeons.filter(p => p.sexe === 'male');
   const femelles = pigeons.filter(p => p.sexe === 'femelle');
   const annee    = valeurs.annee || new Date().getFullYear();

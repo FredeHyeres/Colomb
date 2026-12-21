@@ -529,7 +529,7 @@ async def get_affectations_calendrier(
             select(Pigeon)
             .where(
                 Pigeon.id.in_(indiv_pigeon_ids),
-                Pigeon.statut.notin_([Statut.perdu, Statut.decede]),
+                Pigeon.statut.notin_([Statut.perdu, Statut.decede, Statut.ancetre]),
             )
             .order_by(Pigeon.matricule)
         )

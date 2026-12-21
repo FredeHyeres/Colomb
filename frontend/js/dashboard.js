@@ -30,6 +30,9 @@ async function loadDashboard() {
     }
   }
 
+  // Les ancêtres hors colombier ne comptent pas dans le colombier (règle G14).
+  pigeons = pigeons.filter(p => !estAncetre(p));
+
   // Calcul des stats
   const actifs = pigeons.filter(p => p.statut === 'actif').length;
   const reproducteurs = pigeons.filter(p => p.statut === 'reproducteur').length;

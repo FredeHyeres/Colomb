@@ -281,7 +281,7 @@ let _pigeonsCache = null;
 async function getPigeonsCache() {
   if (!_pigeonsCache) {
     _pigeonsCache = await ElevageAPI.getPigeons().catch(() => []);
-    _pigeonsCache = (_pigeonsCache || []).filter(p => !['decede', 'perdu'].includes(p.statut));
+    _pigeonsCache = (_pigeonsCache || []).filter(p => !['decede', 'perdu', 'ancetre'].includes(p.statut));
   }
   return _pigeonsCache || [];
 }

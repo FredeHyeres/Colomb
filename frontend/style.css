@@ -391,6 +391,23 @@ tr:hover td { background: var(--bg); }
 
 tr:last-child td { border-bottom: none; }
 
+/* ===== ARBRE : CASE INCONNUE CLIQUABLE (ajout d'un ancêtre) ===== */
+.pedigree-inconnu {
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.pedigree-inconnu-ajout { font-weight: 600; opacity: 0.75; }
+.pedigree-inconnu:hover,
+.pedigree-inconnu:focus-visible {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  outline: none;
+}
+.pedigree-inconnu:hover .pedigree-inconnu-ajout,
+.pedigree-inconnu:focus-visible .pedigree-inconnu-ajout { opacity: 1; }
+
 /* ===== BADGES ===== */
 .badge {
   display: inline-block;
@@ -406,6 +423,7 @@ tr:last-child td { border-bottom: none; }
 .badge-perdu { background: #FDEDEC; color: #922B21; }
 .badge-retraite { background: #F2F3F4; color: #566573; }
 .badge-decede { background: #F2F3F4; color: #2C3E50; }
+.badge-ancetre { background: #F4ECF7; color: #6C3483; }
 
 /* ===== PHOTO PIGEON ===== */
 .pigeon-photo {

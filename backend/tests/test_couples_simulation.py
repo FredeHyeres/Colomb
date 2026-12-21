@@ -172,4 +172,4 @@ def test_matrice_filtre_reproducteurs(matrice):
 
 
 def test_matrice_statuts_exclus():
-    assert set(couples.STATUTS_HORS_MATRICE) == {Statut.perdu, Statut.decede}
+    assert set(couples.STATUTS_HORS_MATRICE) == {Statut.perdu, Statut.decede, Statut.ancetre}
