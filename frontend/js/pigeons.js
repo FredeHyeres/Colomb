@@ -67,6 +67,7 @@ async function loadPigeons() {
         <option value="retraite">${t('status.retraite')}</option>
         <option value="perdu">${t('status.perdu')}</option>
         <option value="decede">${t('status.decede')}</option>
+        <option value="ancetre">${t('status.ancetre_detail')}</option>
       </select>
       <select class="form-control" style="width:auto;" id="f-sexe-filtre"
         onchange="changerFiltre('sexe', this.value)">
@@ -740,6 +741,8 @@ function formPigeon(p = {}, lignees = [], pigeons = []) {
             ${t('status.perdu')}</option>
           <option value="decede" ${p.statut === 'decede' ? 'selected' : ''}>
             ${t('status.decede')}</option>
+          <option value="ancetre" ${p.statut === 'ancetre' ? 'selected' : ''}>
+            ${t('status.ancetre_detail')}</option>
         </select>
       </div>
     </div>
@@ -1009,7 +1012,7 @@ async function loadPerformances() {
 }
 
 async function openAddPerformance() {
-  const pigeons = await apiFetch('/pigeons/');
+  const pigeons = (await apiFetch('/pigeons/')).filter(p => !estAncetre(p));
   const today = new Date().toISOString().split('T')[0];
   openModal(t('performances.add.modal_title'), `
     <div class="form-group">
@@ -1186,7 +1189,7 @@ async function loadSante() {
 }
 
 async function openAddSante() {
-  const pigeons = await apiFetch('/pigeons/');
+  const pigeons = (await apiFetch('/pigeons/')).filter(p => !estAncetre(p));
   const today = new Date().toISOString().split('T')[0];
   openModal(t('sante.add.modal_title'), `
     <div class="form-group">

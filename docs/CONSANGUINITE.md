@@ -8,8 +8,8 @@
 | 2 — Arbre pedigree | `feat/consanguinite-arbre` | fait (PR #5) |
 | 3 — PDF du pedigree | `feat/consanguinite-pdf` | fait (PR #6) |
 | 4 — Couples | `feat/consanguinite-couples` | fait (PR #7) |
-| 5 — Matrice d'accouplement | `feat/consanguinite-matrice` | fait |
-| 6 — Ancêtres hors colombier | — | à faire |
+| 5 — Matrice d'accouplement | `feat/consanguinite-matrice` | fait (PR #8) |
+| 6 — Ancêtres hors colombier | `feat/consanguinite-ancetres` | fait |
 
 ## 1. Ce que l'app savait faire avant ce chantier
 
@@ -59,7 +59,7 @@
 - **Ancêtres communs mis en évidence** : seuls ceux qui relient le père et la mère, donc qui contribuent à F(X). Un ancêtre répété d'un seul côté n'est pas marqué.
 - **Format** : pourcentage selon la langue, avec 2 décimales au plus (« 6,25 % », « 37,5 % », « 0 % »).
 - **Tests** : `backend/tests/test_consanguinite.py` avec pytest, ajouté à `requirements.txt` (application locale, image Docker unique).
-  `backend/tests/test_couples_simulation.py` (livrables 4 et 5) teste l'API des couples et de la matrice ; il a besoin de FastAPI et de la configuration de la base, donc il ne tourne que dans le conteneur et il est ignoré ailleurs : `docker exec -w /app colombo_backend python -m pytest`.
+  `backend/tests/test_couples_simulation.py` (livrables 4 et 5) teste l'API des couples et de la matrice, et `backend/tests/test_ancetres.py` (livrable 6) l'ajout d'un parent depuis l'arbre ; ils ont besoin de FastAPI et de la configuration de la base, donc ils ne tournent que dans le conteneur et sont ignorés ailleurs : `docker exec -w /app colombo_backend python -m pytest`.
 - **Livraison** : une branche et une PR par livrable (`feat/consanguinite-…`), messages de commit conventionnels en français. Le backend est redémarré (`docker restart colombo_backend`) après chaque modification. Ce plan sera versionné dans `docs/` au premier livrable.
 - **Documentation** : `REGLES_METIER.md` est mis à jour à chaque livrable (nouvelles règles G4 et suivantes, puis C5 et suivantes).
 
@@ -103,11 +103,22 @@
 - Pigeons au statut « ancêtre » exclus des compteurs du tableau de bord, des listes de choix des couples, de la matrice, du sport, de la nutrition et des concours ; filtrables dans la liste des pigeons.
 - Un clic sur une case « Inconnu » de l'arbre ouvre un formulaire court (matricule, année ; le sexe est imposé par la position dans l'arbre). L'ancêtre est créé avec le statut « ancêtre » et relié à l'enfant.
 - **Acceptation** : un ancêtre créé depuis l'arbre n'apparaît ni dans le tableau de bord ni dans les choix de couple ; le coefficient et la complétude se mettent à jour.
+- Réalisation :
+  - migration `migrate_statut_ancetre.py`, doublée de `alembic/versions/0012_add_statut_ancetre.py` ;
+  - endpoint `POST /pigeons/{id}/parent` (rôle, matricule, année). Il relie le pigeon de ce matricule s'il existe, casse ignorée ; sinon il le crée au statut ancêtre, dans la même transaction que le lien. Il renvoie 409 si la case a été renseignée entre-temps, 400 si le sexe ne convient pas ou si le lien crée une boucle, et 422 s'il faut créer le pigeon et que l'année manque.
+- Ajouts au plan :
+  - **Relier un pigeon déjà enregistré** : le formulaire le signale dès la saisie du matricule. Sans cela, un même ancêtre ne pourrait pas servir à deux pigeons, ni donc devenir un ancêtre commun.
+  - **Affichage des générations** : l'arbre affiche une génération dès que la précédente compte un pigeon connu. Sinon, aucune case inconnue n'apparaissait au-dessus d'un fondateur ou d'un pigeon sans grands-parents.
+  - **Performances et santé** : leurs listes de choix excluent aussi les ancêtres.
+  - **Migration au démarrage** : le backend la rejoue à chaque démarrage, sans effet si elle est déjà faite. Une base existante est donc à jour sans commande manuelle.
+- Correctif en passant : l'en-tête et la liste des ancêtres communs de l'arbre (livrable 2) avaient un fond blanc fixe, illisible en thème sombre. Ils prennent maintenant le fond des cartes.
 
 ### Hors périmètre
 Seuils réglables par l'éleveur (étape ultérieure possible), consanguinité génomique, parenté moyenne de la population, import et export CSV des parents, police du PDF.
 
 ## 5. Remarques en passant (non corrigées, hors sujet)
 - ~~`pedigree.js:103-124` : la couleur est indexée sur `'mâle'` alors que la valeur réelle est `'male'`.~~ Corrigé au livrable 2.
+- `backend/check_structure.py` attend des types `sexe_enum`, `statut_enum`… alors que PostgreSQL les nomme `sexe`, `statut`… : son contrôle des enums les signale tous comme introuvables (la valeur `ancetre` y a seulement été ajoutée).
+- Revenir à une version antérieure au livrable 6 alors que des pigeons ont le statut « ancêtre » ferait échouer leur lecture (valeur d'enum inconnue de l'ancien code).
 - `GET /pigeons/{id}/pedigree` envoie jusqu'à 15 requêtes SQL séquentielles. On peut le réécrire avec le chargement en une seule requête du livrable 1 (gain de performance, pas indispensable).
 - Sous 900 px de large environ, barre latérale visible, toutes les pages débordent horizontalement (tableau de bord, liste des couples…) : `.main`, élément flex sans `min-width: 0`, s'élargit à la barre du haut (recherche et boutons, 435 px) et aux tableaux larges. La matrice d'accouplement y échappe grâce à `contain: inline-size` sur son cadre.

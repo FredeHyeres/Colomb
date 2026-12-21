@@ -1610,7 +1610,7 @@ async function _loadAffectationTab() {
     const rawPigeons = Array.isArray(allPigeons) ? allPigeons : [];
     _affAllPigeonsLookup = rawPigeons;
     _affAllPigeons = rawPigeons
-      .filter(p => !['perdu', 'decede'].includes((p.statut || '').toLowerCase()));
+      .filter(p => !['perdu', 'decede', 'ancetre'].includes((p.statut || '').toLowerCase()));
     const planList = Array.isArray(plans) ? plans : [];
     _affPlanMap = Object.fromEntries(planList.map(p => [p.id, p]));
     _affMixMap  = Object.fromEntries((Array.isArray(mixes) ? mixes : []).map(m => [m.id, m.name]));

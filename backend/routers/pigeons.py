@@ -5,10 +5,11 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from database import get_db
 from models import Pigeon
-from models.pigeon import Sexe
+from models.pigeon import Sexe, Statut
 from models.sport import NutritionAssignment
 from schemas import PigeonCreate, PigeonUpdate, PigeonResponse, PigeonDetail
 from schemas.consanguinite import ConsanguiniteResponse
+from schemas.pigeon import ParentAjout, ParentAjoutResponse
 from services.consanguinite import CycleGenealogique, charger_genealogie
 from typing import List
 import uuid
@@ -301,3 +302,77 @@ async def get_pedigree(pigeon_id: str, db: AsyncSession = Depends(get_db)):
     if not data:
         raise HTTPException(status_code=404, detail="Pigeon non trouvé")
     return data
+
+
+# ===== AJOUT D'UN PARENT DEPUIS L'ARBRE (règle G14) =====
+
+async def _pigeon_par_id(db: AsyncSession, pigeon_id: str):
+    result = await db.execute(select(Pigeon).where(Pigeon.id == pigeon_id))
+    return result.scalar_one_or_none()
+
+
+async def _pigeon_par_matricule(db: AsyncSession, matricule: str):
+    """Pigeon de ce matricule, sans tenir compte de la casse (correspondance exacte d'abord)."""
+    result = await db.execute(
+        select(Pigeon).where(func.lower(Pigeon.matricule) == matricule.lower())
+    )
+    trouves = result.scalars().all()
+    exacts = [p for p in trouves if p.matricule == matricule]
+    return (exacts or trouves or [None])[0]
+
+
+def _controle_ajout_parent(enfant, role: str, existant, genealogie) -> None:
+    """Refuse un ajout impossible. `existant` est le pigeon déjà enregistré sous
+    ce matricule, ou None s'il faut le créer."""
+    if getattr(enfant, f"{role}_id"):
+        raise HTTPException(
+            status_code=409,
+            detail="Ce pigeon a déjà un père" if role == "pere" else "Ce pigeon a déjà une mère",
+        )
+    if existant is None:
+        return
+    if existant.id == enfant.id:
+        raise HTTPException(status_code=400, detail="Un pigeon ne peut pas être son propre parent")
+    if role == "pere" and existant.sexe != Sexe.male:
+        raise HTTPException(status_code=400, detail=f"Le père doit être un mâle : {existant.matricule} est une femelle")
+    if role == "mere" and existant.sexe != Sexe.femelle:
+        raise HTTPException(status_code=400, detail=f"La mère doit être une femelle : {existant.matricule} est un mâle")
+    if genealogie.est_ancetre(enfant.id, existant.id):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Boucle généalogique : {existant.matricule} est un descendant de ce pigeon",
+        )
+
+
+@router.post("/{pigeon_id}/parent", response_model=ParentAjoutResponse)
+async def ajouter_parent(pigeon_id: str, body: ParentAjout, db: AsyncSession = Depends(get_db)):
+    """Case « Inconnu » de l'arbre : relie comme père ou mère le pigeon de ce
+    matricule, ou le crée au statut « ancêtre » (hors colombier) s'il n'existe
+    pas. Création et lien sont enregistrés ensemble."""
+    enfant = await _pigeon_par_id(db, pigeon_id)
+    if not enfant:
+        raise HTTPException(status_code=404, detail="Pigeon non trouvé")
+
+    existant = await _pigeon_par_matricule(db, body.matricule)
+    genealogie = await charger_genealogie(db) if existant else None
+    _controle_ajout_parent(enfant, body.role, existant, genealogie)
+
+    if existant:
+        parent = existant
+    else:
+        if body.annee_naissance is None:
+            raise HTTPException(status_code=422, detail="Année de naissance requise pour créer l'ancêtre")
+        parent = Pigeon(
+            id=str(uuid.uuid4()),
+            matricule=body.matricule,
+            annee_naissance=body.annee_naissance,
+            sexe=Sexe.male if body.role == "pere" else Sexe.femelle,
+            statut=Statut.ancetre,
+        )
+        db.add(parent)
+        await db.flush()  # l'ancêtre existe avant que l'enfant ne pointe vers lui
+
+    setattr(enfant, f"{body.role}_id", parent.id)
+    await db.commit()
+    await db.refresh(parent)
+    return {"parent": parent, "cree": existant is None}

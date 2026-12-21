@@ -20,12 +20,16 @@ from routers import (
 from routers.concours_feedback import router as feedback_router
 from routers.concours import router as concours_router
 import config_manager
+from migrate_statut_ancetre import ajouter_statut_ancetre
 
 # Créer les tables au démarrage
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    # Base existante : ajoute le statut « ancêtre » (sans effet s'il existe déjà).
+    async with engine.begin() as conn:
+        await ajouter_statut_ancetre(conn)
     # Créer le dossier uploads si inexistant
     os.makedirs("/app/uploads", exist_ok=True)
 

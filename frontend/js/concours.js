@@ -352,7 +352,8 @@ async function _renderOngletEngagements(c) {
   try { pigeons = await apiFetch('/pigeons/'); } catch (e) {}
 
   const engages_ids = new Set((c.engagements || []).map(e => e.pigeon_id));
-  const disponibles = pigeons.filter(p => !engages_ids.has(p.id) && p.statut !== 'perdu' && p.statut !== 'decede');
+  const disponibles = pigeons.filter(p => !engages_ids.has(p.id) && p.statut !== 'perdu' && p.statut !== 'decede'
+    && !estAncetre(p));
 
   const cats = Object.entries(categoriesLabels());
 

@@ -182,8 +182,8 @@ async def simuler_couple(
     return reponse
 
 
-# Statuts exclus de la matrice d'accouplement.
-STATUTS_HORS_MATRICE = (Statut.perdu, Statut.decede)
+# Statuts exclus de la matrice d'accouplement (l'ancêtre est hors colombier).
+STATUTS_HORS_MATRICE = (Statut.perdu, Statut.decede, Statut.ancetre)
 
 
 def _pigeon_matrice(p):

@@ -51,7 +51,9 @@
     "concours": "Racing",
     "perdu": "Lost",
     "retraite": "Retired",
-    "decede": "Deceased"
+    "decede": "Deceased",
+    "ancetre": "Ancestor",
+    "ancetre_detail": "Ancestor (outside the loft)"
   },
   "page": {
     "dashboard": { "title": "Dashboard" },
@@ -1041,7 +1043,7 @@
       "intro": "The CSV file must use <strong>;</strong> as a separator with the columns:",
       "columns": "matricule ; annee_naissance ; sexe ; couleur_plumage ; statut ; colombier_case ; notes",
       "sexe_values": "Sex values: <code>male</code> / <code>femelle</code>",
-      "statut_values": "Status values: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code>",
+      "statut_values": "Status values: <code>actif</code> · <code>reproducteur</code> · <code>concours</code> · <code>retraite</code> · <code>perdu</code> · <code>decede</code> · <code>ancetre</code>",
       "file_label": "CSV file",
       "select_file": "Select a CSV file",
       "submit": "Import",
@@ -1549,6 +1551,26 @@
       "hors_arbre": "beyond the tree shown",
       "total": "Total (coefficient)",
       "notation": "Path 2×3: the ancestor is in the 2nd generation on the father's side and the 3rd on the mother's side."
+    },
+    "ancetre": {
+      "ajouter": "Add",
+      "ajouter_pere": "Add the father (ancestor outside the loft)",
+      "ajouter_mere": "Add the mother (ancestor outside the loft)",
+      "titre_pere": "Father of {matricule}",
+      "titre_mere": "Mother of {matricule}",
+      "intro": "Enter the ancestor's ring number. If it is not in the app yet, it is created with the status “Ancestor (outside the loft)”: it counts in the pedigree and inbreeding, but does not appear in the dashboard, pairs, sport or races.",
+      "annee_exemple": "e.g. {annee}",
+      "sexe": "Sex: {sexe} (set by the pedigree box)",
+      "existe": "{matricule} is already in the app ({statut}): it will be linked as is, without a new record.",
+      "mauvais_sexe_pere": "{matricule} is a female: it cannot be the father.",
+      "mauvais_sexe_mere": "{matricule} is a male: it cannot be the mother.",
+      "lui_meme": "A pigeon cannot be its own parent.",
+      "relier": "Link",
+      "matricule_requis": "Enter a ring number.",
+      "annee_requise": "Enter a birth year between 1900 and 2100.",
+      "cree": "Ancestor {matricule} created and added to the pedigree",
+      "relie": "{matricule} linked to the pedigree",
+      "deja_connu": "This box was filled in meanwhile: the pedigree has been refreshed."
     }
   },
   "pedigree_pdf": {
