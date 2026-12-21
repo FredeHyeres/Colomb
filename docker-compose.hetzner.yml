@@ -1,0 +1,75 @@
+# ════════════════════════════════════════════════════════════
+# Démo publique de Colomb sur un VPS (Hetzner), derrière le Caddy du serveur.
+# Même image que la démo Railway (Dockerfile.railway, start.sh, demo_init.py).
+# Mode d'emploi : DEPLOY_HETZNER.md
+#
+#   docker compose -f docker-compose.hetzner.yml --env-file .env.hetzner up -d --build
+# ════════════════════════════════════════════════════════════
+name: colomb_demo
+
+services:
+  # Noms de service volontairement spécifiques : le service web rejoint le
+  # réseau partagé du VPS, où un nom générique (« app », « backend »…)
+  # pourrait capter le trafic destiné à une autre application.
+  colomb-demo-db:
+    image: postgres:16
+    container_name: colomb_demo_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: colomb
+      POSTGRES_PASSWORD: ${COLOMB_DB_PASSWORD:?COLOMB_DB_PASSWORD manquant dans .env.hetzner}
+      POSTGRES_DB: colomb_demo
+    volumes:
+      - colomb_demo_pgdata:/var/lib/postgresql/data
+    networks:
+      - colomb_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U colomb -d colomb_demo"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 384m
+
+  colomb-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.railway
+    image: colomb-demo:latest
+    container_name: colomb_demo_app
+    restart: unless-stopped
+    depends_on:
+      colomb-demo-db:
+        condition: service_healthy
+    environment:
+      DEMO_MODE: "true"
+      DATABASE_URL: postgresql://colomb:${COLOMB_DB_PASSWORD}@colomb-demo-db:5432/colomb_demo
+      SECRET_KEY: ${COLOMB_SECRET_KEY:?COLOMB_SECRET_KEY manquant dans .env.hetzner}
+      ALLOWED_ORIGINS: https://${COLOMB_DEMO_HOST:?COLOMB_DEMO_HOST manquant dans .env.hetzner}
+      PORT: "8000"
+    volumes:
+      - colomb_demo_uploads:/app/uploads
+    networks:
+      - colomb_internal
+      - proxy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    mem_limit: 512m
+
+networks:
+  colomb_internal:
+    name: colomb_demo_internal
+  # Réseau partagé avec le reverse proxy (Caddy) du serveur, qui joint la
+  # démo par le nom du conteneur : colomb_demo_app:8000.
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-hetzner_shared}
+
+volumes:
+  colomb_demo_pgdata:
+    name: colomb_demo_pgdata
+  colomb_demo_uploads:
+    name: colomb_demo_uploads
