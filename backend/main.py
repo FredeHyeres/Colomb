@@ -53,10 +53,12 @@ async def lifespan(app: FastAPI):
 
     yield
 
+APP_VERSION = "4.0.0"
+
 app = FastAPI(
     title="Colombophilie API",
     description="Gestion d'élevage de pigeons voyageurs",
-    version="1.0.0",
+    version=APP_VERSION,
     lifespan=lifespan
 )
 
@@ -143,6 +145,6 @@ else:
     async def root():
         return {
             "message": "Colombophilie API",
-            "version": "1.0.0",
+            "version": APP_VERSION,
             "docs": "/docs"
         }

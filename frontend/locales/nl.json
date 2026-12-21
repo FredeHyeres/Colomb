@@ -1273,7 +1273,7 @@
       "bouton": "🧬 Koppelingsmatrix",
       "titre": "🧬 Koppelingsmatrix",
       "retour": "← Terug naar de koppels",
-      "intro": "Inteelt van de jongen voor elk paar man × vrouw (verloren en overleden duiven uitgesloten). Klik op een vakje om het koppel te vormen.",
+      "intro": "Inteelt van de jongen voor elk paar man × vrouw (verloren en overleden duiven en voorouders buiten het duivenhok uitgesloten). Klik op een vakje om het koppel te vormen.",
       "reproducteurs": "Alleen kweekduiven",
       "compte": "{males} mannen × {femelles} vrouwen",
       "coin_aide": "Mannen in rijen, vrouwen in kolommen",
@@ -1484,7 +1484,7 @@
         "mise": "Inzet",
         "eligible": "Gerechtigd"
       },
-      "footer": "Afgedrukt op {date} — Colombophilie V3",
+      "footer": "Afgedrukt op {date} — Colombophilie V4",
       "error": "Fout bij het genereren van het inschrijfblad"
     },
     "stats_as": {
