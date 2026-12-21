@@ -48,3 +48,6 @@ Thumbs.db
 
 # Scripts de données de test — usage local uniquement, ne pas pousser
 backend/seed_test.py
+
+# Tests
+.pytest_cache/

@@ -1476,6 +1476,27 @@
       }
     }
   },
+  "consanguinite": {
+    "titre": "Consanguinité",
+    "aide": "Coefficient de Wright : probabilité que les deux copies d'un gène viennent d'un même ancêtre. Un ancêtre inconnu compte comme non apparenté.",
+    "niveau": {
+      "faible": "Faible",
+      "moderee": "Modérée",
+      "elevee": "Élevée",
+      "tres_elevee": "Très élevée"
+    },
+    "completude": "Pedigree connu à {pourcentage} ({connus}/{total})",
+    "sous_estime": "Ascendance incomplète : coefficient probablement sous-estimé",
+    "ancetres_communs_label": "Ancêtres communs :",
+    "aucun_ancetre_commun": "aucun ancêtre commun connu",
+    "autres": {
+      "one": "+ {count} autre",
+      "other": "+ {count} autres"
+    },
+    "chemins_tronques": "Liste partielle (ascendance très profonde) ; le coefficient reste exact.",
+    "erreur_boucle": "Calcul impossible : la généalogie contient une boucle. Vérifiez le père et la mère.",
+    "erreur": "Coefficient indisponible"
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",

@@ -1476,6 +1476,27 @@
       }
     }
   },
+  "consanguinite": {
+    "titre": "Inteelt",
+    "aide": "Inteeltcoëfficiënt van Wright: kans dat beide kopieën van een gen van dezelfde voorouder komen. Een onbekende voorouder telt als niet verwant.",
+    "niveau": {
+      "faible": "Laag",
+      "moderee": "Matig",
+      "elevee": "Hoog",
+      "tres_elevee": "Zeer hoog"
+    },
+    "completude": "Stamboom voor {pourcentage} bekend ({connus}/{total})",
+    "sous_estime": "Onvolledige afstamming: coëfficiënt waarschijnlijk onderschat",
+    "ancetres_communs_label": "Gemeenschappelijke voorouders:",
+    "aucun_ancetre_commun": "geen gemeenschappelijke voorouder bekend",
+    "autres": {
+      "one": "+ {count} andere",
+      "other": "+ {count} andere"
+    },
+    "chemins_tronques": "Onvolledige lijst (zeer diepe afstamming); de coëfficiënt blijft exact.",
+    "erreur_boucle": "Berekening onmogelijk: de stamboom bevat een lus. Controleer vader en moeder.",
+    "erreur": "Coëfficiënt niet beschikbaar"
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",
