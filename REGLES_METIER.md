@@ -38,6 +38,7 @@
 | G8 | **Ancêtres communs** (chemins de Wright) : seuls ceux qui relient le père et la mère ; chaque chemin est noté « génération côté père × génération côté mère » (le père et la mère sont en génération 1). Liste plafonnée sur les ascendances très profondes, le coefficient restant exact | `services/consanguinite.py` |
 | G9 | Une boucle déjà présente dans l'ascendance d'un pigeon rend son coefficient incalculable → 409 | `routers/pigeons.py` |
 | G10 | **Arbre pedigree** : en tête, le coefficient, son niveau et la complétude. Chaque ancêtre commun porte un **numéro** (par contribution décroissante) et une **couleur**, identiques à chaque occurrence dans l'arbre. Sous l'arbre, la liste des ancêtres communs (chemins, contribution, total = coefficient) inclut ceux situés au-delà des 4 générations affichées | `frontend/js/pedigree.js` |
+| G11 | **PDF du pedigree** : coefficient, niveau et complétude dans l'en-tête ; ancêtres communs encadrés et numérotés comme à l'écran ; légende dans la colonne de droite (15 ancêtres au plus, puis « + n autres », total = coefficient). Textes en fr/nl/en, police standard du PDF | `frontend/js/pedigree-pdf.js` |
 
 ---
 
