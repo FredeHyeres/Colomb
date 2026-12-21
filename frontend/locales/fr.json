@@ -1266,6 +1266,23 @@
       "question": "Créer ce couple quand même ?",
       "retour": "← Revenir au formulaire",
       "creer": "Créer quand même"
+    },
+    "matrice": {
+      "bouton": "🧬 Matrice d'accouplement",
+      "titre": "🧬 Matrice d'accouplement",
+      "retour": "← Retour aux couples",
+      "intro": "Consanguinité des jeunes pour chaque paire mâle × femelle (pigeons perdus et décédés exclus). Cliquez sur une case pour former le couple.",
+      "reproducteurs": "Reproducteurs seulement",
+      "compte": "{males} mâles × {femelles} femelles",
+      "coin_aide": "Mâles en lignes, femelles en colonnes",
+      "legende_sous_estime": "pedigree peu connu, coefficient probablement sous-estimé",
+      "legende_couple": "couple déjà formé",
+      "case_titre": "{paire} : {coefficient} ({niveau})",
+      "case_former": "Cliquez pour former ce couple",
+      "case_couple": "Couple déjà formé : cliquez pour voir le détail",
+      "vide": "Aucune paire possible : il faut au moins un mâle et une femelle.",
+      "vide_reproducteurs": "Aucune paire possible parmi les reproducteurs.",
+      "erreur": "Impossible de charger la matrice d'accouplement."
     }
   },
   "calendrier": {

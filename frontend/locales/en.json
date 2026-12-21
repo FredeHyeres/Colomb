@@ -1266,6 +1266,23 @@
       "question": "Create this pair anyway?",
       "retour": "← Back to the form",
       "creer": "Create anyway"
+    },
+    "matrice": {
+      "bouton": "🧬 Mating matrix",
+      "titre": "🧬 Mating matrix",
+      "retour": "← Back to pairs",
+      "intro": "Offspring inbreeding for every male × female pair (lost and deceased pigeons excluded). Click a cell to form the pair.",
+      "reproducteurs": "Breeders only",
+      "compte": "{males} males × {femelles} females",
+      "coin_aide": "Males in rows, females in columns",
+      "legende_sous_estime": "pedigree poorly known, coefficient probably underestimated",
+      "legende_couple": "existing pair",
+      "case_titre": "{paire}: {coefficient} ({niveau})",
+      "case_former": "Click to form this pair",
+      "case_couple": "Existing pair: click to see the details",
+      "vide": "No pair possible: at least one male and one female are needed.",
+      "vide_reproducteurs": "No pair possible among the breeders.",
+      "erreur": "The mating matrix could not be loaded."
     }
   },
   "calendrier": {
