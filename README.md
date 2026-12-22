@@ -123,6 +123,39 @@ docker compose up --build
 | ⚙️ API | http://localhost:8001 |
 | 📚 Documentation API | http://localhost:8001/docs |
 
+### Mode bureau (Windows, sans Docker)
+
+Colomb peut aussi fonctionner sans Docker ni PostgreSQL : la base est un
+fichier SQLite et tout reste sur l'ordinateur, sans connexion Internet.
+
+Installation, une seule fois, avec [Python 3.12](https://www.python.org/downloads/) :
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r backend\requirements.txt
+```
+
+Lancement : double-cliquer sur `Colomb.bat` (ou `.\Colomb.bat` dans un terminal).
+Le navigateur s'ouvre sur http://127.0.0.1:8770/ ; l'adresse n'est accessible
+que depuis cet ordinateur.
+
+Fermeture : fermer la fenêtre « Colomb » (ou Ctrl+C dans cette fenêtre).
+Fermer seulement l'onglet du navigateur ne ferme pas Colomb.
+
+| | Emplacement |
+|---|---|
+| Base de données | `%LOCALAPPDATA%\Colomb\colomb.db` |
+| Photos | `%LOCALAPPDATA%\Colomb\uploads\` |
+| Choix de la langue | `%LOCALAPPDATA%\Colomb\config.json` |
+| Copies de sauvegarde automatiques (avant mise à jour de la base ou `reset_db.py`) | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
+
+- Port déjà utilisé par un autre programme : Colomb l'indique et ne démarre
+  pas ; `Colomb.bat --port 8771` utilise un autre port.
+- Pour sauvegarder la base à la main, fermer Colomb d'abord, ou copier aussi
+  les fichiers `colomb.db-wal` et `colomb.db-shm` s'ils existent.
+- `COLOMB_DATA_DIR` change le dossier de données ; `UPLOAD_DIR` et
+  `CONFIG_DIR`, les dossiers des photos et de la configuration.
+
 ---
 
 ## 🧰 Utilitaires
