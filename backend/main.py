@@ -27,7 +27,8 @@ from migrate_statut_ancetre import ajouter_statut_ancetre
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    # Base existante : ajoute le statut « ancêtre » (sans effet s'il existe déjà).
+    # Base PostgreSQL existante : ajoute le statut « ancêtre » (sans effet s'il
+    # existe déjà, ni sous SQLite où le statut est un simple texte).
     async with engine.begin() as conn:
         await ajouter_statut_ancetre(conn)
     # Créer le dossier uploads si inexistant
