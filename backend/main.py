@@ -9,6 +9,7 @@ import asyncio
 import mimetypes
 
 import reglages
+import restauration
 import version_base
 from database import engine, Base
 from protection_locale import OrigineLocaleMiddleware
@@ -40,6 +41,13 @@ DOSSIER_FRONTEND = reglages.dossier_frontend(reglages.settings)
 # Créer les tables au démarrage
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Mode bureau : avant toute autre chose, termine une restauration de
+    # sauvegarde interrompue (coupure de courant, processus tué) en remettant
+    # les données d'avant (le lanceur l'a déjà fait s'il a démarré Colomb).
+    if reglages.settings.mode_bureau:
+        rapport = await asyncio.to_thread(restauration.au_demarrage)
+        if rapport is not None:
+            print(restauration.message_recuperation(rapport), flush=True)
     # Mode bureau (SQLite) : version de la base avant toute ouverture. Crée la
     # base, applique les migrations (copie de sauvegarde avant), ou refuse de
     # démarrer sans rien écrire si la base vient d'une version plus récente.

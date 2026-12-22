@@ -22,6 +22,9 @@ Avant de démarrer, le lanceur vérifie le port :
 
 Puis il vérifie, avec un message clair et sans trace Python :
 - que le dossier de données et colomb.db sont accessibles en écriture ;
+- qu'aucune restauration de sauvegarde n'a été interrompue (coupure de
+  courant, processus tué) : sinon, avant toute autre chose, il remet la base,
+  les photos et les réglages d'avant la restauration (restauration.py) ;
 - que la base est lisible et intègre (sinon rien n'est écrit, et aucune
   nouvelle base n'est créée à sa place) ;
 - qu'elle n'est pas plus récente que l'application ;
@@ -142,14 +145,18 @@ def message_port_pris(port: int) -> str:
 
 
 def preparer_base():
-    """Dossier accessible, puis version de la base : création, migrations (avec
-    sauvegarde) ou refus. Fait ici pour afficher un message clair ; main.py le
-    refait sans effet."""
+    """Dossier accessible, restauration interrompue terminée, puis version de
+    la base : création, migrations (avec sauvegarde) ou refus. Fait ici pour
+    afficher un message clair ; main.py le refait sans effet."""
     import reglages
+    import restauration
     import version_base
 
     fichier = Path(reglages.url_base(reglages.settings).database)
     verifier_ecriture(fichier)
+    rapport = restauration.au_demarrage()
+    if rapport is not None:
+        print(restauration.message_recuperation(rapport), flush=True)
     version_base.preparer(fichier)
     return fichier
 
@@ -225,12 +232,20 @@ def main(argv=None) -> int:
         return CODE_PORT_PRIS
 
     import sqlite3
+    import restauration
     import version_base
     try:
         fichier = preparer_base()
     except DossierInaccessible as erreur:
         print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
         return CODE_DOSSIER
+    except restauration.RecuperationImpossible as erreur:
+        print("Impossible d'ouvrir Colomb.\n"
+              "Une restauration de sauvegarde a été interrompue, et Colomb n'a pas pu remettre "
+              f"les données d'avant :\n    {erreur}\n"
+              "Rien d'autre n'a été modifié. Vérifiez qu'aucun autre programme n'utilise le dossier "
+              "de Colomb, puis relancez Colomb.", flush=True)
+        return CODE_BASE
     except (version_base.BasePlusRecente, version_base.BaseIllisible,
             version_base.MigrationImpossible) as erreur:
         print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
