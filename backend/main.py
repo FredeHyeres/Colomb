@@ -4,8 +4,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import HTTPException as StarletteHTTPException
 from contextlib import asynccontextmanager
+import asyncio
 
 import reglages
+import version_base
 from database import engine, Base
 from routers import (
     lignees_router,
@@ -25,6 +27,11 @@ from migrate_statut_ancetre import ajouter_statut_ancetre
 # Créer les tables au démarrage
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Mode bureau (SQLite) : version de la base avant toute ouverture. Crée la
+    # base, applique les migrations (copie de sauvegarde avant), ou refuse de
+    # démarrer sans rien écrire si la base vient d'une version plus récente.
+    if engine.dialect.name == "sqlite":
+        await asyncio.to_thread(version_base.preparer, engine.url.database)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     # Base PostgreSQL existante : ajoute le statut « ancêtre » (sans effet s'il
@@ -42,6 +49,10 @@ async def lifespan(app: FastAPI):
             await config_manager.run_seed(config.get("lang", config_manager.DEFAULT_LANG))
 
     yield
+
+    # Arrêt : ferme proprement les connexions (SQLite : le journal WAL est
+    # reporté dans colomb.db et les fichiers -wal et -shm disparaissent).
+    await engine.dispose()
 
 APP_VERSION = "4.0.0"
 
