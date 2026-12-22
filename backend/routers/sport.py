@@ -197,7 +197,8 @@ async def get_dashboard(db: AsyncSession = Depends(get_db)):
             func.count(PigeonTrainingResult.id).label("nb_sessions"),
         )
         .group_by(PigeonTrainingResult.pigeon_id)
-        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc())
+        # Pigeons sans score de récupération en dernier (PostgreSQL les mettait en tête).
+        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc().nulls_last())
         .limit(5)
     )
     top_pigeons = [

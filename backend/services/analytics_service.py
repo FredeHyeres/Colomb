@@ -63,7 +63,7 @@ async def get_sport_dashboard(db: AsyncSession) -> dict:
         )
         .where(PigeonTrainingResult.recovery_score.is_not(None))
         .group_by(PigeonTrainingResult.pigeon_id)
-        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc())
+        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc().nulls_last())
         .limit(1)
     )
     best_row = r.first()
