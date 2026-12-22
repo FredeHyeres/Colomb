@@ -148,23 +148,50 @@ ferme pas Colomb.
 | Base de données | `%LOCALAPPDATA%\Colomb\colomb.db` |
 | Photos | `%LOCALAPPDATA%\Colomb\uploads\` |
 | Choix de la langue | `%LOCALAPPDATA%\Colomb\config.json` |
-| Copies de sauvegarde automatiques (avant mise à jour de la base ou `reset_db.py`) | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
+| Copies automatiques de la base (une par jour, avant une mise à jour de la base ou `reset_db.py`) et copies de sécurité d'avant restauration | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
+| Fichiers de travail (sauvegarde en préparation, fichier en cours de vérification), vidés à chaque démarrage | `%LOCALAPPDATA%\Colomb\temporaire\` |
+
+**Sauvegarde et restauration** (« Mon Élevage », carte « Sauvegarde ») :
+
+- « Télécharger une sauvegarde » produit un seul fichier `.zip` : base, photos
+  et réglages. À copier sur une clé USB ou un espace en ligne : il contient les
+  coordonnées de l'éleveur et n'est pas chiffré.
+- « Restaurer une sauvegarde… » vérifie le fichier (format, contenu, taille
+  une fois décompressé, place sur le disque), le met à jour s'il vient d'une
+  version précédente de Colomb, affiche ce qu'il contient, puis remplace
+  toutes les données après confirmation. Les données d'avant sont d'abord
+  copiées dans `sauvegardes\avant-restauration-AAAAMMJJ-HHMMSS\` (base,
+  photos, réglages) ; ces copies ne sont jamais effacées automatiquement.
+- Sur un nouvel ordinateur, l'assistant de premier lancement propose aussi de
+  restaurer une sauvegarde au lieu de remplir le profil.
+- Copies automatiques : une par jour au démarrage, les 7 dernières sont
+  gardées (`colomb-AAAAMMJJ-HHMMSS-quotidienne.db`). Elles ne contiennent que
+  la base, se restaurent depuis la même carte (photos et réglages actuels
+  conservés) et sont sur le même disque : elles ne remplacent pas la clé USB.
+  Si la copie du jour échoue (disque plein…), Colomb démarre quand même et
+  l'indique.
+- Coupure pendant une restauration (courant, Colomb arrêté brutalement) : le
+  fichier `restauration-en-cours.json` reste dans le dossier de données ; au
+  démarrage suivant, Colomb remet d'abord ensemble la base, les photos et les
+  réglages d'avant la restauration, puis le signale.
 
 - Colomb déjà ouvert : relancer `Colomb.bat` affiche simplement Colomb dans le
   navigateur ; la nouvelle fenêtre le dit pendant 5 secondes, rappelle que
   « Quitter Colomb » l'arrête, puis se ferme.
 - Port déjà utilisé par un autre programme : Colomb l'indique et ne démarre
   pas ; `Colomb.bat --port 8771` utilise un autre port.
-- Pour sauvegarder la base à la main, fermer Colomb d'abord, ou copier aussi
-  les fichiers `colomb.db-wal` et `colomb.db-shm` s'ils existent.
+- Pour copier la base à la main plutôt qu'avec « Télécharger une
+  sauvegarde », fermer Colomb d'abord, ou copier aussi les fichiers
+  `colomb.db-wal` et `colomb.db-shm` s'ils existent.
 - `COLOMB_DATA_DIR` change le dossier de données (base, photos, réglages et
   copies le suivent). En mode bureau, `UPLOAD_DIR`, `CONFIG_DIR` et
   `FRONTEND_DIR` sont ignorées : ces noms trop génériques peuvent être définis
   sur le poste pour un autre logiciel.
 - Messages au démarrage, sans rien modifier : dossier de données non
   modifiable (code 5) ; base illisible ou endommagée, base d'une version plus
-  récente, mise à jour ou copie de sauvegarde impossible (code 3). Colomb ne
-  crée jamais une nouvelle base à la place d'un fichier illisible.
+  récente, mise à jour ou copie de sauvegarde impossible, restauration
+  interrompue impossible à défaire (code 3). Colomb ne crée jamais une
+  nouvelle base à la place d'un fichier illisible.
 
 ---
 
