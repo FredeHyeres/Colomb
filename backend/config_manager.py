@@ -114,16 +114,21 @@ async def setup_config(body: SetupRequest):
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Échec du seed : {exc}")
 
+    # La fiche éleveur reçoit ce que l'assistant a demandé. L'application n'en
+    # gère qu'une : on la crée si elle n'existe pas encore. Le pays et la langue
+    # n'ont pas de colonne dans la fiche : ils restent dans config.json.
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(Eleveur))
         eleveur = result.scalars().first()
-        if eleveur:
-            eleveur.nom = body.nom
-            eleveur.prenom = body.prenom
-            eleveur.nom_colombier = body.nom_colombier
-            eleveur.ville = body.ville
-            eleveur.email = body.email
-            eleveur.association = body.federation
-            await db.commit()
+        if eleveur is None:
+            eleveur = Eleveur()
+            db.add(eleveur)
+        eleveur.nom = body.nom
+        eleveur.prenom = body.prenom
+        eleveur.nom_colombier = body.nom_colombier
+        eleveur.ville = body.ville
+        eleveur.email = body.email
+        eleveur.association = body.federation
+        await db.commit()
 
     return {"success": True}
