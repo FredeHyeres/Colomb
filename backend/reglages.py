@@ -10,6 +10,10 @@ Deux modes :
   définis : un .env de développement ne doit pas envoyer l'application de
   bureau vers un serveur PostgreSQL.
 
+Dossiers (photos, configuration) : UPLOAD_DIR et CONFIG_DIR s'ils sont
+définis ; sinon /app/uploads et /data en Docker (volumes), et le dossier de
+données en mode bureau (photos dans uploads\\, config.json à la racine).
+
 Les valeurs sont lues dans l'environnement, puis dans le fichier .env du
 dossier courant (comportement inchangé pour Docker).
 """
@@ -45,6 +49,9 @@ class Settings(BaseSettings):
     postgres_host: Optional[str] = None
     postgres_port: Optional[int] = None
 
+    upload_dir: Optional[str] = None
+    config_dir: Optional[str] = None
+
     @field_validator("colomb_mode", mode="before")
     @classmethod
     def _mode_connu(cls, valeur):
@@ -66,6 +73,27 @@ def dossier_donnees(s: Settings) -> Path:
     if local:
         return Path(local) / "Colomb"
     return Path.home() / ".local" / "share" / "Colomb"
+
+
+def dossier_photos(s: Settings) -> Path:
+    """Photos des pigeons, et du colombier dans le sous-dossier colombier."""
+    if s.upload_dir:
+        return Path(s.upload_dir).expanduser()
+    return dossier_donnees(s) / "uploads" if s.mode_bureau else Path("/app/uploads")
+
+
+def dossier_config(s: Settings) -> Path:
+    """Dossier de config.json (choix de la langue et fiche du premier lancement)."""
+    if s.config_dir:
+        return Path(s.config_dir).expanduser()
+    return dossier_donnees(s) if s.mode_bureau else Path("/data")
+
+
+def creer_dossiers(s: Settings) -> None:
+    """Crée les dossiers de photos et de configuration s'ils manquent. Appelé
+    par main.py avant de servir /uploads (StaticFiles exige un dossier existant)."""
+    (dossier_photos(s) / "colombier").mkdir(parents=True, exist_ok=True)
+    dossier_config(s).mkdir(parents=True, exist_ok=True)
 
 
 def url_base(s: Settings) -> URL:

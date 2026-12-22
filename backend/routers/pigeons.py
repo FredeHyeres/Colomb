@@ -12,6 +12,7 @@ from schemas.consanguinite import ConsanguiniteResponse
 from schemas.pigeon import ParentAjout, ParentAjoutResponse
 from services.consanguinite import CycleGenealogique, charger_genealogie
 from typing import List
+import reglages
 import uuid
 import os
 import shutil
@@ -20,7 +21,7 @@ import io
 
 router = APIRouter(prefix="/pigeons", tags=["Pigeons"])
 
-UPLOAD_DIR = "/app/uploads"
+UPLOAD_DIR = str(reglages.dossier_photos(reglages.settings))
 
 
 async def _validate_parents(

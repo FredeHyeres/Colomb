@@ -1,6 +1,7 @@
 """config_manager.py — Configuration de premier lancement
 
-Gère le fichier /data/config.json (volume Docker persistant) :
+Gère le fichier config.json (Docker : /data, volume persistant ;
+mode bureau : dossier de données, voir reglages.py) :
 - détection du premier lancement
 - sauvegarde / chargement de la configuration éleveur
 - déclenchement du seed dans la langue choisie
@@ -20,11 +21,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select, func
 
+import reglages
 from database import AsyncSessionLocal
 from models.eleveur import Eleveur
 from models.pigeon import Pigeon
 
-CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/data"))
+CONFIG_DIR = reglages.dossier_config(reglages.settings)
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
 SEED_MODULES = {
@@ -50,7 +52,7 @@ def load_config() -> Optional[dict]:
 
 
 def save_config(config: dict) -> None:
-    """Sauvegarde la configuration dans /data/config.json."""
+    """Sauvegarde la configuration dans config.json (CONFIG_DIR)."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)

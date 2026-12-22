@@ -4,8 +4,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import HTTPException as StarletteHTTPException
 from contextlib import asynccontextmanager
-import os
 
+import reglages
 from database import engine, Base
 from routers import (
     lignees_router,
@@ -31,8 +31,6 @@ async def lifespan(app: FastAPI):
     # existe déjà, ni sous SQLite où le statut est un simple texte).
     async with engine.begin() as conn:
         await ajouter_statut_ancetre(conn)
-    # Créer le dossier uploads si inexistant
-    os.makedirs("/app/uploads", exist_ok=True)
 
     # Premier lancement : on n'exécute pas le seed automatiquement,
     # l'utilisateur le déclenche via l'assistant de configuration (POST /api/config/setup).
@@ -92,8 +90,10 @@ async def global_exception_handler(request: Request, exc: Exception):
         headers=headers,
     )
 
-# Servir les photos uploadées
-app.mount("/uploads", StaticFiles(directory="/app/uploads"), name="uploads")
+# Servir les photos uploadées. StaticFiles vérifie le dossier dès maintenant :
+# il est donc créé avant (Docker : /app/uploads ; bureau : dossier de données).
+reglages.creer_dossiers(reglages.settings)
+app.mount("/uploads", StaticFiles(directory=reglages.dossier_photos(reglages.settings)), name="uploads")
 
 # Inclure les routers
 app.include_router(lignees_router, prefix="/api")
