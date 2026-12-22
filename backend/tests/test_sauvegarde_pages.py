@@ -75,3 +75,18 @@ def test_types_de_copies_tous_traduits():
 def test_erreurs_traduites_par_l_interface():
     i18n = lire("js/i18n.js")
     assert "detail.code === 'sauvegarde'" in i18n and "sauvegarde.erreurs." in i18n
+
+
+def test_assistant_propose_de_restaurer_en_mode_bureau():
+    page = lire("setup.html")
+    # Lien caché par défaut, dans l'étape 1, textes traduits
+    bloc = page[page.index('id="setup-step-1"'):page.index('id="setup-step-2"')]
+    assert 'id="setup-restaurer" hidden' in bloc
+    assert 'data-i18n="sauvegarde.assistant_question"' in bloc
+    assert 'data-i18n="sauvegarde.assistant_lien"' in bloc
+    assert 'id="setup-restaurer-fichier"' in bloc and 'type="file"' in bloc
+    ordre = [page.index(f'src="js/{nom}.js"') for nom in ("i18n", "sauvegarde", "setup")]
+    assert ordre == sorted(ordre)
+    script = lire("js/setup.js")
+    assert "Sauvegarde.modeBureau().then(bureau => { blocRestaurer.hidden = !bureau; })" in script
+    assert "Sauvegarde.restaurer(" in script and "'index.html'" in script

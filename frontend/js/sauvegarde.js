@@ -102,7 +102,7 @@ const Sauvegarde = (() => {
     zone.innerHTML = encadre(`
       <div style="font-weight:600; margin-bottom:6px;">${t('sauvegarde.apercu_titre')}</div>
       ${lignes.map(l => `<p style="margin:6px 0;">${l}</p>`).join('')}
-      <div class="form-actions" style="justify-content:flex-end; gap:8px; margin-top:12px;">
+      <div class="form-actions" style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button type="button" class="btn btn-secondary" data-sv="annuler">${t('common.cancel')}</button>
         <button type="button" class="btn btn-danger" data-sv="confirmer">${t('sauvegarde.confirmer')}</button>
       </div>`, 'var(--danger)');
@@ -130,7 +130,7 @@ const Sauvegarde = (() => {
 
   function afficherErreur(zone, erreur) {
     zone.innerHTML = encadre(`❌ ${echapperHtml(erreur.message)}
-      <div class="form-actions" style="justify-content:flex-end; margin-top:8px;">
+      <div class="form-actions" style="display:flex; justify-content:flex-end; margin-top:8px;">
         <button type="button" class="btn btn-secondary" data-sv="fermer">${t('common.close')}</button>
       </div>`, 'var(--danger)');
     zone.querySelector('[data-sv="fermer"]').addEventListener('click', () => { zone.innerHTML = ''; });

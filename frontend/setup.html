@@ -123,6 +123,23 @@
 
     .setup-actions .btn { min-width: 110px; }
 
+    /* Mode bureau : restaurer une sauvegarde au lieu de remplir le profil */
+    .setup-restaurer {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text-light);
+    }
+    .setup-restaurer-lien {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+      margin-left: 4px;
+    }
+    #setup-restaurer-zone { text-align: left; color: var(--text); }
+
     .setup-error {
       color: var(--danger);
       font-size: 13px;
@@ -213,6 +230,15 @@
             <span>English</span>
           </button>
         </div>
+        <!-- Mode bureau seulement (js/setup.js) : reprendre ses données au lieu de remplir le profil -->
+        <div class="setup-restaurer" id="setup-restaurer" hidden>
+          <span data-i18n="sauvegarde.assistant_question">Vous avez déjà utilisé Colomb ?</span>
+          <label class="setup-restaurer-lien">
+            <span data-i18n="sauvegarde.assistant_lien">Restaurer une sauvegarde</span>
+            <input type="file" id="setup-restaurer-fichier" accept=".zip,application/zip" hidden>
+          </label>
+          <div id="setup-restaurer-zone" aria-live="polite"></div>
+        </div>
       </section>
 
       <!-- ÉTAPE 2 — PROFIL ÉLEVEUR -->
@@ -292,6 +318,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/sauvegarde.js"></script>
   <script src="js/setup.js"></script>
 </body>
 </html>

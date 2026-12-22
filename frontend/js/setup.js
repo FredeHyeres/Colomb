@@ -175,6 +175,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Étape 1 bis (mode bureau) — restaurer une sauvegarde au lieu de remplir le
+  // profil : base, photos et réglages repris, puis ouverture de Colomb.
+  const blocRestaurer = document.getElementById('setup-restaurer');
+  if (blocRestaurer && typeof Sauvegarde !== 'undefined') {
+    Sauvegarde.modeBureau().then(bureau => { blocRestaurer.hidden = !bureau; });
+    document.getElementById('setup-restaurer-fichier').addEventListener('change', (e) => {
+      const fichier = e.target.files[0];
+      e.target.value = '';
+      if (fichier) {
+        Sauvegarde.restaurer(document.getElementById('setup-restaurer-zone'), { fichier },
+          () => { window.location.href = 'index.html'; });
+      }
+    });
+  }
+
   // Étape 2 — profil éleveur
   document.getElementById('f-pays').addEventListener('change', setupPopulateFederations);
   document.getElementById('f-federation').addEventListener('change', () => {
