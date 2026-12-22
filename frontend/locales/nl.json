@@ -1612,6 +1612,22 @@
     "vaccin": "Vaccin: {produit}",
     "visite": "Dierenarts {date}"
   },
+  "fiche_pdf": {
+    "generation": "Fiche wordt gemaakt...",
+    "telecharge": "PDF-fiche gedownload ✅",
+    "licence": "Verg. {numero}",
+    "pere": "Vader:",
+    "mere": "Moeder:",
+    "aucune_donnee": "Geen gegevens geregistreerd",
+    "classement_court": "Pl.",
+    "vitesse_courte": "Snelh.",
+    "autres": {
+      "one": "... en nog {count}",
+      "other": "... en nog {count}"
+    },
+    "fiche_du": "Fiche van {date}",
+    "impression": "Afdrukken op A5 of 2 per A4-pagina"
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",

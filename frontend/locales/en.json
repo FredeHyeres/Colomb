@@ -1612,6 +1612,22 @@
     "vaccin": "Vaccine: {produit}",
     "visite": "Vet visit {date}"
   },
+  "fiche_pdf": {
+    "generation": "Generating the sheet...",
+    "telecharge": "PDF sheet downloaded ✅",
+    "licence": "Lic. {numero}",
+    "pere": "Father:",
+    "mere": "Mother:",
+    "aucune_donnee": "No data recorded",
+    "classement_court": "Pos.",
+    "vitesse_courte": "Speed",
+    "autres": {
+      "one": "... and {count} more",
+      "other": "... and {count} more"
+    },
+    "fiche_du": "Sheet dated {date}",
+    "impression": "Print on A5 or 2 per A4 page"
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",

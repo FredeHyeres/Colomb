@@ -1,7 +1,17 @@
 // ===== EXPORT FICHE PIGEON PDF (format A5 paysage = demi A4) =====
 
+// Libellés : langue choisie dans l'application (t()), avec les accents. Les
+// polices standard de jsPDF (WinAnsi) couvrent les lettres accentuées du
+// français et du néerlandais, mais pas les émojis : pdfLibelle() les retire.
+function pdfLibelle(texte) {
+  return pdfTexte(texte)
+    .replace(/[^\u0000-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2026\u20AC]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function exportFichePDF(pigeonId) {
-  showNotification('Génération de la fiche...', 'info');
+  showNotification(t('fiche_pdf.generation'), 'info');
 
   const [pigeon, lignees, eleveur, perfs, sante] = await Promise.all([
     apiFetch(`/pigeons/${pigeonId}`),
@@ -54,8 +64,8 @@ async function exportFichePDF(pigeonId) {
   const PW = 210, PH = 148;
   const MARGIN = 8;
   const HEADER_H = 20;
-  const today = new Date();
-  const dateStr = today.toLocaleDateString('fr-FR');
+  const locale = getLocaleCode();
+  const dateStr = new Date().toLocaleDateString(locale);
 
   // ── Layout ────────────────────────────────────────────────────────────────────
   const BODY_TOP    = MARGIN + HEADER_H + 2;       // 30mm
@@ -76,8 +86,8 @@ async function exportFichePDF(pigeonId) {
 
   function fmtDate(iso) {
     if (!iso) return '—';
-    const [y, m, d] = iso.split('-');
-    return `${d}/${m}/${y}`;
+    const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(locale);   // date locale, sans décalage UTC
   }
 
   function hexToRgb(hex) {
@@ -130,7 +140,7 @@ async function exportFichePDF(pigeonId) {
   const infoX = PW * 0.68;
   let iy = MARGIN + 5;
   const licenceAsso = [
-    eleveur.numero_licence ? `Lic. ${eleveur.numero_licence}` : '',
+    eleveur.numero_licence ? pdfLibelle(t('fiche_pdf.licence', { numero: eleveur.numero_licence })) : '',
     eleveur.association ? truncate(eleveur.association, 30) : '',
   ].filter(Boolean).join(' — ');
   if (licenceAsso) {
@@ -179,16 +189,20 @@ async function exportFichePDF(pigeonId) {
 
   // Grille infos 2 colonnes × 3 lignes
   const gridCellW = (COL_LEFT_W - 2) / 2;
+  const champ = (cle) => pdfLibelle(t(`pigeons.detail.field.${cle}`));
+  const statut = !pigeon.statut ? '—'
+    : i18nLookup(`status.${pigeon.statut}`) !== undefined ? pdfLibelle(t(`status.${pigeon.statut}`))
+    : pigeon.statut;
   const gridItems = [
-    ['Annee',   String(pigeon.annee_naissance || '—')],
-    ['Sexe',    pigeon.sexe === 'male' ? 'Male' : 'Femelle'],
-    ['Statut',  pigeon.statut || '—'],
-    ['Case',    pigeon.colombier_case || '—'],
-    ['Couleur', truncate(pigeon.couleur_plumage || '—', 14)],
-    ['Lignee',  lignee ? truncate(lignee.nom, 14) : '—'],
+    ['annee',   String(pigeon.annee_naissance || '—')],
+    ['sexe',    pdfLibelle(t(pigeon.sexe === 'male' ? 'gender.male' : 'gender.female'))],
+    ['statut',  truncate(statut, 16)],
+    ['case',    pigeon.colombier_case || '—'],
+    ['couleur', truncate(pigeon.couleur_plumage || '—', 14)],
+    ['lignee',  lignee ? truncate(lignee.nom, 14) : '—'],
   ];
 
-  gridItems.forEach(([label, val], i) => {
+  gridItems.forEach(([cle, val], i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const gx  = COL_LEFT_X + col * (gridCellW + 2);
@@ -197,9 +211,9 @@ async function exportFichePDF(pigeonId) {
     doc.setFontSize(5.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(127, 140, 141);
-    doc.text(label.toUpperCase(), gx, gy);
+    doc.text(champ(cle).toUpperCase(), gx, gy);
 
-    if (label === 'Lignee' && lignee) {
+    if (cle === 'lignee' && lignee) {
       const rgb = hexToRgb(lignee.couleur_label);
       doc.setFillColor(...rgb);
       const bw = Math.min(gridCellW - 1, 32);
@@ -227,10 +241,14 @@ async function exportFichePDF(pigeonId) {
   doc.setFontSize(6);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(41, 128, 185);
-  doc.text('Pere :', COL_LEFT_X + pad, ly + 4.5);
+  // Le matricule suit le libellé, quelle que soit sa longueur selon la langue.
+  const apresLibelle = (libelle) => Math.max(COL_LEFT_X + 13, COL_LEFT_X + pad + doc.getTextWidth(libelle) + 1.5);
+  const libPere = pdfLibelle(t('fiche_pdf.pere'));
+  doc.text(libPere, COL_LEFT_X + pad, ly + 4.5);
+  const xPere = apresLibelle(libPere);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(44, 62, 80);
-  doc.text(pigeon.pere ? truncate(pigeon.pere.matricule, 18) : 'Inconnu', COL_LEFT_X + 13, ly + 4.5);
+  doc.text(pigeon.pere ? truncate(pigeon.pere.matricule, 18) : pdfLibelle(t('pigeons.detail.unknown_male')), xPere, ly + 4.5);
 
   ly += genH + 1;
 
@@ -239,10 +257,12 @@ async function exportFichePDF(pigeonId) {
   doc.setFontSize(6);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(192, 57, 43);
-  doc.text('Mere :', COL_LEFT_X + pad, ly + 4.5);
+  const libMere = pdfLibelle(t('fiche_pdf.mere'));
+  doc.text(libMere, COL_LEFT_X + pad, ly + 4.5);
+  const xMere = apresLibelle(libMere);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(44, 62, 80);
-  doc.text(pigeon.mere ? truncate(pigeon.mere.matricule, 18) : 'Inconnue', COL_LEFT_X + 13, ly + 4.5);
+  doc.text(pigeon.mere ? truncate(pigeon.mere.matricule, 18) : pdfLibelle(t('pigeons.detail.unknown_female')), xMere, ly + 4.5);
 
   ly += genH + 4;
 
@@ -281,7 +301,7 @@ async function exportFichePDF(pigeonId) {
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(127, 140, 141);
     doc.text(
-      'Aucune donnee enregistree',
+      pdfLibelle(t('fiche_pdf.aucune_donnee')),
       COL_RIGHT_X + COL_RIGHT_W / 2,
       BODY_TOP + (FOOTER_LINE - BODY_TOP) / 2,
       { align: 'center' }
@@ -293,7 +313,7 @@ async function exportFichePDF(pigeonId) {
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(230, 126, 34);
-      doc.text('Performances', COL_RIGHT_X, ry + 5);
+      doc.text(pdfLibelle(t('pedigree_pdf.performances')), COL_RIGHT_X, ry + 5);
       ry += 7;
 
       // Positions colonnes : Date(20) | Concours(45) | Dist(14) | Cl.(12) | Vit.(13)
@@ -310,7 +330,10 @@ async function exportFichePDF(pigeonId) {
       doc.setFontSize(6);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(255, 255, 255);
-      ['Date', 'Concours', 'Dist.', 'Cl.', 'Vit.'].forEach((h, i) => {
+      [
+        t('pigeons.detail.perf_table.date'), t('pigeons.detail.perf_table.concours'),
+        t('pigeons.detail.perf_table.dist'), t('fiche_pdf.classement_court'), t('fiche_pdf.vitesse_courte'),
+      ].map(pdfLibelle).forEach((h, i) => {
         doc.text(h, pColX[i] + pad, ry + 3.8);
       });
       ry += ROW_H;
@@ -333,7 +356,7 @@ async function exportFichePDF(pigeonId) {
 
         const cl = pf.classement;
         if (cl) {
-          const clText = cl === 1 ? '1er' : cl === 2 ? '2eme' : cl === 3 ? '3eme' : `${cl}e`;
+          const clText = ordinalLabel(cl);   // pigeons.js : 1er / 1e / 1st selon la langue
           const clBg   = cl === 1 ? [241, 196, 15] : cl === 2 ? [189, 195, 199] : cl === 3 ? [205, 127, 50] : [149, 165, 166];
           doc.setFillColor(...clBg);
           doc.rect(pColX[3] + pad, ry + 0.8, 9, 3.8, 'F');
@@ -361,7 +384,7 @@ async function exportFichePDF(pigeonId) {
         doc.setFontSize(5.5);
         doc.setFont('helvetica', 'italic');
         doc.setTextColor(127, 140, 141);
-        doc.text(`... et ${extra} autre${extra > 1 ? 's' : ''}`, COL_RIGHT_X + pad, ry + 3.8);
+        doc.text(pdfLibelle(t('fiche_pdf.autres', { count: extra })), COL_RIGHT_X + pad, ry + 3.8);
         ry += ROW_H;
       }
     }
@@ -373,7 +396,7 @@ async function exportFichePDF(pigeonId) {
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(39, 174, 96);
-      doc.text('Sante', COL_RIGHT_X, ry + 5);
+      doc.text(pdfLibelle(t('pedigree_pdf.sante')), COL_RIGHT_X, ry + 5);
       ry += 7;
 
       // Colonnes : Date(20) | Type(30) | Produit/Desc(54)
@@ -388,7 +411,10 @@ async function exportFichePDF(pigeonId) {
       doc.setFontSize(6);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(255, 255, 255);
-      ['Date', 'Type', 'Produit / Description'].forEach((h, i) => {
+      [
+        t('pigeons.detail.health_table.date'), t('pigeons.detail.health_table.type'),
+        `${t('pigeons.detail.health_table.produit')} / ${t('pigeons.detail.health_table.description')}`,
+      ].map(pdfLibelle).forEach((h, i) => {
         doc.text(h, sColX[i] + pad, ry + 3.8);
       });
       ry += ROW_H;
@@ -405,10 +431,10 @@ async function exportFichePDF(pigeonId) {
 
         if (evt.type === 'vaccination') {
           doc.setTextColor(39, 174, 96);
-          doc.text('Vaccin', sColX[1] + pad, ry + 3.8);
+          doc.text(truncate(pdfLibelle(t('sante.type.vaccination')), 24), sColX[1] + pad, ry + 3.8);
         } else {
           doc.setTextColor(41, 128, 185);
-          doc.text('Visite vet.', sColX[1] + pad, ry + 3.8);
+          doc.text(truncate(pdfLibelle(t('sante.type.visite_veterinaire')), 24), sColX[1] + pad, ry + 3.8);
         }
 
         doc.setTextColor(44, 62, 80);
@@ -427,7 +453,7 @@ async function exportFichePDF(pigeonId) {
   doc.setFontSize(6);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(127, 140, 141);
-  doc.text(`Fiche du ${dateStr}`, MARGIN, FOOTER_Y);
+  doc.text(pdfLibelle(t('fiche_pdf.fiche_du', { date: dateStr })), MARGIN, FOOTER_Y);
 
   doc.setFontSize(7);
   doc.setFont('helvetica', 'bold');
@@ -442,10 +468,10 @@ async function exportFichePDF(pigeonId) {
   // Note impression discrète
   doc.setFontSize(5);
   doc.setTextColor(204, 204, 204);
-  doc.text('Imprimer en A5 ou 2 par page A4', PW / 2, PH - 1.5, { align: 'center' });
+  doc.text(pdfLibelle(t('fiche_pdf.impression')), PW / 2, PH - 1.5, { align: 'center' });
 
   // ── Sauvegarde ────────────────────────────────────────────────────────────────
   const safe = pigeon.matricule.replace(/[^a-zA-Z0-9-]/g, '_');
   doc.save(`fiche-${safe}.pdf`);
-  showNotification('Fiche PDF téléchargée ✅');
+  showNotification(t('fiche_pdf.telecharge'));
 }

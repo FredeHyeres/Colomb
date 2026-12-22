@@ -1612,6 +1612,22 @@
     "vaccin": "Vaccin : {produit}",
     "visite": "Visite {date}"
   },
+  "fiche_pdf": {
+    "generation": "Génération de la fiche...",
+    "telecharge": "Fiche PDF téléchargée ✅",
+    "licence": "Lic. {numero}",
+    "pere": "Père :",
+    "mere": "Mère :",
+    "aucune_donnee": "Aucune donnée enregistrée",
+    "classement_court": "Cl.",
+    "vitesse_courte": "Vit.",
+    "autres": {
+      "one": "... et {count} autre",
+      "other": "... et {count} autres"
+    },
+    "fiche_du": "Fiche du {date}",
+    "impression": "Imprimer en A5 ou 2 par page A4"
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",
