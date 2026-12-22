@@ -106,9 +106,20 @@ const pages = {
 };
 
 let currentPage = 'dashboard';
+let pageIntrouvable = false;   // la page « introuvable » (404) est affichée
+
+// Titre de la page et bouton « Ajouter » : la clé de traduction est gardée
+// dans data-i18n. Sinon, au changement de langue, applyTranslations()
+// remettait les clés écrites dans index.html (« Tableau de bord », « Ajouter »)
+// quelle que soit la page affichée.
+function afficherLibelle(el, cle) {
+  el.setAttribute('data-i18n', cle);
+  el.textContent = t(cle);
+}
 
 function navigateTo(page) {
   currentPage = page;
+  pageIntrouvable = false;
 
   // Mise à jour nav active
   document.querySelectorAll('.nav-item').forEach(item => {
@@ -116,12 +127,12 @@ function navigateTo(page) {
   });
 
   // Titre
-  document.getElementById('page-title').textContent = t(pages[page].titleKey);
+  afficherLibelle(document.getElementById('page-title'), pages[page].titleKey);
 
   // Bouton ajouter
   const btnAdd = document.getElementById('btn-add');
   if (pages[page].addLabelKey) {
-    btnAdd.textContent = t(pages[page].addLabelKey);
+    afficherLibelle(btnAdd, pages[page].addLabelKey);
     btnAdd.style.display = 'block';
   } else {
     btnAdd.style.display = 'none';
@@ -207,7 +218,8 @@ function getPageFromHash() {
 
 function show404() {
   const hash = window.location.hash || '#';
-  document.getElementById('page-title').textContent = t('error.not_found_title');
+  pageIntrouvable = true;
+  afficherLibelle(document.getElementById('page-title'), 'error.not_found_title');
   document.getElementById('btn-add').style.display = 'none';
   document.getElementById('content').innerHTML = `
     <div style="text-align:center; padding:80px 20px;">
@@ -332,9 +344,12 @@ function closeSidebarMobile() {
 // ===== RECHARGEMENT AU CHANGEMENT DE LANGUE =====
 // Le contenu dynamique (tableaux, cartes...) est généré via t() au moment du
 // rendu : il faut donc recharger la page courante quand la langue change.
+// (Le titre et le bouton « Ajouter » sont déjà traduits par applyTranslations.)
 let appStarted = false;
 document.addEventListener('i18n:changed', () => {
-  if (appStarted) pages[currentPage].load();
+  if (!appStarted) return;
+  if (pageIntrouvable) show404();
+  else pages[currentPage].load();
 });
 
 // ===== DÉMARRAGE =====
