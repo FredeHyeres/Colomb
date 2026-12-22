@@ -52,9 +52,10 @@ def test_config_js_charge_avant_les_scripts_de_la_page(page):
     scripts = [src_du_script(attributs) for attributs in re.findall(r"<script\b([^>]*)>", html)]
     config = [i for i, src in enumerate(scripts) if src.endswith("js/config.js")]
     assert len(config) == 1, scripts
-    # Tous les scripts de l'application (et les scripts en ligne) viennent après.
+    # Tous les scripts de l'application (et les scripts en ligne) viennent
+    # après ; les bibliothèques tierces (vendor/) n'utilisent pas l'API.
     propres = [i for i, src in enumerate(scripts)
-               if not src.startswith("http") and not src.endswith("config.js")]
+               if "vendor/" not in src and not src.endswith("config.js")]
     assert all(i > config[0] for i in propres)
 
 
