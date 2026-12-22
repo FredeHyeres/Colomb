@@ -8,9 +8,10 @@ depuis cet ordinateur seulement.
 Lancement : Colomb.bat (à la racine du dépôt), ou
     python backend/colomb_bureau.py [--port 8770] [--sans-navigateur]
 
-Fermeture : fermer la fenêtre de Colomb, ou Ctrl+C dans cette fenêtre.
-Colomb s'arrête proprement (connexions fermées, journal SQLite reporté dans
-colomb.db). Fermer l'onglet du navigateur ne ferme pas Colomb.
+Fermeture : « Quitter Colomb » dans le menu des pages, ou fermer la fenêtre
+de Colomb, ou Ctrl+C dans cette fenêtre. Colomb s'arrête proprement
+(connexions fermées, journal SQLite reporté dans colomb.db). Fermer l'onglet
+du navigateur ne ferme pas Colomb.
 
 Avant de démarrer, le lanceur vérifie le port :
 - libre : démarre Colomb, puis ouvre le navigateur une fois que Colomb répond ;
@@ -55,6 +56,11 @@ CODE_PORT_PRIS = 2
 CODE_BASE = 3
 CODE_DEMARRAGE = 4
 CODE_DOSSIER = 5
+
+# Gestionnaire de fermeture de la fenêtre : gardé en vie jusqu'à la fin du
+# processus. Libéré plus tôt, un Ctrl+C reçu pendant l'arrêt appellerait une
+# fonction qui n'existe plus.
+_GESTIONNAIRES = []
 
 
 class DossierInaccessible(RuntimeError):
@@ -147,7 +153,8 @@ def ouvrir_quand_pret(serveur, port: int, ouvrir_navigateur: bool, pret: threadi
     print(
         f"\nColomb est ouvert dans votre navigateur : {adresse(port)}\n"
         f"Si la page ne s'ouvre pas, copiez cette adresse dans votre navigateur.\n"
-        f"Pour fermer Colomb : fermez cette fenêtre (ou appuyez sur Ctrl+C).\n"
+        f"Pour fermer Colomb : fermez cette fenêtre (ou appuyez sur Ctrl+C),\n"
+        f"ou choisissez « Quitter Colomb » dans le menu de Colomb.\n"
         f"Fermer seulement l'onglet du navigateur ne ferme pas Colomb.\n",
         flush=True,
     )
@@ -177,7 +184,7 @@ def surveiller_fermeture_windows(serveur, termine: threading.Event):
         return True
 
     ctypes.windll.kernel32.SetConsoleCtrlHandler(gestionnaire, True)
-    return gestionnaire                  # à garder en vie tant que le serveur tourne
+    _GESTIONNAIRES.append(gestionnaire)
 
 
 def main(argv=None) -> int:
@@ -220,8 +227,12 @@ def main(argv=None) -> int:
 
     serveur = uvicorn.Server(uvicorn.Config(app, host=HOTE, port=port, log_level="warning",
                                             access_log=False))
+    # « Quitter Colomb » (POST /api/bureau/quitter, voir main.py) : même arrêt
+    # propre qu'un Ctrl+C.
+    app.state.arreter_colomb = lambda: setattr(serveur, "should_exit", True)
     pret, termine = threading.Event(), threading.Event()
-    garde = surveiller_fermeture_windows(serveur, termine) if sys.platform == "win32" else None
+    if sys.platform == "win32":
+        surveiller_fermeture_windows(serveur, termine)
     threading.Thread(target=ouvrir_quand_pret, daemon=True,
                      args=(serveur, port, not args.sans_navigateur, pret)).start()
     try:
@@ -235,7 +246,6 @@ def main(argv=None) -> int:
         raise
     finally:
         termine.set()
-        del garde
 
     if not serveur.started:
         print("Colomb n'a pas pu démarrer (voir le message ci-dessus).", flush=True)

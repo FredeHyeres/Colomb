@@ -146,8 +146,9 @@ function navigateTo(page) {
 // Clics sur la nav
 document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', (e) => {
-    // Laisser passer les vrais liens externes (href != "#")
-    if (item.getAttribute('href') !== '#') return;
+    // Laisser passer les vrais liens externes (href != "#") et les entrées qui
+    // ne sont pas des pages (« Quitter Colomb », géré par quitter.js).
+    if (item.getAttribute('href') !== '#' || !item.dataset.page) return;
     e.preventDefault();
     navigateTo(item.dataset.page);
   });

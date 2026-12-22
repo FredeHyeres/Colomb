@@ -132,3 +132,31 @@ def test_docker_inchange(tmp_path):
 ])
 def test_origines_autorisees(host, attendu):
     assert origines_autorisees(host, ["127.0.0.1", "localhost"]) == attendu
+
+
+# --- « Quitter Colomb » : POST /api/bureau/quitter ---------------------------
+# Arrêt réel par le lanceur : voir test_lanceur.py.
+
+def test_quitter_mode_bureau_controle_origine(tmp_path):
+    """Sans le lanceur (pas de fonction d'arrêt), Colomb répond 503 avec un
+    message ; une autre page est refusée avant même d'arriver là."""
+    r = rejouer(tmp_path, [
+        ("etranger", "POST", "/api/bureau/quitter", ETRANGER, {}),
+        ("origine_null", "POST", "/api/bureau/quitter", {"origin": "null"}, {}),
+        ("get", "GET", "/api/bureau/quitter", COLOMB, {}),
+        ("colomb", "POST", "/api/bureau/quitter", COLOMB, {}),
+        ("sante", "GET", "/health", {}, {}),
+    ])
+    assert r["etranger"]["statut"] == 403 and r["origine_null"]["statut"] == 403
+    assert r["get"]["statut"] in (404, 405)    # un GET n'arrête rien (pages web : 404)
+    assert r["colomb"]["statut"] == 503 and "fermez la fenêtre" in r["colomb"]["corps"]
+    assert json.loads(r["sante"]["corps"])["mode"] == "bureau"
+
+
+def test_quitter_absent_sous_docker(tmp_path):
+    r = rejouer(tmp_path, [
+        ("colomb", "POST", "/api/bureau/quitter", {"origin": "http://localhost:8080"}, {}),
+        ("sante", "GET", "/health", {}, {}),
+    ], mode="docker")
+    assert r["colomb"]["statut"] == 404
+    assert json.loads(r["sante"]["corps"])["mode"] == "docker"

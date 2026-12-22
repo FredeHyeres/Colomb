@@ -1628,6 +1628,16 @@
     "fiche_du": "Fiche du {date}",
     "impression": "Imprimer en A5 ou 2 par page A4"
   },
+  "quitter": {
+    "menu": "Quitter Colomb",
+    "titre": "Quitter Colomb",
+    "message": "Arrêter Colomb ? Vos données sont enregistrées. Pour rouvrir Colomb plus tard, relancez-le comme d'habitude (Colomb.bat).",
+    "confirmer": "Quitter",
+    "erreur": "Impossible d'arrêter Colomb : {message}",
+    "ferme_titre": "Colomb est fermé",
+    "ferme_message": "Vous pouvez fermer cet onglet.",
+    "ferme_relancer": "Pour rouvrir Colomb, relancez-le comme d'habitude (Colomb.bat)."
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",

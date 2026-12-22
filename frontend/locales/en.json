@@ -1628,6 +1628,16 @@
     "fiche_du": "Sheet dated {date}",
     "impression": "Print on A5 or 2 per A4 page"
   },
+  "quitter": {
+    "menu": "Quit Colomb",
+    "titre": "Quit Colomb",
+    "message": "Stop Colomb? Your data is saved. To open Colomb again later, start it as usual (Colomb.bat).",
+    "confirmer": "Quit",
+    "erreur": "Colomb could not be stopped: {message}",
+    "ferme_titre": "Colomb is closed",
+    "ferme_message": "You can close this tab.",
+    "ferme_relancer": "To open Colomb again, start it as usual (Colomb.bat)."
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",

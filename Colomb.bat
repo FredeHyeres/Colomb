@@ -1,6 +1,7 @@
 @echo off
 rem Colomb en mode bureau : base SQLite, sans Docker. Ouvre le navigateur sur
-rem http://127.0.0.1:8770/ . Pour fermer Colomb : fermer cette fenetre (ou Ctrl+C).
+rem http://127.0.0.1:8770/ . Pour fermer Colomb : menu "Quitter Colomb" dans le
+rem navigateur, ou fermer cette fenetre (ou Ctrl+C).
 rem Options : --port 8771 (autre port), --sans-navigateur.
 setlocal
 set "RACINE=%~dp0"

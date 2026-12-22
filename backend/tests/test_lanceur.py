@@ -115,6 +115,7 @@ def test_demarre_sert_colomb_et_s_arrete_proprement(local, tmp_path):
             assert 'src="js/config.js"' in page
         assert obtenir(port, "/api/pigeons/") == (200, "[]")
         assert obtenir(port, "/api/pigeons/", hote=f"colomb.example.com:{port}")[0] == 400
+        assert json.loads(obtenir(port, "/health")[1])["mode"] == "bureau"
 
         # Deuxième lancement : Colomb est déjà ouvert, rien n'est redémarré.
         code, sortie = lancer_et_attendre(local, port, tmp_path)
@@ -124,6 +125,7 @@ def test_demarre_sert_colomb_et_s_arrete_proprement(local, tmp_path):
 
     assert code == 0, sortie
     assert "Pour fermer Colomb : fermez cette fenêtre" in sortie
+    assert "« Quitter Colomb » dans le menu" in sortie
     assert "Colomb est fermé." in sortie
     # Arrêt propre : moteur fermé, journal WAL reporté et supprimé.
     assert not Path(f"{base}-wal").exists()
@@ -289,3 +291,42 @@ def test_base_en_lecture_seule(local, tmp_path):
     assert "ne peut pas être modifiée" in sortie and "lecture seule" in sortie
     assert "Traceback" not in sortie
     assert empreinte(base) == avant
+
+
+def envoyer(port, chemin, methode="POST", origine=None):
+    requete = urllib.request.Request(f"http://127.0.0.1:{port}{chemin}", method=methode, data=b"")
+    if origine:
+        requete.add_header("Origin", origine)
+    try:
+        with urllib.request.urlopen(requete, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as erreur:
+        return erreur.code, erreur.read().decode("utf-8")
+
+
+def test_quitter_colomb_depuis_le_menu(local, tmp_path):
+    """« Quitter Colomb » : une autre page est refusée ; la page de Colomb arrête
+    Colomb proprement, et le lanceur se termine (la fenêtre se ferme)."""
+    port = port_libre()
+    processus = lancer(local, port, tmp_path)
+    try:
+        attendre_colomb(port, processus)
+        assert envoyer(port, "/api/bureau/quitter", origine="https://site-quelconque.example")[0] == 403
+        assert envoyer(port, "/api/bureau/quitter", origine="null")[0] == 403
+        assert envoyer(port, "/api/bureau/quitter", methode="GET")[0] in (404, 405)
+        assert processus.poll() is None and obtenir(port, "/health")[0] == 200
+
+        statut, corps = envoyer(port, "/api/bureau/quitter", origine=f"http://127.0.0.1:{port}")
+        assert statut == 202 and json.loads(corps) == {"arret": "en cours"}
+        sortie, _ = processus.communicate(timeout=30)
+    finally:
+        if processus.poll() is None:
+            processus.kill()
+            processus.communicate()
+    assert processus.returncode == 0, sortie
+    assert "Colomb est fermé." in sortie and "Traceback" not in sortie
+    base = local / "Colomb" / "colomb.db"
+    assert not Path(f"{base}-wal").exists()          # arrêt propre : journal reporté
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+

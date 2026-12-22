@@ -1628,6 +1628,16 @@
     "fiche_du": "Fiche van {date}",
     "impression": "Afdrukken op A5 of 2 per A4-pagina"
   },
+  "quitter": {
+    "menu": "Colomb afsluiten",
+    "titre": "Colomb afsluiten",
+    "message": "Colomb stoppen? Je gegevens zijn opgeslagen. Start Colomb later gewoon opnieuw (Colomb.bat) om het weer te openen.",
+    "confirmer": "Afsluiten",
+    "erreur": "Colomb kan niet worden gestopt: {message}",
+    "ferme_titre": "Colomb is gesloten",
+    "ferme_message": "Je kunt dit tabblad sluiten.",
+    "ferme_relancer": "Start Colomb gewoon opnieuw (Colomb.bat) om het weer te openen."
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",

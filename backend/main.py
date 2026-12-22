@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -157,8 +157,29 @@ if DOSSIER_FRONTEND is None:
 @app.get("/health")
 async def health():
     # « application » permet au lanceur du mode bureau de vérifier que c'est
-    # bien Colomb qui répond sur le port.
-    return {"status": "ok", "application": "Colomb", "version": APP_VERSION}
+    # bien Colomb qui répond sur le port ; « mode » permet aux pages d'afficher
+    # « Quitter Colomb » en mode bureau seulement.
+    return {"status": "ok", "application": "Colomb", "version": APP_VERSION,
+            "mode": reglages.settings.colomb_mode}
+
+
+# Mode bureau : « Quitter Colomb » (menu des pages). Un POST, donc soumis au
+# contrôle d'Origin : une autre page web ne peut pas arrêter Colomb. Le lanceur
+# (colomb_bureau.py) fournit app.state.arreter_colomb ; l'arrêt commence une
+# fois la réponse envoyée et se déroule comme un Ctrl+C dans la fenêtre :
+# connexions fermées, base SQLite reportée, puis la fenêtre se ferme.
+# Absent sous Docker (404).
+if reglages.settings.mode_bureau:
+    @app.post("/api/bureau/quitter", status_code=202)
+    async def quitter_colomb(request: Request, taches: BackgroundTasks):
+        arreter = getattr(request.app.state, "arreter_colomb", None)
+        if arreter is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Colomb n'a pas été lancé par Colomb.bat : pour l'arrêter, "
+                       "fermez la fenêtre où il tourne (ou Ctrl+C).")
+        taches.add_task(arreter)
+        return {"arret": "en cours"}
 
 
 # Mode bureau : les pages web, à la même adresse que l'API (Docker : nginx).

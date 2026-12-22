@@ -139,8 +139,9 @@ Lancement : double-cliquer sur `Colomb.bat` (ou `.\Colomb.bat` dans un terminal)
 Le navigateur s'ouvre sur http://127.0.0.1:8770/ ; l'adresse n'est accessible
 que depuis cet ordinateur.
 
-Fermeture : fermer la fenêtre « Colomb » (ou Ctrl+C dans cette fenêtre).
-Fermer seulement l'onglet du navigateur ne ferme pas Colomb.
+Fermeture : « Quitter Colomb » en bas du menu, ou fermer la fenêtre « Colomb »
+(ou Ctrl+C dans cette fenêtre). Fermer seulement l'onglet du navigateur ne
+ferme pas Colomb.
 
 | | Emplacement |
 |---|---|
