@@ -1638,6 +1638,33 @@
     "ferme_message": "You can close this tab.",
     "ferme_relancer": "To open Colomb again, start it as usual (Colomb.bat)."
   },
+  "sauvegarde": {
+    "erreurs": {
+      "pas_un_zip": "This file is not a Colomb backup (it is not a zip file).",
+      "pas_colomb": "This file is not a Colomb backup.",
+      "vide": "The file sent is empty.",
+      "format_recent": "This backup was created by a newer version of Colomb. Install the latest version of Colomb to restore it.",
+      "chemin_interdit": "Backup refused: it contains a file with a forbidden name ({nom}).",
+      "chiffre": "Backup refused: it contains an encrypted file ({nom}).",
+      "compression": "Backup refused: it uses an unknown compression method ({nom}).",
+      "doublon": "Backup refused: the file {nom} appears twice in it.",
+      "contenu_inattendu": "Backup refused: its content does not match its manifest ({nom}).",
+      "fichier_altere": "Damaged backup: the file {nom} is corrupted. Try another copy of this backup.",
+      "base_absente": "Backup refused: it contains no database.",
+      "base_endommagee": "Damaged backup: its database fails the integrity check ({detail}). Try another copy.",
+      "base_pas_colomb": "Backup refused: its database is not a Colomb database.",
+      "base_recente": "This backup comes from a newer version of Colomb (database version {version_base}, this version of Colomb goes up to version {version_app}). Install the latest version of Colomb to restore it.",
+      "migration": "This backup comes from an earlier version of Colomb and could not be updated ({detail}).",
+      "espace_disque": "Not enough disk space: at least {necessaire_mo} MB of free space is needed, {libre_mo} MB is left.",
+      "ecriture": "Cannot write to Colomb's folder ({detail}).",
+      "expiree": "This check has expired: choose the backup again.",
+      "copie_introuvable": "This copy no longer exists.",
+      "occupe": "Colomb is busy (a download may be in progress): try again in a moment.",
+      "copie_securite": "Restore cancelled: the safety copy of the current data failed ({detail}).",
+      "echec": "The restore failed ({detail}). The previous data has been put back: nothing is lost.",
+      "echec_grave": "The restore failed and Colomb could not put the previous data back ({detail}). Close Colomb and start it again: it will finish putting things right at startup."
+    }
+  },
   "setup": {
     "title": "Welcome to Colomb",
     "step_lang_title": "Choose your language",

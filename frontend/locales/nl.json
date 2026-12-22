@@ -1638,6 +1638,33 @@
     "ferme_message": "Je kunt dit tabblad sluiten.",
     "ferme_relancer": "Start Colomb gewoon opnieuw (Colomb.bat) om het weer te openen."
   },
+  "sauvegarde": {
+    "erreurs": {
+      "pas_un_zip": "Dit bestand is geen back-up van Colomb (het is geen zip-bestand).",
+      "pas_colomb": "Dit bestand is geen back-up van Colomb.",
+      "vide": "Het verzonden bestand is leeg.",
+      "format_recent": "Deze back-up is gemaakt met een nieuwere versie van Colomb. Installeer de nieuwste versie van Colomb om hem terug te zetten.",
+      "chemin_interdit": "Back-up geweigerd: hij bevat een bestand met een niet-toegestane naam ({nom}).",
+      "chiffre": "Back-up geweigerd: hij bevat een versleuteld bestand ({nom}).",
+      "compression": "Back-up geweigerd: hij gebruikt een onbekende compressie ({nom}).",
+      "doublon": "Back-up geweigerd: het bestand {nom} komt er twee keer in voor.",
+      "contenu_inattendu": "Back-up geweigerd: de inhoud komt niet overeen met de inhoudsopgave ({nom}).",
+      "fichier_altere": "Beschadigde back-up: het bestand {nom} is beschadigd. Probeer een andere kopie van deze back-up.",
+      "base_absente": "Back-up geweigerd: hij bevat geen database.",
+      "base_endommagee": "Beschadigde back-up: de database doorstaat de integriteitscontrole niet ({detail}). Probeer een andere kopie.",
+      "base_pas_colomb": "Back-up geweigerd: de database is niet die van Colomb.",
+      "base_recente": "Deze back-up komt van een nieuwere versie van Colomb (database versie {version_base}, deze versie van Colomb gaat tot versie {version_app}). Installeer de nieuwste versie van Colomb om hem terug te zetten.",
+      "migration": "Deze back-up komt van een eerdere versie van Colomb en kon niet worden bijgewerkt ({detail}).",
+      "espace_disque": "Onvoldoende schijfruimte: er is minstens {necessaire_mo} MB vrije ruimte nodig, er is nog {libre_mo} MB.",
+      "ecriture": "Kan niet schrijven in de map van Colomb ({detail}).",
+      "expiree": "Deze controle is verlopen: kies de back-up opnieuw.",
+      "copie_introuvable": "Deze kopie bestaat niet meer.",
+      "occupe": "Colomb is bezig (misschien loopt er een download): probeer het zo meteen opnieuw.",
+      "copie_securite": "Terugzetten geannuleerd: de veiligheidskopie van de huidige gegevens is mislukt ({detail}).",
+      "echec": "Het terugzetten is mislukt ({detail}). De vorige gegevens zijn teruggezet: er is niets verloren.",
+      "echec_grave": "Het terugzetten is mislukt en Colomb kon de vorige gegevens niet terugzetten ({detail}). Sluit Colomb en start het opnieuw: het maakt het herstel af bij het opstarten."
+    }
+  },
   "setup": {
     "title": "Welkom bij Colomb",
     "step_lang_title": "Kies uw taal",

@@ -52,22 +52,46 @@ def sauvegarder(fichier_base, motif: str, dossier: Optional[Path] = None) -> Pat
     except OSError as exc:
         raise SauvegardeImpossible(f"Dossier des sauvegardes impossible à créer ({dossier}) : {exc}") from exc
     cible = _cible_libre(dossier, motif)
+    copier_base(fichier_base, cible)
+    return cible
 
-    source = sqlite3.connect(str(fichier_base), timeout=30)
+
+def copier_base(fichier_base, cible) -> None:
+    """Copie la base dans le fichier cible (qui ne doit pas exister) par l'API
+    de sauvegarde de SQLite, puis relit la copie (PRAGMA quick_check).
+
+    La copie quitte le mode WAL : elle tient en un seul fichier, que l'on peut
+    déplacer ou copier sans ses fichiers -wal et -shm. Lève
+    SauvegardeImpossible ; aucune copie n'est alors laissée à moitié écrite."""
+    fichier_base, cible = Path(fichier_base), Path(cible)
+    if not fichier_base.is_file():
+        raise SauvegardeImpossible(f"Base introuvable : {fichier_base}")
+    try:
+        source = sqlite3.connect(str(fichier_base), timeout=30)
+    except sqlite3.Error as exc:
+        raise SauvegardeImpossible(f"Sauvegarde de {fichier_base} impossible : {exc}") from exc
     try:
         destination = sqlite3.connect(str(cible))
         try:
             source.backup(destination)
+            destination.execute("PRAGMA journal_mode = DELETE")
             verification = destination.execute("PRAGMA quick_check").fetchone()[0]
         finally:
             destination.close()
     except Exception as exc:
-        cible.unlink(missing_ok=True)
+        _effacer_copie(cible)
         raise SauvegardeImpossible(f"Sauvegarde de {fichier_base} impossible : {exc}") from exc
     finally:
         source.close()
 
     if verification != "ok":
-        cible.unlink(missing_ok=True)
+        _effacer_copie(cible)
         raise SauvegardeImpossible(f"Copie de sauvegarde non intègre : {verification}")
-    return cible
+
+
+def _effacer_copie(cible: Path) -> None:
+    for fichier in (cible, Path(f"{cible}-wal"), Path(f"{cible}-shm"), Path(f"{cible}-journal")):
+        try:
+            fichier.unlink(missing_ok=True)
+        except OSError:
+            pass

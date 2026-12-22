@@ -1638,6 +1638,33 @@
     "ferme_message": "Vous pouvez fermer cet onglet.",
     "ferme_relancer": "Pour rouvrir Colomb, relancez-le comme d'habitude (Colomb.bat)."
   },
+  "sauvegarde": {
+    "erreurs": {
+      "pas_un_zip": "Ce fichier n'est pas une sauvegarde de Colomb (ce n'est pas un fichier zip).",
+      "pas_colomb": "Ce fichier n'est pas une sauvegarde de Colomb.",
+      "vide": "Le fichier envoyé est vide.",
+      "format_recent": "Cette sauvegarde a été créée par une version plus récente de Colomb. Installez la dernière version de Colomb pour la restaurer.",
+      "chemin_interdit": "Sauvegarde refusée : elle contient un fichier au nom non autorisé ({nom}).",
+      "chiffre": "Sauvegarde refusée : elle contient un fichier chiffré ({nom}).",
+      "compression": "Sauvegarde refusée : elle utilise une compression inconnue ({nom}).",
+      "doublon": "Sauvegarde refusée : le fichier {nom} y figure deux fois.",
+      "contenu_inattendu": "Sauvegarde refusée : son contenu ne correspond pas à son manifeste ({nom}).",
+      "fichier_altere": "Sauvegarde endommagée : le fichier {nom} est abîmé. Essayez une autre copie de cette sauvegarde.",
+      "base_absente": "Sauvegarde refusée : elle ne contient pas de base de données.",
+      "base_endommagee": "Sauvegarde endommagée : sa base de données ne passe pas le contrôle d'intégrité ({detail}). Essayez une autre copie.",
+      "base_pas_colomb": "Sauvegarde refusée : sa base de données n'est pas celle de Colomb.",
+      "base_recente": "Cette sauvegarde vient d'une version plus récente de Colomb (base en version {version_base}, cette version de Colomb va jusqu'à la version {version_app}). Installez la dernière version de Colomb pour la restaurer.",
+      "migration": "Cette sauvegarde vient d'une version précédente de Colomb et n'a pas pu être mise à jour ({detail}).",
+      "espace_disque": "Espace disque insuffisant : il faut au moins {necessaire_mo} Mo libres, il en reste {libre_mo} Mo.",
+      "ecriture": "Impossible d'écrire dans le dossier de Colomb ({detail}).",
+      "expiree": "Cette vérification a expiré : choisissez de nouveau la sauvegarde.",
+      "copie_introuvable": "Cette copie n'existe plus.",
+      "occupe": "Colomb est occupé (un téléchargement est peut-être en cours) : réessayez dans un instant.",
+      "copie_securite": "Restauration annulée : la copie de sécurité des données actuelles a échoué ({detail}).",
+      "echec": "La restauration a échoué ({detail}). Les données d'avant ont été remises en place : rien n'est perdu.",
+      "echec_grave": "La restauration a échoué et Colomb n'a pas pu remettre les données d'avant ({detail}). Fermez Colomb puis relancez-le : il terminera la remise en état au démarrage."
+    }
+  },
   "setup": {
     "title": "Bienvenue sur Colomb",
     "step_lang_title": "Choisissez votre langue",
