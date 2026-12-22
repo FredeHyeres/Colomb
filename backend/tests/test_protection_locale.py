@@ -36,7 +36,8 @@ for nom, methode, url, entetes, corps in requetes:
     if "csv" in corps:           # formulaire multipart, comme l'import CSV
         options["files"] = {"file": ("import.csv", corps["csv"].encode("utf-8"), "text/csv")}
     r = client.request(methode, url, **options)
-    resultat[nom] = {"statut": r.status_code, "corps": r.text[:500]}
+    resultat[nom] = {"statut": r.status_code, "corps": r.text[:500],
+                     "entetes": {k.lower(): v for k, v in r.headers.items()}}
 if mode == "bureau":
     resultat["matricules"] = sorted(p["matricule"] for p in client.get("/api/pigeons/").json())
     client.__exit__(None, None, None)

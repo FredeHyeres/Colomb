@@ -93,9 +93,11 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-ALLOWED_ORIGINS = ["http://localhost:8080", "http://127.0.0.1:8080"]
+# CORS — permet au frontend (nginx, :8080) d'appeler l'API (:8001) sous Docker.
+# Mode bureau : pages et API sont à la même adresse, aucune autre origine n'a
+# à lire les réponses de Colomb (en particulier une sauvegarde complète).
+ALLOWED_ORIGINS = [] if reglages.settings.mode_bureau else ["http://localhost:8080", "http://127.0.0.1:8080"]
 
-# CORS — permet au frontend d'appeler l'API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -105,6 +107,8 @@ app.add_middleware(
 )
 
 # Mode bureau :
+# - pendant une restauration de sauvegarde, les autres requêtes attendent
+#   (routers/sauvegarde.py) ;
 # - refuse les POST, PUT, PATCH et DELETE envoyés par une autre page que Colomb
 #   (en-tête Origin présent et différent ; réponse 403, voir protection_locale.py) ;
 # - refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1 ou localhost
@@ -112,6 +116,8 @@ app.add_middleware(
 #   atteindre Colomb en se faisant passer pour un autre nom de domaine
 #   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
 if reglages.settings.mode_bureau:
+    from routers.sauvegarde import GardeRestauration, router as sauvegarde_router
+    app.add_middleware(GardeRestauration)
     app.add_middleware(OrigineLocaleMiddleware, hotes=reglages.HOTES_BUREAU)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.HOTES_BUREAU)
 
@@ -159,6 +165,9 @@ app.include_router(ai_router, prefix="/api", tags=["ai"])
 app.include_router(feedback_router, prefix="/api", tags=["AI Feedback"])
 app.include_router(concours_router, prefix="/api/concours", tags=["Concours"])
 app.include_router(config_manager.router)
+# Sauvegarde et restauration : mode bureau seulement (absentes sous Docker).
+if reglages.settings.mode_bureau:
+    app.include_router(sauvegarde_router)
 
 
 if DOSSIER_FRONTEND is None:
