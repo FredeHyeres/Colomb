@@ -226,7 +226,7 @@ docker compose up --build -d
 docker exec colombo_backend python seed.py
 
 # Vider la base (garder structure)
-docker exec colombo_backend python reset_db.py
+docker exec -it colombo_backend python reset_db.py
 ```
 
 ---

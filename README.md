@@ -128,8 +128,8 @@ docker compose up --build
 ## 🧰 Utilitaires
 
 ```bash
-# Vider la base de données (conserve la structure)
-docker exec colombo_backend python reset_db.py
+# Vider la base de données (conserve la structure ; demande de taper EFFACER)
+docker exec -it colombo_backend python reset_db.py
 
 # Charger un élevage de démonstration complet (optionnel, selon la langue)
 docker exec colombo_backend python seed_demo_fr.py
