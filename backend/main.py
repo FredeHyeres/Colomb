@@ -11,6 +11,7 @@ import mimetypes
 import reglages
 import version_base
 from database import engine, Base
+from protection_locale import OrigineLocaleMiddleware
 from routers import (
     lignees_router,
     pigeons_router,
@@ -86,11 +87,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mode bureau : refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1
-# ou localhost (réponse 400). Une page web ouverte dans le navigateur ne peut
-# ainsi pas atteindre Colomb en se faisant passer pour un autre nom de domaine
-# (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
+# Mode bureau :
+# - refuse les POST, PUT, PATCH et DELETE envoyés par une autre page que Colomb
+#   (en-tête Origin présent et différent ; réponse 403, voir protection_locale.py) ;
+# - refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1 ou localhost
+#   (réponse 400). Une page web ouverte dans le navigateur ne peut ainsi pas
+#   atteindre Colomb en se faisant passer pour un autre nom de domaine
+#   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
 if reglages.settings.mode_bureau:
+    app.add_middleware(OrigineLocaleMiddleware, hotes=reglages.HOTES_BUREAU)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.HOTES_BUREAU)
 
 
