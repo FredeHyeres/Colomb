@@ -344,7 +344,8 @@ async def get_nichees(couple_id: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Nichee)
         .where(Nichee.couple_id == couple_id)
-        .order_by(Nichee.date_ponte)
+        # Nichées sans date de ponte en dernier, sur PostgreSQL comme sur SQLite.
+        .order_by(Nichee.date_ponte.asc().nulls_last())
     )
     return [_nichee_dict(n) for n in result.scalars().all()]
 

@@ -1,9 +1,9 @@
-from sqlalchemy import Column, String, Integer, Text, ForeignKey, Enum, DateTime, Boolean
+from sqlalchemy import Column, String, Integer, Text, ForeignKey, Enum, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 import uuid
 import enum
-from database import Base
+from database import Base, DateTimeUTC
 
 
 class Sexe(enum.Enum):
@@ -26,7 +26,7 @@ class Pigeon(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     date_creation = Column(
-        DateTime(timezone=True),
+        DateTimeUTC(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )

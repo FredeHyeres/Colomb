@@ -30,11 +30,8 @@ async def creer_tables(moteur):
 
 
 @pytest.fixture
-def moteur(tmp_path):
-    m = creer_moteur(url_sqlite(tmp_path / "colomb.db"), poolclass=NullPool)
-    run(creer_tables(m))
-    yield m
-    run(m.dispose())
+def moteur(moteur_sqlite):
+    return moteur_sqlite
 
 
 def test_toutes_les_tables_sont_creees(moteur):

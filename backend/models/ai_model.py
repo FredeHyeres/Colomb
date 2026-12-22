@@ -1,9 +1,9 @@
 import enum
 import json
-from sqlalchemy import Column, String, Integer, Float, Date, DateTime, ForeignKey, Boolean, Text
+from sqlalchemy import Column, String, Integer, Float, Date, ForeignKey, Boolean, Text
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
-from database import Base
+from database import Base, DateTimeUTC, ID_JAMAIS_REUTILISE
 
 
 class Tendance(enum.Enum):
@@ -21,9 +21,10 @@ class RecommendationType(enum.Enum):
 
 class AIRecommendation(Base):
     __tablename__ = "ai_recommendations"
+    __table_args__ = ID_JAMAIS_REUTILISE
     id = Column(Integer, primary_key=True, autoincrement=True)
     pigeon_id = Column(String, ForeignKey("pigeons.id"), nullable=False, index=True)
-    generated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    generated_at = Column(DateTimeUTC(), default=lambda: datetime.now(timezone.utc))
     score_forme = Column(Float, nullable=True)        # 0-100
     score_endurance = Column(Float, nullable=True)    # 0-100
     score_vitesse = Column(Float, nullable=True)      # 0-100
@@ -36,24 +37,25 @@ class AIRecommendation(Base):
     message = Column(Text, nullable=True)
     action = Column(Text, nullable=True)
     resolved = Column(Boolean, default=False, nullable=False)
-    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_at = Column(DateTimeUTC(), nullable=True)
     outcome = Column(String(30), nullable=True)
     # rentre_classe / rentre_non_classe / non_rentre_jour / perdu / non_engage
     outcome_notes = Column(Text, nullable=True)
     outcome_date = Column(Date, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTimeUTC(), default=lambda: datetime.now(timezone.utc))
     pigeon = relationship("Pigeon")
 
 
 class AISnapshot(Base):
     __tablename__ = "ai_snapshots"
+    __table_args__ = ID_JAMAIS_REUTILISE
     id = Column(Integer, primary_key=True, autoincrement=True)
     pigeon_id = Column(String, ForeignKey("pigeons.id"), nullable=False, index=True)
     snapshot_date = Column(Date, nullable=False, index=True)
     snapshot_version = Column(String(20), default="v1", nullable=False)
     feature_set_version = Column(String(20), default="core_v1", nullable=False)
     features = Column(Text, nullable=True)  # JSON sérialisé — 20 features
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTimeUTC(), default=lambda: datetime.now(timezone.utc))
     pigeon = relationship("Pigeon")
 
 
@@ -64,6 +66,7 @@ class ConcoursFeedback(Base):
     Conçu pour l'agrégation anonymisée inter-éleveurs (opt-in).
     """
     __tablename__ = "concours_feedback"
+    __table_args__ = ID_JAMAIS_REUTILISE
     id = Column(Integer, primary_key=True, autoincrement=True)
     pigeon_id = Column(String, ForeignKey("pigeons.id"), nullable=False, index=True)
     snapshot_id = Column(Integer, ForeignKey("ai_snapshots.id"), nullable=True)
@@ -77,7 +80,7 @@ class ConcoursFeedback(Base):
     nb_engages = Column(Integer, nullable=True)
     notes = Column(Text, nullable=True)
     share_anonymized = Column(Boolean, default=False, nullable=False)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTimeUTC(), default=lambda: datetime.now(timezone.utc))
     pigeon = relationship("Pigeon")
     snapshot = relationship("AISnapshot")
     recommendation = relationship("AIRecommendation")
@@ -85,10 +88,11 @@ class ConcoursFeedback(Base):
 
 class SportEvent(Base):
     __tablename__ = "sport_events"
+    __table_args__ = ID_JAMAIS_REUTILISE
     id = Column(Integer, primary_key=True, autoincrement=True)
     pigeon_id = Column(String, ForeignKey("pigeons.id"), nullable=False, index=True)
     event_type = Column(String(50), nullable=False)  # training/nutrition/recovery/race/health/recommendation_generated
     event_date = Column(Date, nullable=False, index=True)
     payload = Column(Text, nullable=True)  # JSON sérialisé
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTimeUTC(), default=lambda: datetime.now(timezone.utc))
     pigeon = relationship("Pigeon")
