@@ -1,5 +1,5 @@
 // ===== ASSISTANT DE CONFIGURATION (premier lancement) =====
-const SETUP_API_ROOT = 'http://localhost:8001';
+// API_ROOT est défini dans js/config.js (chargé avant ce script)
 
 const FEDERATIONS_BY_COUNTRY = {
   france: ['FFC'],
@@ -123,7 +123,7 @@ async function setupSubmitConfig() {
   }, 300);
 
   try {
-    const res = await fetch(`${SETUP_API_ROOT}/api/config/setup`, {
+    const res = await fetch(`${API_ROOT}/api/config/setup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -150,7 +150,7 @@ async function setupSubmitConfig() {
 
 async function setupCheckExistingConfig() {
   try {
-    const res = await fetch(`${SETUP_API_ROOT}/api/config/status`);
+    const res = await fetch(`${API_ROOT}/api/config/status`);
     const data = await res.json();
     if (!data.first_launch) {
       window.location.href = 'index.html';

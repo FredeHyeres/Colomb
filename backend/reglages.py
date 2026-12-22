@@ -14,6 +14,11 @@ Dossiers (photos, configuration) : UPLOAD_DIR et CONFIG_DIR s'ils sont
 définis ; sinon /app/uploads et /data en Docker (volumes), et le dossier de
 données en mode bureau (photos dans uploads\\, config.json à la racine).
 
+Pages web : en Docker, nginx les sert sur :8080 et l'API répond sur :8001. En
+mode bureau, FastAPI sert aussi les pages (dossier frontend/ du dépôt, ou
+FRONTEND_DIR) à la même adresse que l'API, et n'accepte que les requêtes
+adressées à 127.0.0.1 ou localhost.
+
 Les valeurs sont lues dans l'environnement, puis dans le fichier .env du
 dossier courant (comportement inchangé pour Docker).
 """
@@ -51,6 +56,7 @@ class Settings(BaseSettings):
 
     upload_dir: Optional[str] = None
     config_dir: Optional[str] = None
+    frontend_dir: Optional[str] = None
 
     @field_validator("colomb_mode", mode="before")
     @classmethod
@@ -94,6 +100,20 @@ def creer_dossiers(s: Settings) -> None:
     par main.py avant de servir /uploads (StaticFiles exige un dossier existant)."""
     (dossier_photos(s) / "colombier").mkdir(parents=True, exist_ok=True)
     dossier_config(s).mkdir(parents=True, exist_ok=True)
+
+
+# Mode bureau : seuls noms acceptés dans l'en-tête Host (voir main.py).
+HOTES_BUREAU = ["127.0.0.1", "localhost"]
+
+
+def dossier_frontend(s: Settings) -> Optional[Path]:
+    """Pages web à servir par FastAPI, ou None (Docker : nginx s'en charge)."""
+    if s.frontend_dir:
+        return Path(s.frontend_dir).expanduser()
+    if s.mode_bureau:
+        depot = Path(__file__).resolve().parent.parent / "frontend"
+        return depot if depot.is_dir() else None
+    return None
 
 
 def url_base(s: Settings) -> URL:

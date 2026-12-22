@@ -3,8 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from contextlib import asynccontextmanager
 import asyncio
+import mimetypes
 
 import reglages
 import version_base
@@ -23,6 +25,16 @@ from routers.concours_feedback import router as feedback_router
 from routers.concours import router as concours_router
 import config_manager
 from migrate_statut_ancetre import ajouter_statut_ancetre
+
+# Types des fichiers servis : sous Windows, le registre peut associer .js à
+# text/plain, ce que certains navigateurs refusent pour un script.
+for _type, _extension in (("text/javascript", ".js"), ("text/css", ".css"),
+                          ("application/json", ".json"), ("image/svg+xml", ".svg"),
+                          ("font/woff2", ".woff2"), ("font/ttf", ".ttf")):
+    mimetypes.add_type(_type, _extension)
+
+DOSSIER_FRONTEND = reglages.dossier_frontend(reglages.settings)
+
 
 # Créer les tables au démarrage
 @asynccontextmanager
@@ -74,6 +86,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mode bureau : refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1
+# ou localhost (réponse 400). Une page web ouverte dans le navigateur ne peut
+# ainsi pas atteindre Colomb en se faisant passer pour un autre nom de domaine
+# (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
+if reglages.settings.mode_bureau:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.HOTES_BUREAU)
+
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -120,15 +139,24 @@ app.include_router(concours_router, prefix="/api/concours", tags=["Concours"])
 app.include_router(config_manager.router)
 
 
-@app.get("/")
-async def root():
-    return {
-        "message": "Colombophilie API",
-        "version": APP_VERSION,
-        "docs": "/docs"
-    }
+if DOSSIER_FRONTEND is None:
+    @app.get("/")
+    async def root():
+        return {
+            "message": "Colombophilie API",
+            "version": APP_VERSION,
+            "docs": "/docs"
+        }
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    # « application » permet au lanceur du mode bureau de vérifier que c'est
+    # bien Colomb qui répond sur le port.
+    return {"status": "ok", "application": "Colomb", "version": APP_VERSION}
+
+
+# Mode bureau : les pages web, à la même adresse que l'API (Docker : nginx).
+# Monté en dernier : /api, /uploads, /docs et /health restent prioritaires.
+if DOSSIER_FRONTEND is not None:
+    app.mount("/", StaticFiles(directory=DOSSIER_FRONTEND, html=True), name="frontend")
