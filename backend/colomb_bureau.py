@@ -16,6 +16,13 @@ Avant de démarrer, le lanceur vérifie le port :
 - libre : démarre Colomb, puis ouvre le navigateur une fois que Colomb répond ;
 - occupé par Colomb (déjà ouvert) : ouvre simplement le navigateur ;
 - occupé par un autre programme : message clair, rien n'est démarré.
+
+Puis il vérifie, avec un message clair et sans trace Python :
+- que le dossier de données et colomb.db sont accessibles en écriture ;
+- que la base est lisible et intègre (sinon rien n'est écrit, et aucune
+  nouvelle base n'est créée à sa place) ;
+- qu'elle n'est pas plus récente que l'application ;
+- qu'une éventuelle migration, et sa copie de sauvegarde préalable, réussit.
 """
 import argparse
 import json
@@ -47,6 +54,42 @@ LIBRE, COLOMB, AUTRE = "libre", "colomb", "autre"
 CODE_PORT_PRIS = 2
 CODE_BASE = 3
 CODE_DEMARRAGE = 4
+CODE_DOSSIER = 5
+
+
+class DossierInaccessible(RuntimeError):
+    pass
+
+
+def verifier_ecriture(fichier: Path) -> None:
+    """Le dossier de données doit pouvoir être créé et modifié, et colomb.db,
+    s'il existe, ouvert en écriture. N'écrit rien de durable."""
+    dossier = fichier.parent
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+        essai = dossier / f".colomb-essai-ecriture-{os.getpid()}.tmp"
+        essai.write_bytes(b"ok")
+        essai.unlink()
+    except OSError as exc:
+        raise DossierInaccessible(
+            f"Le dossier de données de Colomb n'est pas accessible en écriture :\n    {dossier}\n"
+            f"(détail : {exc}).\n"
+            f"Colomb y enregistre la base, les photos et les réglages. Vérifiez que ce dossier "
+            f"n'est pas en lecture seule et que le disque n'est pas plein, ou choisissez un "
+            f"autre dossier avec la variable COLOMB_DATA_DIR."
+        ) from exc
+    if fichier.is_file():
+        try:
+            with open(fichier, "r+b"):
+                pass
+        except OSError as exc:
+            raise DossierInaccessible(
+                f"La base de données de Colomb ne peut pas être modifiée :\n    {fichier}\n"
+                f"(détail : {exc}).\n"
+                f"Le fichier est peut-être en lecture seule (Propriétés du fichier) ou bloqué "
+                f"par un autre programme. Corrigez cela puis relancez Colomb ; la base n'a pas "
+                f"été modifiée."
+            ) from exc
 
 
 def adresse(port: int) -> str:
@@ -78,12 +121,14 @@ def message_port_pris(port: int) -> str:
 
 
 def preparer_base():
-    """Version de la base : création, migrations (avec sauvegarde) ou refus.
-    Fait ici pour afficher un message clair ; main.py le refait sans effet."""
+    """Dossier accessible, puis version de la base : création, migrations (avec
+    sauvegarde) ou refus. Fait ici pour afficher un message clair ; main.py le
+    refait sans effet."""
     import reglages
     import version_base
 
     fichier = Path(reglages.url_base(reglages.settings).database)
+    verifier_ecriture(fichier)
     version_base.preparer(fichier)
     return fichier
 
@@ -153,14 +198,20 @@ def main(argv=None) -> int:
         print(message_port_pris(port), flush=True)
         return CODE_PORT_PRIS
 
+    import sqlite3
     import version_base
     try:
         fichier = preparer_base()
-    except version_base.BasePlusRecente as erreur:
+    except DossierInaccessible as erreur:
+        print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
+        return CODE_DOSSIER
+    except (version_base.BasePlusRecente, version_base.BaseIllisible,
+            version_base.MigrationImpossible) as erreur:
         print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
         return CODE_BASE
-    except version_base.MigrationImpossible as erreur:
-        print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
+    except (sqlite3.Error, OSError) as erreur:   # imprévu : message court, sans trace
+        print(f"Impossible d'ouvrir Colomb : la base de données n'a pas pu être préparée.\n"
+              f"(détail : {type(erreur).__name__} : {erreur})", flush=True)
         return CODE_BASE
     print(f"Colomb démarre… (données : {fichier.parent})", flush=True)
 

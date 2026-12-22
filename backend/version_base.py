@@ -13,7 +13,13 @@ Au démarrage, avant que l'application n'ouvre la base, preparer() :
   puis applique les migrations manquantes dans une seule transaction. En cas
   d'échec, tout est annulé : la base reste exactement comme avant ;
 - base plus récente que l'application : lève BasePlusRecente sans rien
-  écrire (la version est lue en lecture seule).
+  écrire (la version est lue en lecture seule) ;
+- fichier illisible ou endommagé (PRAGMA quick_check) : lève BaseIllisible
+  sans rien écrire. Une nouvelle base n'est jamais créée à sa place : seule
+  l'absence de fichier (ou une base SQLite valide sans table) mène à la
+  création ;
+- copie de sauvegarde impossible avant une migration : lève
+  MigrationImpossible, la base n'est pas modifiée.
 
 Une base créée par cette branche avant l'arrivée du numéro de version
 (user_version = 0 mais des tables) est considérée comme étant en version 1.
@@ -41,7 +47,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import URL, Connection
 from sqlalchemy.pool import NullPool
 
-from sauvegarde_sqlite import sauvegarder
+from sauvegarde_sqlite import DOSSIER as DOSSIER_SAUVEGARDES
+from sauvegarde_sqlite import SauvegardeImpossible, dossier_sauvegardes, sauvegarder
 
 VERSION_ACTUELLE = 1
 
@@ -66,6 +73,24 @@ class MigrationImpossible(RuntimeError):
     pass
 
 
+class BaseIllisible(RuntimeError):
+    """Le fichier de la base existe mais ne peut pas être lu (endommagé, autre
+    format, bloqué par un autre programme…). Rien n'est écrit ni recréé."""
+
+    def __init__(self, fichier: Path, detail: str):
+        self.fichier, self.detail = fichier, detail
+        super().__init__(
+            f"La base de données de Colomb ne peut pas être lue : {fichier}\n"
+            f"(détail : {detail}).\n"
+            f"Colomb ne l'a pas modifiée et n'en crée pas de nouvelle à sa place.\n"
+            f"- Si un autre programme l'utilise (logiciel de sauvegarde ou de synchronisation, "
+            f"éditeur SQLite…), fermez-le puis relancez Colomb.\n"
+            f"- Sinon, le fichier est sans doute endommagé : Colomb étant fermé, remplacez "
+            f"colomb.db par la copie la plus récente du dossier « {DOSSIER_SAUVEGARDES} » "
+            f"(à côté de colomb.db), puis relancez Colomb."
+        )
+
+
 @dataclass
 class EtatBase:
     version: int
@@ -80,23 +105,36 @@ class Rapport:
 
 
 def lire_etat(fichier: Path) -> Optional[EtatBase]:
-    """Version et nombre de tables, en lecture seule. None si le fichier n'existe pas."""
+    """Version et nombre de tables, en lecture seule. None si le fichier n'existe pas.
+
+    Lève BaseIllisible si le fichier existe mais n'est pas une base SQLite
+    lisible et intègre (PRAGMA quick_check)."""
     fichier = Path(fichier)
-    if not fichier.is_file():
+    if not fichier.exists():
         return None
-    conn = sqlite3.connect(fichier.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+    if not fichier.is_file():
+        raise BaseIllisible(fichier, "ce n'est pas un fichier")
     try:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        tables = conn.execute(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-        ).fetchone()[0]
-    finally:
-        conn.close()
+        conn = sqlite3.connect(fichier.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            tables = conn.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchone()[0]
+            controle = conn.execute("PRAGMA quick_check(1)").fetchone()[0]
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        raise BaseIllisible(fichier, str(exc)) from exc
+    if controle != "ok":
+        raise BaseIllisible(fichier, f"fichier endommagé : {controle}")
     return EtatBase(version, tables)
 
 
-def verifier(fichier: Path, version_app: int = VERSION_ACTUELLE) -> Optional[EtatBase]:
-    """Lève BasePlusRecente si la base est trop récente ; n'écrit jamais."""
+def verifier(fichier: Path, version_app: Optional[int] = None) -> Optional[EtatBase]:
+    """Lève BasePlusRecente si la base est trop récente, BaseIllisible si elle
+    ne peut pas être lue ; n'écrit jamais."""
+    version_app = VERSION_ACTUELLE if version_app is None else version_app
     etat = lire_etat(fichier)
     if etat and etat.version > version_app:
         raise BasePlusRecente(Path(fichier), etat.version, version_app)
@@ -128,13 +166,14 @@ def _controler_cles_etrangeres(conn: Connection) -> None:
         raise MigrationImpossible(f"Clés étrangères invalides après migration : {erreurs[:5]}")
 
 
-def preparer(fichier, version_app: int = VERSION_ACTUELLE,
+def preparer(fichier, version_app: Optional[int] = None,
              migrations: Optional[Dict[int, Callable[[Connection], None]]] = None) -> Rapport:
     """Met la base au niveau de l'application. Voir la description du module."""
     import models  # noqa: F401  (peuple Base.metadata)
     from database import Base
 
     fichier = Path(fichier)
+    version_app = VERSION_ACTUELLE if version_app is None else version_app
     migrations = MIGRATIONS if migrations is None else migrations
     etat = verifier(fichier, version_app)
 
@@ -164,7 +203,16 @@ def preparer(fichier, version_app: int = VERSION_ACTUELLE,
     if manquantes:
         raise MigrationImpossible(f"Migration(s) introuvable(s) : {manquantes}. Rien n'a été modifié.")
 
-    copie = sauvegarder(fichier, f"avant-migration-v{depart}-vers-v{version_app}")
+    try:
+        copie = sauvegarder(fichier, f"avant-migration-v{depart}-vers-v{version_app}")
+    except SauvegardeImpossible as exc:
+        raise MigrationImpossible(
+            f"Colomb doit mettre à jour la base de données (version {depart} vers {version_app}), "
+            f"mais n'a pas pu en faire d'abord une copie de sauvegarde :\n{exc}\n"
+            f"Pour ne rien risquer, la base n'a pas été modifiée ({fichier}).\n"
+            f"Vérifiez qu'il reste de la place sur le disque et que le dossier "
+            f"{dossier_sauvegardes(fichier)} peut être créé et modifié, puis relancez Colomb."
+        ) from exc
     moteur = _moteur_transactionnel(fichier)
     try:
         with moteur.begin() as conn:

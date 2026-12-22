@@ -183,3 +183,109 @@ def test_base_plus_recente_message_clair_sans_ecriture(local, tmp_path):
     assert hashlib.sha256(base.read_bytes()).hexdigest() == avant
     with pytest.raises(OSError):   # aucun serveur démarré
         socket.create_connection(("127.0.0.1", port), timeout=1).close()
+
+
+# --- Base illisible, sauvegarde impossible, dossier inaccessible ---------------
+# Message clair, sans trace Python, et rien n'est écrit ni recréé.
+
+def base_colomb(local):
+    """Base Colomb valide (version 1) avec un pigeon, comme après un premier lancement."""
+    from version_base import preparer
+    base = local / "Colomb" / "colomb.db"
+    preparer(base)
+    with sqlite3.connect(base) as c:
+        c.execute("INSERT INTO pigeons (id, date_creation, matricule, annee_naissance, sexe, statut,"
+                  " titre_propriete) VALUES ('p1', '2026-01-01 00:00:00', 'BE-2020-1', 2020, 'male',"
+                  " 'actif', 1)")
+        c.executemany("INSERT INTO lignees (id, nom) VALUES (?, ?)",
+                      [(f"l{i}", f"{i:05d}" + "x" * 300) for i in range(3000)])
+    sqlite3.connect(base).close()
+    return base
+
+
+def empreinte(fichier):
+    return hashlib.sha256(Path(fichier).read_bytes()).hexdigest()
+
+
+def sans_serveur(port):
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+
+
+@pytest.mark.parametrize("abimer", ["pas_une_base", "page_ecrasee"])
+def test_base_illisible_message_clair_jamais_recreee(local, tmp_path, abimer):
+    if abimer == "pas_une_base":
+        base = local / "Colomb" / "colomb.db"
+        base.parent.mkdir(parents=True)
+        base.write_bytes(b"Ceci n'est pas une base de donnees SQLite." * 100)
+    else:
+        base = base_colomb(local)
+        with open(base, "r+b") as f:
+            f.seek(4096 * 20)
+            f.write(b"\xff" * 4096)
+    avant = empreinte(base)
+    port = port_libre()
+    code, sortie = lancer_et_attendre(local, port, tmp_path)
+    assert code == 3, sortie
+    assert "Impossible d'ouvrir Colomb" in sortie and "ne peut pas être lue" in sortie
+    assert "n'en crée pas de nouvelle" in sortie and "sauvegardes" in sortie
+    assert "Traceback" not in sortie
+    assert empreinte(base) == avant
+    sans_serveur(port)
+
+
+SANS_COPIE = r'''
+import sys
+sys.path.insert(0, sys.argv[1])
+import colomb_bureau, version_base     # colomb_bureau impose le mode bureau
+version_base.VERSION_ACTUELLE = 2      # migration fictive : ajoute une colonne
+version_base.MIGRATIONS = {2: lambda conn: conn.exec_driver_sql("ALTER TABLE lignees ADD COLUMN essai VARCHAR")}
+sys.exit(colomb_bureau.main(["--port", sys.argv[2], "--sans-navigateur"]))
+'''
+
+
+def test_sauvegarde_impossible_avant_migration(local, tmp_path):
+    base = base_colomb(local)
+    (base.parent / "sauvegardes").write_text("un fichier à la place du dossier des copies")
+    avant = empreinte(base)
+    port = port_libre()
+    sortie = subprocess.run([sys.executable, "-c", SANS_COPIE, str(BACKEND), str(port)],
+                            cwd=tmp_path, env=environnement(local), capture_output=True,
+                            text=True, encoding="utf-8", timeout=60)
+    texte = sortie.stdout + sortie.stderr
+    assert sortie.returncode == 3, texte
+    assert "n'a pas pu en faire d'abord une copie de sauvegarde" in texte
+    assert "la base n'a pas été modifiée" in texte and "Traceback" not in texte
+    assert empreinte(base) == avant
+    with sqlite3.connect(base) as c:
+        assert c.execute("PRAGMA user_version").fetchone() == (1,)
+    sans_serveur(port)
+
+
+def test_dossier_de_donnees_inaccessible(local, tmp_path):
+    local.mkdir(parents=True)
+    (local / "Colomb").write_text("un fichier à la place du dossier de données")
+    port = port_libre()
+    code, sortie = lancer_et_attendre(local, port, tmp_path)
+    assert code == 5, sortie
+    assert "n'est pas accessible en écriture" in sortie and "COLOMB_DATA_DIR" in sortie
+    assert "Traceback" not in sortie
+    assert (local / "Colomb").read_text() == "un fichier à la place du dossier de données"
+    sans_serveur(port)
+
+
+@pytest.mark.skipif(not WINDOWS and os.geteuid() == 0, reason="root ignore les droits de fichier")
+def test_base_en_lecture_seule(local, tmp_path):
+    import stat
+    base = base_colomb(local)
+    avant = empreinte(base)
+    os.chmod(base, stat.S_IREAD)
+    try:
+        port = port_libre()
+        code, sortie = lancer_et_attendre(local, port, tmp_path)
+    finally:
+        os.chmod(base, stat.S_IREAD | stat.S_IWRITE)
+    assert code == 5, sortie
+    assert "ne peut pas être modifiée" in sortie and "lecture seule" in sortie
+    assert "Traceback" not in sortie
+    assert empreinte(base) == avant

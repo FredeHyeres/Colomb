@@ -17,7 +17,7 @@ from sqlalchemy import insert
 
 import models  # noqa: F401
 from database import Base, creer_moteur
-from version_base import (VERSION_ACTUELLE, BasePlusRecente, MigrationImpossible,
+from version_base import (VERSION_ACTUELLE, BaseIllisible, BasePlusRecente, MigrationImpossible,
                           lire_etat, preparer)
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -231,3 +231,62 @@ def test_application_refuse_une_base_plus_recente(fichier):
     assert resultat["erreur"] == "BasePlusRecente"
     assert "version 9" in resultat["message"]
     assert empreinte(fichier) == avant
+
+
+# --- Fichier illisible, base endommagée, sauvegarde impossible ---------------
+
+def abimer(fichier):
+    """Écrase une page au milieu de la table des pigeons : l'en-tête reste
+    lisible (version, liste des tables) mais PRAGMA quick_check échoue."""
+    with sqlite3.connect(fichier) as c:
+        c.executemany("INSERT INTO lignees (id, nom) VALUES (?, ?)",
+                      [(f"l{i}", f"{i:05d}" + "x" * 300) for i in range(2, 3000)])
+    sqlite3.connect(fichier).close()
+    with open(fichier, "r+b") as f:
+        f.seek(4096 * 20)
+        f.write(b"\xff" * 4096)
+
+
+@pytest.mark.parametrize("contenu_fichier", [b"ceci n'est pas une base SQLite" * 50, b"SQLite format 3\x00" + b"\x00" * 50])
+def test_fichier_illisible_jamais_remplace(fichier, contenu_fichier):
+    fichier.parent.mkdir(parents=True)
+    fichier.write_bytes(contenu_fichier)
+    with pytest.raises(BaseIllisible) as erreur:
+        preparer(fichier)
+    assert fichier.read_bytes() == contenu_fichier        # ni modifié, ni recréé
+    assert "n'en crée pas de nouvelle" in str(erreur.value) and str(fichier) in str(erreur.value)
+    assert sauvegardes(fichier) == []
+
+
+def test_base_endommagee_refusee_sans_ecriture(fichier):
+    preparer(fichier)
+    remplir(fichier)
+    abimer(fichier)
+    avant = empreinte(fichier)
+    with pytest.raises(BaseIllisible) as erreur:
+        preparer(fichier)
+    assert "endommagé" in str(erreur.value)
+    assert empreinte(fichier) == avant
+
+
+def test_un_dossier_a_la_place_de_la_base(fichier):
+    fichier.mkdir(parents=True)
+    with pytest.raises(BaseIllisible):
+        preparer(fichier)
+    assert fichier.is_dir() and list(fichier.iterdir()) == []
+
+
+def test_sauvegarde_impossible_avant_migration(fichier):
+    """La copie de sauvegarde échoue (ici, « sauvegardes » est un fichier) :
+    la migration n'est pas lancée et la base reste en version 1."""
+    preparer(fichier)
+    remplir(fichier)
+    (fichier.parent / "sauvegardes").write_text("pas un dossier")
+    avant = contenu(fichier)
+    with pytest.raises(MigrationImpossible) as erreur:
+        preparer(fichier, version_app=2, migrations={2: ajoute_note})
+    message = str(erreur.value)
+    assert "copie de sauvegarde" in message and "la base n'a pas été modifiée" in message
+    assert contenu(fichier) == avant
+    assert "note_test" not in colonnes(fichier, "lignees")
+

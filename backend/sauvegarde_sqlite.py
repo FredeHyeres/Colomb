@@ -47,7 +47,10 @@ def sauvegarder(fichier_base, motif: str, dossier: Optional[Path] = None) -> Pat
     if not fichier_base.is_file():
         raise SauvegardeImpossible(f"Base introuvable : {fichier_base}")
     dossier = Path(dossier) if dossier else dossier_sauvegardes(fichier_base)
-    dossier.mkdir(parents=True, exist_ok=True)
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise SauvegardeImpossible(f"Dossier des sauvegardes impossible à créer ({dossier}) : {exc}") from exc
     cible = _cible_libre(dossier, motif)
 
     source = sqlite3.connect(str(fichier_base), timeout=30)
