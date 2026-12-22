@@ -1639,6 +1639,62 @@
     "ferme_relancer": "To open Colomb again, start it as usual (Colomb.bat)."
   },
   "sauvegarde": {
+    "titre": "Backup",
+    "intro": "Save all your data (pigeons, photos, settings) in a single file, then copy it to a USB stick or your online storage. You can restore it here, or on another computer when Colomb starts for the first time.",
+    "telecharger": "Download a backup",
+    "restaurer_fichier": "Restore a backup…",
+    "avertissement_coordonnees": "This file contains your breeder details (name, address, phone, email) and is not encrypted: keep it somewhere safe and do not share it.",
+    "preparation": "Preparing the backup…",
+    "prete": "Backup ready: {nom} ({taille}; {pigeons}, {photos}). Your browser saves it to your downloads folder: then copy it to a USB stick.",
+    "verification": "Checking the backup…",
+    "apercu_titre": "Restore this backup?",
+    "apercu_fichier": "Backup from {date} (Colomb {version}): {pigeons}, {photos}.",
+    "apercu_remplace": "It will replace all current data ({pigeons}, {photos}): pigeons, photos and settings.",
+    "apercu_copie": "Automatic copy from {date}: {pigeons}.",
+    "apercu_copie_remplace": "It will replace the current database ({pigeons}). The current photos and settings are kept.",
+    "apercu_photos_peuvent_manquer": "Automatic copies do not contain photos: some photos may be missing.",
+    "apercu_photos_manquantes": {
+      "one": "{count} photo used by this copy no longer exists.",
+      "other": "{count} photos used by this copy no longer exist."
+    },
+    "apercu_migree": "This backup comes from an earlier version of Colomb: it has been updated for this version.",
+    "apercu_copie_securite": "Before replacing anything, Colomb makes a safety copy of the current data.",
+    "confirmer": "Restore",
+    "en_cours": "Restoring… Do not close Colomb.",
+    "reussie": "Restore complete ({pigeons}). The page will reload.",
+    "copie_securite_ou": "The previous data is kept in: {dossier}",
+    "copies_titre": "Automatic copies",
+    "copies_intro": "Every day at startup, Colomb copies the database; the last 7 copies are kept. These copies do not contain photos.",
+    "copies_meme_disque": "These copies are on the same disk as Colomb: if the computer breaks down or is stolen, they are lost with it. They do not replace a backup copied to a USB stick.",
+    "copies_aucune": "No copies yet.",
+    "restaurer_copie": "Restore",
+    "etat_copie": {
+      "illisible": "Unreadable",
+      "trop_recente": "Newer version"
+    },
+    "type_copie": {
+      "quotidienne": "Daily copy",
+      "avant_migration": "Before a Colomb update",
+      "avant_reset": "Before a full reset",
+      "autre": "Other copy"
+    },
+    "col_date": "Date",
+    "col_type": "Type",
+    "col_pigeons": "Pigeons",
+    "dossier": "Copies folder: {dossier}",
+    "recuperation": "A restore was interrupted (Colomb stopped abruptly or power cut). Colomb has put back the data from before the restore: database, photos and settings. Copy kept: {dossier}",
+    "copie_du_jour_echec": "Today's automatic copy could not be made ({erreur}). Colomb works normally: check that there is space left on the disk, and download a backup.",
+    "nb_pigeons": {
+      "one": "{count} pigeon",
+      "other": "{count} pigeons"
+    },
+    "nb_photos": {
+      "one": "{count} photo",
+      "other": "{count} photos"
+    },
+    "rien_modifie": "Your current data has not been changed.",
+    "assistant_question": "Have you used Colomb before?",
+    "assistant_lien": "Restore a backup",
     "erreurs": {
       "pas_un_zip": "This file is not a Colomb backup (it is not a zip file).",
       "pas_colomb": "This file is not a Colomb backup.",

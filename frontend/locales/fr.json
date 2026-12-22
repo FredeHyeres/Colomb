@@ -1639,6 +1639,62 @@
     "ferme_relancer": "Pour rouvrir Colomb, relancez-le comme d'habitude (Colomb.bat)."
   },
   "sauvegarde": {
+    "titre": "Sauvegarde",
+    "intro": "Enregistrez toutes vos données (pigeons, photos, réglages) dans un seul fichier, puis copiez-le sur une clé USB ou dans votre espace en ligne. Vous pourrez le restaurer ici, ou sur un autre ordinateur au premier lancement de Colomb.",
+    "telecharger": "Télécharger une sauvegarde",
+    "restaurer_fichier": "Restaurer une sauvegarde…",
+    "avertissement_coordonnees": "Ce fichier contient vos coordonnées d'éleveur (nom, adresse, téléphone, e-mail) et n'est pas chiffré : rangez-le en lieu sûr et ne le partagez pas.",
+    "preparation": "Préparation de la sauvegarde…",
+    "prete": "Sauvegarde prête : {nom} ({taille} ; {pigeons}, {photos}). Le navigateur l'enregistre dans votre dossier de téléchargements : copiez-la ensuite sur une clé USB.",
+    "verification": "Vérification de la sauvegarde…",
+    "apercu_titre": "Restaurer cette sauvegarde ?",
+    "apercu_fichier": "Sauvegarde du {date} (Colomb {version}) : {pigeons}, {photos}.",
+    "apercu_remplace": "Elle remplacera toutes les données actuelles ({pigeons}, {photos}) : pigeons, photos et réglages.",
+    "apercu_copie": "Copie automatique du {date} : {pigeons}.",
+    "apercu_copie_remplace": "Elle remplacera la base de données actuelle ({pigeons}). Les photos et les réglages actuels sont conservés.",
+    "apercu_photos_peuvent_manquer": "Les copies automatiques ne contiennent pas les photos : des photos peuvent manquer.",
+    "apercu_photos_manquantes": {
+      "one": "{count} photo utilisée par cette copie n'existe plus.",
+      "other": "{count} photos utilisées par cette copie n'existent plus."
+    },
+    "apercu_migree": "Cette sauvegarde vient d'une version précédente de Colomb : elle a été mise à jour pour cette version.",
+    "apercu_copie_securite": "Avant de remplacer quoi que ce soit, Colomb fait une copie de sécurité des données actuelles.",
+    "confirmer": "Restaurer",
+    "en_cours": "Restauration en cours… Ne fermez pas Colomb.",
+    "reussie": "Restauration terminée ({pigeons}). La page va se recharger.",
+    "copie_securite_ou": "Les données d'avant sont conservées dans : {dossier}",
+    "copies_titre": "Copies automatiques",
+    "copies_intro": "Chaque jour, au démarrage, Colomb copie la base de données ; les 7 dernières copies sont gardées. Ces copies ne contiennent pas les photos.",
+    "copies_meme_disque": "Ces copies sont sur le même disque que Colomb : si l'ordinateur tombe en panne ou est volé, elles sont perdues avec lui. Elles ne remplacent pas une sauvegarde copiée sur une clé USB.",
+    "copies_aucune": "Aucune copie pour l'instant.",
+    "restaurer_copie": "Restaurer",
+    "etat_copie": {
+      "illisible": "Illisible",
+      "trop_recente": "Version plus récente"
+    },
+    "type_copie": {
+      "quotidienne": "Copie du jour",
+      "avant_migration": "Avant mise à jour de Colomb",
+      "avant_reset": "Avant remise à zéro",
+      "autre": "Autre copie"
+    },
+    "col_date": "Date",
+    "col_type": "Type",
+    "col_pigeons": "Pigeons",
+    "dossier": "Dossier des copies : {dossier}",
+    "recuperation": "Une restauration a été interrompue (Colomb arrêté brutalement ou coupure de courant). Colomb a remis les données d'avant la restauration : base, photos et réglages. Copie conservée : {dossier}",
+    "copie_du_jour_echec": "La copie automatique d'aujourd'hui n'a pas pu être faite ({erreur}). Colomb fonctionne normalement : vérifiez qu'il reste de la place sur le disque, et téléchargez une sauvegarde.",
+    "nb_pigeons": {
+      "one": "{count} pigeon",
+      "other": "{count} pigeons"
+    },
+    "nb_photos": {
+      "one": "{count} photo",
+      "other": "{count} photos"
+    },
+    "rien_modifie": "Vos données actuelles n'ont pas été modifiées.",
+    "assistant_question": "Vous avez déjà utilisé Colomb ?",
+    "assistant_lien": "Restaurer une sauvegarde",
     "erreurs": {
       "pas_un_zip": "Ce fichier n'est pas une sauvegarde de Colomb (ce n'est pas un fichier zip).",
       "pas_colomb": "Ce fichier n'est pas une sauvegarde de Colomb.",

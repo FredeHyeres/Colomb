@@ -51,6 +51,13 @@ function t(key, vars = {}) {
 // Retourne null si le détail n'est pas structuré (texte ou liste de validation).
 function texteErreurApi(detail) {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return null;
+  // Sauvegarde ou restauration refusée : { code: 'sauvegarde', motif, params,
+  // rien_modifie, message } — voir backend/archive_colomb.py.
+  if (detail.code === 'sauvegarde') {
+    const cle = `sauvegarde.erreurs.${detail.motif}`;
+    if (i18nLookup(cle) === undefined) return detail.message || null;
+    return t(cle, detail.params || {}) + (detail.rien_modifie ? ` ${t('sauvegarde.rien_modifie')}` : '');
+  }
   if (detail.code !== 'suppression_impossible') return detail.message || null;
   const cles = [`error.suppression.${detail.objet}`, `error.suppression.conseils.${detail.conseil}`,
     ...(detail.liens || []).map(l => `error.suppression.liens.${l.type}`)];

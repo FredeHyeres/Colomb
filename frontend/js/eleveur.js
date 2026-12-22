@@ -165,7 +165,14 @@ async function loadEleveur() {
         </div>
       </div>
 
-    </div>`;
+    </div>
+
+    <!-- Sauvegarde et restauration : mode bureau seulement (js/sauvegarde.js) -->
+    <div id="carte-sauvegarde"></div>`;
+
+  if (typeof Sauvegarde !== 'undefined') {
+    Sauvegarde.afficherCarte(document.getElementById('carte-sauvegarde'));
+  }
 }
 
 // ── Carte de visite (aperçu en-tête PDF) ──────────────────────────────────────
