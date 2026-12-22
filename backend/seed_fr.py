@@ -5,18 +5,13 @@ Pour un élevage de démonstration complet (pigeons, concours, etc.),
 voir seed_demo_fr.py.
 """
 import asyncio
-import asyncpg
 import json
-from database import settings
 
-DSN = (
-    f"postgresql://{settings.postgres_user}:{settings.postgres_password}"
-    f"@{settings.postgres_host}:{settings.postgres_port}/{settings.postgres_db}"
-)
+from seed_outils import dans_une_transaction, id_existant_ou_inserer, maintenant
 
 
-async def main():
-    conn = await asyncpg.connect(DSN)
+async def charger(conn):
+    t0 = maintenant()
 
     # ══════════════════════════════════════════════════════
     # NUTRITION — Ingrédients, suppléments, mélanges, plans
@@ -40,13 +35,10 @@ async def main():
     ]
     ING = {}
     for name, cat, prot, lip, gluc, energ, notes in ING_DATA:
-        row = await conn.fetchrow("""
-            INSERT INTO feed_ingredients
-              (name, category, proteines_pct, lipides_pct, glucides_pct, energie_kcal, notes_eleveurs, created_at)
-            VALUES ($1,$2::ingredientcategory,$3,$4,$5,$6,$7, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, cat, prot, lip, gluc, energ, notes)
-        ING[name] = row["id"]
+        ING[name] = await id_existant_ou_inserer(
+            conn, "feed_ingredients", "name",
+            name=name, category=cat, proteines_pct=prot, lipides_pct=lip, glucides_pct=gluc,
+            energie_kcal=energ, notes_eleveurs=notes, created_at=t0)
 
     SUP_DATA = [
         ("Électrolytes",      "electrolyte","5 ml/litre"),
@@ -61,12 +53,9 @@ async def main():
     ]
     SUP = {}
     for name, stype, dosage in SUP_DATA:
-        row = await conn.fetchrow("""
-            INSERT INTO supplements (name, type, dosage, created_at)
-            VALUES ($1,$2::supplementtype,$3, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, stype, dosage)
-        SUP[name] = row["id"]
+        SUP[name] = await id_existant_ou_inserer(
+            conn, "supplements", "name",
+            name=name, type=stype, dosage=dosage, created_at=t0)
 
     print(f"✅ {len(ING)} ingrédients, {len(SUP)} suppléments insérés")
 
@@ -104,12 +93,9 @@ async def main():
     ]
     MIX = {}
     for mname, usage, ings, sups in MIXES_DEF:
-        row = await conn.fetchrow("""
-            INSERT INTO feed_mixes (name, usage, composition, created_at)
-            VALUES ($1,$2::mixusage,$3, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, mname, usage, make_comp(ings, sups))
-        MIX[mname] = row["id"]
+        MIX[mname] = await id_existant_ou_inserer(
+            conn, "feed_mixes", "name",
+            name=mname, usage=usage, composition=make_comp(ings, sups), created_at=t0)
     print(f"✅ {len(MIX)} mélanges insérés")
 
     def day_json(*names):
@@ -285,16 +271,15 @@ async def main():
     ]
     PLAN = {}
     for name,goal,description,lun,mar,mer,jeu,ven,sam,dim in PLANS_DEF:
-        row = await conn.fetchrow("""
-            INSERT INTO nutrition_plans
-              (name, goal, description, lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche, created_at)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, goal, description, lun, mar, mer, jeu, ven, sam, dim)
-        PLAN[name] = row["id"]
+        PLAN[name] = await id_existant_ou_inserer(
+            conn, "nutrition_plans", "name",
+            name=name, goal=goal, description=description, lundi=lun, mardi=mar, mercredi=mer,
+            jeudi=jeu, vendredi=ven, samedi=sam, dimanche=dim, created_at=t0)
     print(f"✅ {len(PLAN)} plans alimentaires insérés")
 
-    await conn.close()
+
+async def main(moteur=None):
+    await dans_une_transaction(charger, moteur)
     print("\n🎉 Seed terminé avec succès !")
 
 

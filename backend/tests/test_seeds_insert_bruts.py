@@ -7,7 +7,12 @@ refusé par le schéma de réponse) et marquait chaque pigeon de démo
 « Titre de propriété manquant » à l'engagement en concours.
 
 Le test lit les sources (seeds, scripts de migration…) sans toucher à la base.
-Lancement depuis backend/ (dans le conteneur) : python -m pytest
+Lancement depuis backend/ : python -m pytest
+
+Les seeds de catalogue et de démo passent désormais par SQLAlchemy (seed_outils.py),
+qui applique lui-même ces valeurs par défaut ; test_seeds.py le vérifie sur une
+vraie base. Seul seed.py (ancienne démo, réservée à PostgreSQL) écrit encore du
+SQL brut : c'est lui que l'analyse doit voir.
 """
 import re
 from pathlib import Path
@@ -49,13 +54,12 @@ def inserts_bruts():
             yield f"{chemin.relative_to(BACKEND).as_posix()}:{ligne}", table, colonnes
 
 
-def test_les_seeds_de_demo_sont_bien_analyses():
+def test_les_inserts_bruts_restants_sont_bien_analyses():
     # Garde-fou : si l'expression régulière ne voyait plus rien, le test
     # suivant passerait sans rien vérifier.
     vus = {(emplacement.split(":")[0], table) for emplacement, table, _ in inserts_bruts()}
-    for seed in ("seed_demo_fr.py", "seed_demo_nl.py", "seed_demo_en.py"):
-        assert (seed, "nutrition_assignments") in vus
-        assert (seed, "pigeons") in vus
+    assert ("seed.py", "nutrition_assignments") in vus
+    assert ("seed.py", "pigeons") in vus
 
 
 def test_aucun_insert_brut_n_omet_une_colonne_a_defaut_python():

@@ -3,23 +3,17 @@
 Usage : docker exec colombo_backend python seed_demo_fr.py
 """
 import asyncio
-import asyncpg
-import uuid
 import json
 from datetime import date
-from database import settings
 
-DSN = (
-    f"postgresql://{settings.postgres_user}:{settings.postgres_password}"
-    f"@{settings.postgres_host}:{settings.postgres_port}/{settings.postgres_db}"
+from seed_outils import (
+    compter, dans_une_transaction, id_existant_ou_inserer, inserer, maintenant,
+    premier_existant, uid,
 )
 
 
-def uid():
-    return str(uuid.uuid4())
-
-
 async def _charger(conn):
+    t0 = maintenant()
     # ══════════════════════════════════════════════════════
     # ÉTAPE 5 — PIGEONS  (key, matricule, annee, sexe, statut, lignee, pere_key, mere_key, nom)
     # ══════════════════════════════════════════════════════
@@ -63,9 +57,7 @@ async def _charger(conn):
     ]
 
     # Démo déjà chargée ? On s'arrête avant d'écrire quoi que ce soit.
-    deja = await conn.fetchval(
-        "SELECT matricule FROM pigeons WHERE matricule = ANY($1::text[]) LIMIT 1",
-        [g[1] for g in G1 + G2 + G3])
+    deja = await premier_existant(conn, "pigeons", "matricule", [g[1] for g in G1 + G2 + G3])
     if deja:
         print(f"⏭️  Démo déjà chargée (bague {deja} présente) : aucune modification.")
         return False
@@ -74,17 +66,19 @@ async def _charger(conn):
     # ÉTAPE 3 — ÉLEVEUR
     # ══════════════════════════════════════════════════════
     # L'app ne gère qu'une fiche éleveur : on garde celle de l'installation.
-    if await conn.fetchval("SELECT COUNT(*) FROM eleveur"):
+    if await compter(conn, "eleveur"):
         print("ℹ️  Fiche éleveur existante conservée (pas de fiche de démo ajoutée)")
     else:
         eleveur_id = uid()
-        await conn.execute("""
-            INSERT INTO eleveur
-              (id, nom, prenom, nom_colombier, adresse, telephone, email, association)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        """, eleveur_id, "Dupont", "Frédéric", "Colombier de Hyères",
-            "Hyères, Var, PACA", "06 12 34 56 78",
-            "frederic.dupont@colombo.fr", "Société Colombophile de Hyères")
+        await inserer(
+            conn, "eleveur", id=eleveur_id,
+            nom="Dupont",
+            prenom="Frédéric",
+            nom_colombier="Colombier de Hyères",
+            adresse="Hyères, Var, PACA",
+            telephone="06 12 34 56 78",
+            email="frederic.dupont@colombo.fr",
+            association="Société Colombophile de Hyères")
         print("✅ Éleveur inséré")
 
     # ══════════════════════════════════════════════════════
@@ -100,13 +94,8 @@ async def _charger(conn):
     ]
     L = {}
     for nom, origine, couleur in lignees_data:
-        lid = await conn.fetchval("""
-            INSERT INTO lignees (id, nom, origine, couleur_label)
-            VALUES ($1,$2,$3,$4)
-            ON CONFLICT (nom) DO UPDATE SET nom = EXCLUDED.nom
-            RETURNING id
-        """, uid(), nom, origine, couleur)
-        L[nom] = lid
+        L[nom] = await id_existant_ou_inserer(
+            conn, "lignees", "nom", id=uid(), nom=nom, origine=origine, couleur_label=couleur)
     print(f"✅ {len(L)} lignées insérées")
 
     # Insertion des pigeons (données en tête de fonction)
@@ -117,12 +106,10 @@ async def _charger(conn):
             P[key] = pid
             pere_id = P[pere_key] if pere_key else None
             mere_id = P[mere_key] if mere_key else None
-            await conn.execute("""
-                INSERT INTO pigeons
-                  (id, date_creation, matricule, annee_naissance, sexe, statut,
-                   lignee_id, pere_id, mere_id, notes, titre_propriete)
-                VALUES ($1, now(), $2,$3,$4::sexe,$5::statut,$6,$7,$8,$9, TRUE)
-            """, pid, mat, annee, sexe, statut, L[lignee], pere_id, mere_id, nom)
+            await inserer(
+                conn, "pigeons", id=pid, date_creation=t0, matricule=mat,
+                annee_naissance=annee, sexe=sexe, statut=statut, lignee_id=L[lignee],
+                pere_id=pere_id, mere_id=mere_id, notes=nom, titre_propriete=True)
 
     print(f"✅ {len(P)} pigeons insérés")
 
@@ -153,15 +140,13 @@ async def _charger(conn):
     for ckey, mk, fk, annee, case, nichees in couples_def:
         cid = uid()
         C[ckey] = cid
-        await conn.execute("""
-            INSERT INTO couples (id, male_id, femelle_id, annee, actif, case_numero)
-            VALUES ($1,$2,$3,$4,$5,$6)
-        """, cid, P[mk], P[fk], annee, True, case)
+        await inserer(
+            conn, "couples", id=cid, male_id=P[mk], femelle_id=P[fk], annee=annee,
+            actif=True, case_numero=case)
         for ponte, eclosion, nb, notes in nichees:
-            await conn.execute("""
-                INSERT INTO nichees (id, couple_id, date_ponte, date_eclosion, nombre_oeufs, notes)
-                VALUES ($1,$2,$3,$4,$5,$6)
-            """, uid(), cid, ponte, eclosion, nb, notes)
+            await inserer(
+                conn, "nichees", id=uid(), couple_id=cid, date_ponte=ponte,
+                date_eclosion=eclosion, nombre_oeufs=nb, notes=notes)
 
     nb_n = sum(len(nichees) for *_, nichees in couples_def)
     print(f"✅ 5 couples, {nb_n} nichées insérés")
@@ -197,10 +182,9 @@ async def _charger(conn):
         (P["P_G303"],date(2026,7,10),"traitement","Mycoplasme — tylosine 7 jours","Tylosine"),
     ]
     for pig_id, dt, ttype, desc, produit in sante_rows:
-        await conn.execute("""
-            INSERT INTO sante (id, pigeon_id, date, type, description, produit)
-            VALUES ($1,$2,$3,$4::typeevenement,$5,$6)
-        """, uid(), pig_id, dt, ttype, desc, produit)
+        await inserer(
+            conn, "sante", id=uid(), pigeon_id=pig_id, date=dt, type=ttype,
+            description=desc, produit=produit)
     print(f"✅ {len(sante_rows)} enregistrements santé insérés")
 
     # ══════════════════════════════════════════════════════
@@ -272,12 +256,10 @@ async def _charger(conn):
     for c in CONCOURS:
         nom = f"{c['c']} - {c['l']} {c['km']}km"
         for pk, rang, vit in c["r"]:
-            await conn.execute("""
-                INSERT INTO performances
-                  (id, pigeon_id, date, nom_concours, distance_km,
-                   classement, vitesse_m_min, nb_pigeons_engages)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-            """, uid(), P[pk], c["d"], nom, c["km"], rang, float(vit), c["n"])
+            await inserer(
+                conn, "performances", id=uid(), pigeon_id=P[pk], date=c["d"],
+                nom_concours=nom, distance_km=c["km"], classement=rang,
+                vitesse_m_min=float(vit), nb_pigeons_engages=c["n"])
             perf_count += 1
     print(f"✅ {len(CONCOURS)} concours, {perf_count} performances insérées")
 
@@ -317,24 +299,18 @@ async def _charger(conn):
     sess_count = 0
     res_count  = 0
     for i, (dt, stype, dist, weather, temp, wind, wind_dir) in enumerate(SESSIONS):
-        row = await conn.fetchrow("""
-            INSERT INTO training_sessions
-              (date, session_type, distance_km, weather, temperature, wind_speed,
-               wind_direction, created_at)
-            VALUES ($1,$2::sessiontype,$3,$4,$5,$6,$7, now())
-            RETURNING id
-        """, dt, stype, float(dist), weather, temp, float(wind), wind_dir)
-        sess_id = row["id"]
+        sess_id = await inserer(
+            conn, "training_sessions", date=dt, session_type=stype, distance_km=float(dist),
+            weather=weather, temperature=temp, wind_speed=float(wind),
+            wind_direction=wind_dir, created_at=t0)
         sess_count += 1
         for pk, score_list in SCORES.items():
             rec,mot,cond,hyd = score_list[i]
             rt = round(dist * 1000 / BASE_VIT[pk], 1)
-            await conn.execute("""
-                INSERT INTO pigeon_training_results
-                  (session_id, pigeon_id, return_time, recovery_score,
-                   motivation_score, condition_score, hydration_score, created_at)
-                VALUES ($1,$2,$3,$4,$5,$6,$7, now())
-            """, sess_id, P[pk], rt, rec, mot, cond, hyd)
+            await inserer(
+                conn, "pigeon_training_results", session_id=sess_id, pigeon_id=P[pk],
+                return_time=rt, recovery_score=rec, motivation_score=mot,
+                condition_score=cond, hydration_score=hyd, created_at=t0)
             res_count += 1
     print(f"✅ {sess_count} séances, {res_count} résultats entraînement insérés")
 
@@ -357,12 +333,8 @@ async def _charger(conn):
     ]
     ING = {}
     for name, cat in ING_DATA:
-        row = await conn.fetchrow("""
-            INSERT INTO feed_ingredients (name, category, created_at)
-            VALUES ($1,$2::ingredientcategory, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, cat)
-        ING[name] = row["id"]
+        ING[name] = await id_existant_ou_inserer(
+            conn, "feed_ingredients", "name", name=name, category=cat, created_at=t0)
 
     SUP_DATA = [
         ("Électrolytes",    "electrolyte","5 ml/litre"),
@@ -373,12 +345,9 @@ async def _charger(conn):
     ]
     SUP = {}
     for name, stype, dosage in SUP_DATA:
-        row = await conn.fetchrow("""
-            INSERT INTO supplements (name, type, dosage, created_at)
-            VALUES ($1,$2::supplementtype,$3, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, stype, dosage)
-        SUP[name] = row["id"]
+        SUP[name] = await id_existant_ou_inserer(
+            conn, "supplements", "name",
+            name=name, type=stype, dosage=dosage, created_at=t0)
 
     print(f"✅ {len(ING)} ingrédients, {len(SUP)} suppléments insérés")
 
@@ -410,12 +379,9 @@ async def _charger(conn):
     ]
     MIX = {}
     for mname, usage, ings, sups in MIXES_DEF:
-        row = await conn.fetchrow("""
-            INSERT INTO feed_mixes (name, usage, composition, created_at)
-            VALUES ($1,$2::mixusage,$3, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, mname, usage, make_comp(ings, sups))
-        MIX[mname] = row["id"]
+        MIX[mname] = await id_existant_ou_inserer(
+            conn, "feed_mixes", "name",
+            name=mname, usage=usage, composition=make_comp(ings, sups), created_at=t0)
     print(f"✅ {len(MIX)} mélanges insérés")
 
     def day_json(*names):
@@ -433,29 +399,24 @@ async def _charger(conn):
     ]
     PLAN = {}
     for name,goal,lun,mar,mer,jeu,ven,sam,dim in PLANS_DEF:
-        row = await conn.fetchrow("""
-            INSERT INTO nutrition_plans
-              (name, goal, lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche, created_at)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now())
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-        """, name, goal, lun, mar, mer, jeu, ven, sam, dim)
-        PLAN[name] = row["id"]
+        PLAN[name] = await id_existant_ou_inserer(
+            conn, "nutrition_plans", "name",
+            name=name, goal=goal, lundi=lun, mardi=mar, mercredi=mer, jeudi=jeu,
+            vendredi=ven, samedi=sam, dimanche=dim, created_at=t0)
     print(f"✅ {len(PLAN)} plans alimentaires insérés")
 
     concours_pigs = ["P_G202","P_G203","P_G205","P_G207","P_G301","P_G302","P_G305","P_G307"]
     actif_pigs    = ["P_G303","P_G304","P_G308","P_G309","P_G310","P_G312"]
     for pk in concours_pigs:
-        await conn.execute("""
-            INSERT INTO nutrition_assignments
-              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe, created_at)
-            VALUES ($1,$2,$3,$4,$5,$6, now())
-        """, P[pk], PLAN["Demi-fond Saison"], date(2026,3,1), date(2026,6,30), False, "concours")
+        await inserer(
+            conn, "nutrition_assignments", pigeon_id=P[pk], plan_id=PLAN["Demi-fond Saison"],
+            date_debut=date(2026,3,1), date_fin=date(2026,6,30),
+            is_individual=False, groupe="concours", created_at=t0)
     for pk in actif_pigs:
-        await conn.execute("""
-            INSERT INTO nutrition_assignments
-              (pigeon_id, plan_id, date_debut, date_fin, is_individual, groupe, created_at)
-            VALUES ($1,$2,$3,$4,$5,$6, now())
-        """, P[pk], PLAN["Intersaison"], date(2026,1,1), date(2026,2,28), False, "actif")
+        await inserer(
+            conn, "nutrition_assignments", pigeon_id=P[pk], plan_id=PLAN["Intersaison"],
+            date_debut=date(2026,1,1), date_fin=date(2026,2,28),
+            is_individual=False, groupe="actif", created_at=t0)
 
     aff_n = len(concours_pigs) + len(actif_pigs)
     print(f"✅ {aff_n} affectations nutrition insérées")
@@ -463,17 +424,13 @@ async def _charger(conn):
     return True
 
 
-async def main():
-    conn = await asyncpg.connect(DSN)
+async def main(moteur=None):
     try:
         # Une seule transaction : en cas d'erreur, rien n'est enregistré.
-        async with conn.transaction():
-            charge = await _charger(conn)
+        charge = await dans_une_transaction(_charger, moteur)
     except Exception:
         print("❌ Échec du chargement : aucune donnée de démo n'a été enregistrée.")
         raise
-    finally:
-        await conn.close()
     if charge:
         print("\n🎉 Seed terminé avec succès !")
 
