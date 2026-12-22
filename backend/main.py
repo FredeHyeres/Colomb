@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 import asyncio
 import mimetypes
 
+import copies_auto
 import reglages
 import restauration
 import version_base
@@ -59,6 +60,14 @@ async def lifespan(app: FastAPI):
     # existe déjà, ni sous SQLite où le statut est un simple texte).
     async with engine.begin() as conn:
         await ajouter_statut_ancetre(conn)
+
+    # Mode bureau : copie automatique de la base, une fois par jour (les 7
+    # dernières sont gardées). En cas d'échec (disque plein…), Colomb démarre
+    # quand même, avec un avertissement (fenêtre et « Mon Élevage »).
+    if reglages.settings.mode_bureau:
+        etat = await asyncio.to_thread(copies_auto.copie_du_jour, engine.url.database)
+        if etat.statut == "echec":
+            print(copies_auto.message_echec(etat), flush=True)
 
     # Premier lancement : on n'exécute pas le seed automatiquement,
     # l'utilisateur le déclenche via l'assistant de configuration (POST /api/config/setup).
