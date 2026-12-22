@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "API error",
     "not_found_title": "Page not found",
-    "not_found_message": "The section <code>{hash}</code> does not exist."
+    "not_found_message": "The section <code>{hash}</code> does not exist.",
+    "suppression": {
+      "pigeon": "Pigeon {nom} cannot be deleted: it is still in use ({liens}).",
+      "couple": "Pair {nom} cannot be deleted: it is still in use ({liens}).",
+      "melange": "Mix \"{nom}\" cannot be deleted: it is still in use ({liens}).",
+      "plan": "Feeding plan \"{nom}\" cannot be deleted: it is still in use ({liens}).",
+      "liens": {
+        "enfants": { "one": "parent of {count} pigeon", "other": "parent of {count} pigeons" },
+        "couples": { "one": "{count} pair", "other": "{count} pairs" },
+        "concours": { "one": "{count} race entry", "other": "{count} race entries" },
+        "performances": { "one": "{count} performance", "other": "{count} performances" },
+        "sante": { "one": "{count} health event", "other": "{count} health events" },
+        "affectations": { "one": "{count} nutrition assignment", "other": "{count} nutrition assignments" },
+        "sport": { "one": "{count} Sport & AI record", "other": "{count} Sport & AI records" },
+        "nichees": { "one": "{count} clutch", "other": "{count} clutches" },
+        "plans": { "one": "{count} feeding plan", "other": "{count} feeding plans" },
+        "autres": { "one": "{count} other item", "other": "{count} other items" }
+      },
+      "conseils": {
+        "statut_pigeon": "To remove it from tracking while keeping its history, change its status instead (for example \"Lost\", \"Retired\" or \"Deceased\").",
+        "couple_nichees": "Delete its clutches first, or dissolve the pair: it will stay in the history.",
+        "melange_plans": "Choose another mix in these feeding plans, or delete them first.",
+        "plan_affectations": "First remove this plan from the pigeons that follow it (\"Assignment\" tab)."
+      }
+    }
   },
   "modal": {
     "title_default": "Title"

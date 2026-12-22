@@ -8,6 +8,7 @@ from datetime import date as date_type
 import uuid
 
 from database import get_db
+from suppressions import compter_liens, refuser_si_utilise
 from models.couple import Couple
 from models.nichee import Nichee
 from models.pigeon import Pigeon, Sexe, Statut
@@ -319,6 +320,12 @@ async def delete_couple(couple_id: str, db: AsyncSession = Depends(get_db)):
     couple = result.scalar_one_or_none()
     if not couple:
         raise HTTPException(status_code=404, detail="Couple non trouvé")
+    # Couple avec des nichées : 409, rien n'est supprimé.
+    comptes = await compter_liens(db, "couples", couple_id)
+    if comptes:
+        male = await db.scalar(select(Pigeon.matricule).where(Pigeon.id == couple.male_id))
+        femelle = await db.scalar(select(Pigeon.matricule).where(Pigeon.id == couple.femelle_id))
+        refuser_si_utilise(comptes, "couple", f"{male} × {femelle}", "couple_nichees")
     await db.delete(couple)
     await db.commit()
 

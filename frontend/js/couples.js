@@ -882,6 +882,7 @@ function deleteCouple(id, label) {
       closeModal();
       rechargerVueCouples();
     } catch (err) {
+      if (err.status === 409) afficherSuppressionImpossible(err.message);
       console.error(err);
     }
   });

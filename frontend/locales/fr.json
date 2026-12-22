@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "Erreur API",
     "not_found_title": "Page introuvable",
-    "not_found_message": "La section <code>{hash}</code> n'existe pas."
+    "not_found_message": "La section <code>{hash}</code> n'existe pas.",
+    "suppression": {
+      "pigeon": "Impossible de supprimer le pigeon {nom} : il est encore utilisé ({liens}).",
+      "couple": "Impossible de supprimer le couple {nom} : il est encore utilisé ({liens}).",
+      "melange": "Impossible de supprimer le mélange « {nom} » : il est encore utilisé ({liens}).",
+      "plan": "Impossible de supprimer le plan alimentaire « {nom} » : il est encore utilisé ({liens}).",
+      "liens": {
+        "enfants": { "one": "père ou mère de {count} pigeon", "other": "père ou mère de {count} pigeons" },
+        "couples": { "one": "{count} couple", "other": "{count} couples" },
+        "concours": { "one": "{count} engagement en concours", "other": "{count} engagements en concours" },
+        "performances": { "one": "{count} performance", "other": "{count} performances" },
+        "sante": { "one": "{count} événement santé", "other": "{count} événements santé" },
+        "affectations": { "one": "{count} affectation nutritionnelle", "other": "{count} affectations nutritionnelles" },
+        "sport": { "one": "{count} donnée du module Sport & IA", "other": "{count} données du module Sport & IA" },
+        "nichees": { "one": "{count} nichée", "other": "{count} nichées" },
+        "plans": { "one": "{count} plan alimentaire", "other": "{count} plans alimentaires" },
+        "autres": { "one": "{count} autre élément", "other": "{count} autres éléments" }
+      },
+      "conseils": {
+        "statut_pigeon": "Pour le retirer du suivi tout en conservant son historique, changez plutôt son statut (par exemple « Perdu », « Retraité » ou « Décédé »).",
+        "couple_nichees": "Supprimez d'abord ses nichées, ou dissolvez le couple : il restera dans l'historique.",
+        "melange_plans": "Choisissez un autre mélange dans ces plans alimentaires, ou supprimez-les d'abord.",
+        "plan_affectations": "Retirez d'abord ce plan des pigeons qui le suivent (onglet « Affectation »)."
+      }
+    }
   },
   "modal": {
     "title_default": "Titre"

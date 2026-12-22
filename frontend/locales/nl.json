@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "API-fout",
     "not_found_title": "Pagina niet gevonden",
-    "not_found_message": "De sectie <code>{hash}</code> bestaat niet."
+    "not_found_message": "De sectie <code>{hash}</code> bestaat niet.",
+    "suppression": {
+      "pigeon": "Duif {nom} kan niet worden verwijderd: hij is nog in gebruik ({liens}).",
+      "couple": "Koppel {nom} kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "melange": "Mengsel \"{nom}\" kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "plan": "Voedingsplan \"{nom}\" kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "liens": {
+        "enfants": { "one": "vader of moeder van {count} duif", "other": "vader of moeder van {count} duiven" },
+        "couples": { "one": "{count} koppel", "other": "{count} koppels" },
+        "concours": { "one": "{count} inschrijving voor een wedvlucht", "other": "{count} inschrijvingen voor wedvluchten" },
+        "performances": { "one": "{count} prestatie", "other": "{count} prestaties" },
+        "sante": { "one": "{count} gezondheidsgebeurtenis", "other": "{count} gezondheidsgebeurtenissen" },
+        "affectations": { "one": "{count} voedingstoewijzing", "other": "{count} voedingstoewijzingen" },
+        "sport": { "one": "{count} gegeven uit de module Sport & AI", "other": "{count} gegevens uit de module Sport & AI" },
+        "nichees": { "one": "{count} broedsel", "other": "{count} broedsels" },
+        "plans": { "one": "{count} voedingsplan", "other": "{count} voedingsplannen" },
+        "autres": { "one": "{count} ander element", "other": "{count} andere elementen" }
+      },
+      "conseils": {
+        "statut_pigeon": "Om hem uit de opvolging te halen met behoud van de geschiedenis, wijzig liever zijn status (bijvoorbeeld \"Verloren\", \"Gepensioneerd\" of \"Overleden\").",
+        "couple_nichees": "Verwijder eerst de broedsels, of ontbind het koppel: het blijft dan in de geschiedenis.",
+        "melange_plans": "Kies een ander mengsel in deze voedingsplannen, of verwijder ze eerst.",
+        "plan_affectations": "Haal dit plan eerst weg bij de duiven die het volgen (tabblad \"Toewijzing\")."
+      }
+    }
   },
   "modal": {
     "title_default": "Titel"

@@ -849,7 +849,7 @@ function deletePigeon(id, matricule) {
     loadPigeons();
   } catch (err) {
     if (err.status === 409 || (err.message && err.message.includes('affectations nutritionnelles'))) {
-      _showPigeonBlockedDialog(id, matricule, err.message);
+      _showPigeonBlockedDialog(id, matricule, err);
     } else {
       showNotification(err.message || t('pigeons.msg.delete_error'), 'error');
       console.error(err);
@@ -858,7 +858,16 @@ function deletePigeon(id, matricule) {
   });
 }
 
-function _showPigeonBlockedDialog(id, matricule) {
+function _showPigeonBlockedDialog(id, matricule, err) {
+  // Refus structuré (backend/suppressions.py) : ce qui bloque et quoi faire, traduits.
+  // Sinon, textes d'origine (affectations nutritionnelles).
+  const structure = err && texteErreurApi(err.detail);
+  const raison = structure
+    ? echapperHtml(t(`error.suppression.pigeon`, { nom: err.detail.nom, liens: err.detail.liens.map(l => t(`error.suppression.liens.${l.type}`, { count: l.nombre })).join(', ') }))
+    : t('pigeons.msg.blocked.has_assignments', { matricule });
+  const conseil = structure
+    ? echapperHtml(t(`error.suppression.conseils.${err.detail.conseil}`))
+    : t('pigeons.msg.blocked.suggestion');
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;';
   overlay.innerHTML = `
@@ -866,10 +875,10 @@ function _showPigeonBlockedDialog(id, matricule) {
       <div style="font-size:2rem;text-align:center;margin-bottom:12px;">⚠️</div>
       <h3 style="font-size:1.05rem;font-weight:700;text-align:center;margin-bottom:10px;">${t('pigeons.msg.blocked.title')}</h3>
       <p style="font-size:0.88rem;color:#555;line-height:1.5;margin-bottom:6px;">
-        ${t('pigeons.msg.blocked.has_assignments', { matricule })}
+        ${raison}
       </p>
       <p style="font-size:0.88rem;color:#555;line-height:1.5;margin-bottom:20px;">
-        ${t('pigeons.msg.blocked.suggestion')}
+        ${conseil}
       </p>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
         <button id="dlg-cancel"  style="padding:8px 18px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;font-size:0.88rem;">${t('common.cancel')}</button>

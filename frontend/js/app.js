@@ -14,9 +14,10 @@ async function apiFetch(endpoint, options = {}) {
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    const msg = error.detail || t('error.api_generic');
+    const msg = texteErreurApi(error.detail) || error.detail || t('error.api_generic');
     const err = new Error(msg);
     err.status = response.status;
+    err.detail = error.detail;
     if (response.status !== 409) showNotification(msg, 'danger');
     throw err;
   }
@@ -244,6 +245,19 @@ function confirmAction(titre, message, btnLabel, btnClass, onConfirm) {
     closeModal();
     onConfirm();
   });
+}
+
+// Suppression refusée par l'API (409) : le message dit ce qui bloque et quoi faire.
+function afficherSuppressionImpossible(message) {
+  openModal(t('pigeons.msg.blocked.title'), `
+    <div style="text-align:center; padding:8px 0 20px;">
+      <div style="font-size:48px; margin-bottom:16px;">⚠️</div>
+      <div style="font-size:15px; color:var(--text); line-height:1.5;">${echapperHtml(message)}</div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:12px;">
+      <button class="btn btn-secondary" onclick="closeModal()">${t('common.close')}</button>
+    </div>
+  `);
 }
 
 function confirmDelete(message, onConfirm) {
