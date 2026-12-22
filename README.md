@@ -153,8 +153,14 @@ Fermer seulement l'onglet du navigateur ne ferme pas Colomb.
   pas ; `Colomb.bat --port 8771` utilise un autre port.
 - Pour sauvegarder la base à la main, fermer Colomb d'abord, ou copier aussi
   les fichiers `colomb.db-wal` et `colomb.db-shm` s'ils existent.
-- `COLOMB_DATA_DIR` change le dossier de données ; `UPLOAD_DIR` et
-  `CONFIG_DIR`, les dossiers des photos et de la configuration.
+- `COLOMB_DATA_DIR` change le dossier de données (base, photos, réglages et
+  copies le suivent). En mode bureau, `UPLOAD_DIR`, `CONFIG_DIR` et
+  `FRONTEND_DIR` sont ignorées : ces noms trop génériques peuvent être définis
+  sur le poste pour un autre logiciel.
+- Messages au démarrage, sans rien modifier : dossier de données non
+  modifiable (code 5) ; base illisible ou endommagée, base d'une version plus
+  récente, mise à jour ou copie de sauvegarde impossible (code 3). Colomb ne
+  crée jamais une nouvelle base à la place d'un fichier illisible.
 
 ---
 

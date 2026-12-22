@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from reglages import Settings, creer_dossiers, dossier_config, dossier_photos
+from reglages import Settings, creer_dossiers, dossier_config, dossier_frontend, dossier_photos
 
 BACKEND = Path(__file__).resolve().parents[1]
 
 VARIABLES = (
     "COLOMB_MODE", "COLOMB_DATA_DIR", "DATABASE_URL", "LOCALAPPDATA", "UPLOAD_DIR", "CONFIG_DIR",
-    "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "POSTGRES_HOST", "POSTGRES_PORT",
+    "FRONTEND_DIR", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "POSTGRES_HOST", "POSTGRES_PORT",
 )
 
 
@@ -50,12 +50,39 @@ def test_bureau_range_tout_dans_le_dossier_de_donnees(env, tmp_path):
     assert dossier_config(lire()) == tmp_path / "Colomb"
 
 
-@pytest.mark.parametrize("mode", ["docker", "bureau"])
-def test_upload_dir_et_config_dir_ont_priorite(env, tmp_path, mode):
-    env(COLOMB_MODE=mode, COLOMB_DATA_DIR=tmp_path / "donnees",
-        UPLOAD_DIR=tmp_path / "photos", CONFIG_DIR=tmp_path / "conf")
+def test_docker_upload_dir_config_dir_et_frontend_dir_ont_priorite(env, tmp_path):
+    env(COLOMB_MODE="docker", UPLOAD_DIR=tmp_path / "photos", CONFIG_DIR=tmp_path / "conf",
+        FRONTEND_DIR=tmp_path / "pages")
     assert dossier_photos(lire()) == tmp_path / "photos"
     assert dossier_config(lire()) == tmp_path / "conf"
+    assert dossier_frontend(lire()) == tmp_path / "pages"
+
+
+def test_docker_sans_frontend_dir_ne_sert_pas_les_pages(env):
+    env(COLOMB_MODE="docker")
+    assert dossier_frontend(lire()) is None
+
+
+def test_bureau_ignore_upload_dir_config_dir_et_frontend_dir(env, tmp_path):
+    """Noms trop génériques : seule COLOMB_DATA_DIR déplace les données."""
+    env(COLOMB_MODE="bureau", COLOMB_DATA_DIR=tmp_path / "donnees",
+        UPLOAD_DIR=tmp_path / "photos", CONFIG_DIR=tmp_path / "conf", FRONTEND_DIR=tmp_path / "pages")
+    assert dossier_photos(lire()) == tmp_path / "donnees" / "uploads"
+    assert dossier_config(lire()) == tmp_path / "donnees"
+    depot = Path(__file__).resolve().parents[2] / "frontend"
+    assert dossier_frontend(lire()) == (depot if depot.is_dir() else None)
+
+
+def test_bureau_ignore_aussi_le_fichier_env(env, tmp_path, monkeypatch):
+    """Un .env de développement dans le dossier courant ne déplace rien non plus."""
+    (tmp_path / ".env").write_text(f"UPLOAD_DIR={tmp_path / 'photos'}\nCONFIG_DIR={tmp_path / 'conf'}\n"
+                                   f"FRONTEND_DIR={tmp_path / 'pages'}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    env(COLOMB_MODE="bureau", COLOMB_DATA_DIR=tmp_path / "donnees")
+    s = Settings()
+    assert s.upload_dir == str(tmp_path / "photos")      # bien lu…
+    assert dossier_photos(s) == tmp_path / "donnees" / "uploads"   # … mais ignoré
+    assert dossier_config(s) == tmp_path / "donnees"
 
 
 def test_creer_dossiers(env, tmp_path):

@@ -10,13 +10,18 @@ Deux modes :
   définis : un .env de développement ne doit pas envoyer l'application de
   bureau vers un serveur PostgreSQL.
 
-Dossiers (photos, configuration) : UPLOAD_DIR et CONFIG_DIR s'ils sont
-définis ; sinon /app/uploads et /data en Docker (volumes), et le dossier de
-données en mode bureau (photos dans uploads\\, config.json à la racine).
+Dossiers (photos, configuration) :
+* Docker : /app/uploads et /data (volumes), ou UPLOAD_DIR et CONFIG_DIR s'ils
+  sont définis ;
+* bureau : tout dans le dossier de données (photos dans uploads\\,
+  config.json à la racine). Seule COLOMB_DATA_DIR le déplace : UPLOAD_DIR,
+  CONFIG_DIR et FRONTEND_DIR sont ignorées, car ces noms trop génériques
+  peuvent être définis sur le poste pour un tout autre logiciel.
 
-Pages web : en Docker, nginx les sert sur :8080 et l'API répond sur :8001. En
-mode bureau, FastAPI sert aussi les pages (dossier frontend/ du dépôt, ou
-FRONTEND_DIR) à la même adresse que l'API, et n'accepte que les requêtes
+Pages web : en Docker, nginx les sert sur :8080 et l'API répond sur :8001
+(FRONTEND_DIR, si elle est définie, les fait aussi servir par FastAPI). En
+mode bureau, FastAPI sert les pages du dossier frontend/ voisin du dossier
+backend/ à la même adresse que l'API, et n'accepte que les requêtes
 adressées à 127.0.0.1 ou localhost.
 
 Les valeurs sont lues dans l'environnement, puis dans le fichier .env du
@@ -82,17 +87,19 @@ def dossier_donnees(s: Settings) -> Path:
 
 
 def dossier_photos(s: Settings) -> Path:
-    """Photos des pigeons, et du colombier dans le sous-dossier colombier."""
-    if s.upload_dir:
-        return Path(s.upload_dir).expanduser()
-    return dossier_donnees(s) / "uploads" if s.mode_bureau else Path("/app/uploads")
+    """Photos des pigeons, et du colombier dans le sous-dossier colombier.
+    Mode bureau : toujours dans le dossier de données (UPLOAD_DIR ignorée)."""
+    if s.mode_bureau:
+        return dossier_donnees(s) / "uploads"
+    return Path(s.upload_dir).expanduser() if s.upload_dir else Path("/app/uploads")
 
 
 def dossier_config(s: Settings) -> Path:
-    """Dossier de config.json (choix de la langue et fiche du premier lancement)."""
-    if s.config_dir:
-        return Path(s.config_dir).expanduser()
-    return dossier_donnees(s) if s.mode_bureau else Path("/data")
+    """Dossier de config.json (choix de la langue et fiche du premier lancement).
+    Mode bureau : toujours le dossier de données (CONFIG_DIR ignorée)."""
+    if s.mode_bureau:
+        return dossier_donnees(s)
+    return Path(s.config_dir).expanduser() if s.config_dir else Path("/data")
 
 
 def creer_dossiers(s: Settings) -> None:
@@ -107,13 +114,12 @@ HOTES_BUREAU = ["127.0.0.1", "localhost"]
 
 
 def dossier_frontend(s: Settings) -> Optional[Path]:
-    """Pages web à servir par FastAPI, ou None (Docker : nginx s'en charge)."""
-    if s.frontend_dir:
-        return Path(s.frontend_dir).expanduser()
+    """Pages web à servir par FastAPI, ou None (Docker : nginx s'en charge).
+    Mode bureau : le dossier frontend/ voisin de backend/ (FRONTEND_DIR ignorée)."""
     if s.mode_bureau:
         depot = Path(__file__).resolve().parent.parent / "frontend"
         return depot if depot.is_dir() else None
-    return None
+    return Path(s.frontend_dir).expanduser() if s.frontend_dir else None
 
 
 def url_base(s: Settings) -> URL:
