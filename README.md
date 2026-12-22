@@ -150,6 +150,9 @@ ferme pas Colomb.
 | Choix de la langue | `%LOCALAPPDATA%\Colomb\config.json` |
 | Copies de sauvegarde automatiques (avant mise à jour de la base ou `reset_db.py`) | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
 
+- Colomb déjà ouvert : relancer `Colomb.bat` affiche simplement Colomb dans le
+  navigateur ; la nouvelle fenêtre le dit pendant 5 secondes, rappelle que
+  « Quitter Colomb » l'arrête, puis se ferme.
 - Port déjà utilisé par un autre programme : Colomb l'indique et ne démarre
   pas ; `Colomb.bat --port 8771` utilise un autre port.
 - Pour sauvegarder la base à la main, fermer Colomb d'abord, ou copier aussi

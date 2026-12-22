@@ -15,7 +15,9 @@ du navigateur ne ferme pas Colomb.
 
 Avant de démarrer, le lanceur vérifie le port :
 - libre : démarre Colomb, puis ouvre le navigateur une fois que Colomb répond ;
-- occupé par Colomb (déjà ouvert) : ouvre simplement le navigateur ;
+- occupé par Colomb (déjà ouvert) : ouvre simplement le navigateur, et laisse
+  le message affiché 5 secondes (dont : « Quitter Colomb » arrête Colomb)
+  avant que la fenêtre ne se ferme ;
 - occupé par un autre programme : message clair, rien n'est démarré.
 
 Puis il vérifie, avec un message clair et sans trace Python :
@@ -56,6 +58,8 @@ CODE_PORT_PRIS = 2
 CODE_BASE = 3
 CODE_DEMARRAGE = 4
 CODE_DOSSIER = 5
+
+DELAI_DEJA_OUVERT = 5   # secondes pendant lesquelles le message reste lisible
 
 # Gestionnaire de fermeture de la fenêtre : gardé en vie jusqu'à la fin du
 # processus. Libéré plus tôt, un Ctrl+C reçu pendant l'arrêt appellerait une
@@ -115,6 +119,17 @@ def qui_repond(port: int, delai: float = 3.0) -> str:
         return COLOMB if donnees.get("application") == "Colomb" else AUTRE
     except (OSError, ValueError, urllib.error.URLError, AttributeError):
         return AUTRE
+
+
+def message_deja_ouvert(port: int, navigateur: bool) -> str:
+    return (
+        f"Colomb est déjà ouvert : {adresse(port)}\n"
+        + ("Le navigateur va l'afficher. " if navigateur else "")
+        + "Colomb continue de tourner dans sa première fenêtre.\n"
+        f"Pour arrêter Colomb : choisissez « Quitter Colomb » dans le menu de Colomb, "
+        f"ou fermez la fenêtre où il tourne.\n"
+        f"Cette fenêtre se ferme dans {DELAI_DEJA_OUVERT} secondes…"
+    )
 
 
 def message_port_pris(port: int) -> str:
@@ -197,9 +212,13 @@ def main(argv=None) -> int:
 
     etat = qui_repond(port)
     if etat == COLOMB:
-        print(f"Colomb est déjà ouvert : {adresse(port)}", flush=True)
+        print(message_deja_ouvert(port, not args.sans_navigateur), flush=True)
         if not args.sans_navigateur:
             webbrowser.open(adresse(port))
+        try:
+            time.sleep(DELAI_DEJA_OUVERT)
+        except KeyboardInterrupt:        # Ctrl+C : fermer tout de suite, sans trace
+            pass
         return 0
     if etat == AUTRE:
         print(message_port_pris(port), flush=True)

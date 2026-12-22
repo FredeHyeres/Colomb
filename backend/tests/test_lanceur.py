@@ -117,9 +117,15 @@ def test_demarre_sert_colomb_et_s_arrete_proprement(local, tmp_path):
         assert obtenir(port, "/api/pigeons/", hote=f"colomb.example.com:{port}")[0] == 400
         assert json.loads(obtenir(port, "/health")[1])["mode"] == "bureau"
 
-        # Deuxième lancement : Colomb est déjà ouvert, rien n'est redémarré.
-        code, sortie = lancer_et_attendre(local, port, tmp_path)
-        assert code == 0 and "déjà ouvert" in sortie
+        # Deuxième lancement : Colomb est déjà ouvert, rien n'est redémarré. Le
+        # message reste affiché environ 5 secondes avant que la fenêtre se ferme.
+        debut = time.monotonic()
+        code, sortie2 = lancer_et_attendre(local, port, tmp_path)
+        duree = time.monotonic() - debut
+        assert code == 0 and "Colomb est déjà ouvert" in sortie2
+        assert "« Quitter Colomb »" in sortie2 and "se ferme dans 5 secondes" in sortie2
+        assert 4.5 <= duree < 30, duree
+        assert processus.poll() is None          # le premier Colomb tourne toujours
     finally:
         code, sortie = arreter(processus)
 
