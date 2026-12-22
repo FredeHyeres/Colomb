@@ -83,8 +83,12 @@ def moteur_base(request, tmp_path):
 
 @pytest.fixture
 def client_api():
-    """client_api(moteur) -> TestClient sur les mêmes routers et préfixes que main.py."""
-    def fabriquer(moteur):
+    """client_api(moteur) -> TestClient sur les mêmes routers et préfixes que main.py.
+
+    erreurs_en_reponse=True : une exception non prévue devient, comme dans
+    main.py, une réponse 500 dont le détail est le message de l'exception
+    (au lieu de faire échouer le test)."""
+    def fabriquer(moteur, erreurs_en_reponse=False):
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
         from sqlalchemy.ext.asyncio import AsyncSession
@@ -109,5 +113,11 @@ def client_api():
             async with fabrique() as session:
                 yield session
         app.dependency_overrides[get_db] = db_de_test
-        return TestClient(app)
+        if erreurs_en_reponse:
+            from fastapi.responses import JSONResponse
+
+            async def erreur_500(request, exc):   # même réponse que main.global_exception_handler
+                return JSONResponse(status_code=500, content={"detail": str(exc)})
+            app.add_exception_handler(Exception, erreur_500)
+        return TestClient(app, raise_server_exceptions=not erreurs_en_reponse)
     return fabriquer
