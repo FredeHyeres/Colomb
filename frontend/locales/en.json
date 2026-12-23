@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "API error",
     "not_found_title": "Page not found",
-    "not_found_message": "The section <code>{hash}</code> does not exist."
+    "not_found_message": "The section <code>{hash}</code> does not exist.",
+    "suppression": {
+      "pigeon": "Pigeon {nom} cannot be deleted: it is still in use ({liens}).",
+      "couple": "Pair {nom} cannot be deleted: it is still in use ({liens}).",
+      "melange": "Mix \"{nom}\" cannot be deleted: it is still in use ({liens}).",
+      "plan": "Feeding plan \"{nom}\" cannot be deleted: it is still in use ({liens}).",
+      "liens": {
+        "enfants": { "one": "parent of {count} pigeon", "other": "parent of {count} pigeons" },
+        "couples": { "one": "{count} pair", "other": "{count} pairs" },
+        "concours": { "one": "{count} race entry", "other": "{count} race entries" },
+        "performances": { "one": "{count} performance", "other": "{count} performances" },
+        "sante": { "one": "{count} health event", "other": "{count} health events" },
+        "affectations": { "one": "{count} nutrition assignment", "other": "{count} nutrition assignments" },
+        "sport": { "one": "{count} Sport & AI record", "other": "{count} Sport & AI records" },
+        "nichees": { "one": "{count} clutch", "other": "{count} clutches" },
+        "plans": { "one": "{count} feeding plan", "other": "{count} feeding plans" },
+        "autres": { "one": "{count} other item", "other": "{count} other items" }
+      },
+      "conseils": {
+        "statut_pigeon": "To remove it from tracking while keeping its history, change its status instead (for example \"Lost\", \"Retired\" or \"Deceased\").",
+        "couple_nichees": "Delete its clutches first, or dissolve the pair: it will stay in the history.",
+        "melange_plans": "Choose another mix in these feeding plans, or delete them first.",
+        "plan_affectations": "First remove this plan from the pigeons that follow it (\"Assignment\" tab)."
+      }
+    }
   },
   "modal": {
     "title_default": "Title"
@@ -1587,6 +1611,131 @@
     "meilleure_perf": "Perf: {classement} {concours}",
     "vaccin": "Vaccine: {produit}",
     "visite": "Vet visit {date}"
+  },
+  "fiche_pdf": {
+    "generation": "Generating the sheet...",
+    "telecharge": "PDF sheet downloaded ✅",
+    "licence": "Lic. {numero}",
+    "pere": "Father:",
+    "mere": "Mother:",
+    "aucune_donnee": "No data recorded",
+    "classement_court": "Pos.",
+    "vitesse_courte": "Speed",
+    "autres": {
+      "one": "... and {count} more",
+      "other": "... and {count} more"
+    },
+    "fiche_du": "Sheet dated {date}",
+    "impression": "Print on A5 or 2 per A4 page"
+  },
+  "quitter": {
+    "menu": "Quit Colomb",
+    "titre": "Quit Colomb",
+    "message": "Stop Colomb? Your data is saved. To open Colomb again later, start it as usual (Colomb.bat).",
+    "confirmer": "Quit",
+    "erreur": "Colomb could not be stopped: {message}",
+    "ferme_titre": "Colomb is closed",
+    "ferme_message": "You can close this tab.",
+    "ferme_relancer": "To open Colomb again, start it as usual (Colomb.bat)."
+  },
+  "sauvegarde": {
+    "titre": "Backup",
+    "intro": "Save all your data (pigeons, photos, settings) in a single file, then copy it to a USB stick or your online storage. You can restore it here, or on another computer when Colomb starts for the first time.",
+    "telecharger": "Download a backup",
+    "restaurer_fichier": "Restore a backup…",
+    "avertissement_coordonnees": "This file contains your breeder details (name, address, phone, email) and is not encrypted: keep it somewhere safe and do not share it.",
+    "preparation": "Preparing the backup…",
+    "prete": "Backup ready: {nom} ({taille}; {pigeons}, {photos}). Your browser saves it to your downloads folder: then copy it to a USB stick.",
+    "verification": "Checking the backup…",
+    "apercu_titre": "Restore this backup?",
+    "apercu_fichier": "Backup from {date} (Colomb {version}): {pigeons}, {photos}.",
+    "apercu_remplace": "It will replace all current data ({pigeons}, {photos}): pigeons, photos and settings.",
+    "apercu_copie": "Automatic copy from {date}: {pigeons}.",
+    "apercu_copie_remplace": "It will replace the current database ({pigeons}). The current photos and settings are kept.",
+    "apercu_photos_peuvent_manquer": "Automatic copies do not contain photos: some photos may be missing.",
+    "apercu_photos_manquantes": {
+      "one": "{count} photo used by this copy no longer exists.",
+      "other": "{count} photos used by this copy no longer exist."
+    },
+    "apercu_migree": "This backup comes from an earlier version of Colomb: it has been updated for this version.",
+    "apercu_copie_securite": "Before replacing anything, Colomb makes a safety copy of the current data.",
+    "confirmer": "Restore",
+    "en_cours": "Restoring… Do not close Colomb.",
+    "reussie": "Restore complete ({pigeons}). The page will reload.",
+    "copie_securite_ou": "The previous data is kept in: {dossier}",
+    "copies_titre": "Automatic copies",
+    "copies_intro": "Every day at startup, Colomb copies the database; the last 7 copies are kept. These copies do not contain photos.",
+    "copies_meme_disque": "These copies are on the same disk as Colomb: if the computer breaks down or is stolen, they are lost with it. They do not replace a backup copied to a USB stick.",
+    "copies_aucune": "No copies yet.",
+    "restaurer_copie": "Restore",
+    "etat_copie": {
+      "illisible": "Unreadable",
+      "trop_recente": "Newer version"
+    },
+    "type_copie": {
+      "quotidienne": "Daily copy",
+      "avant_migration": "Before a Colomb update",
+      "avant_reset": "Before a full reset",
+      "autre": "Other copy"
+    },
+    "col_date": "Date",
+    "col_type": "Type",
+    "col_pigeons": "Pigeons",
+    "dossier": "Copies folder: {dossier}",
+    "recuperation": "A restore was interrupted (Colomb stopped abruptly or power cut). Colomb has put back the data from before the restore: database, photos and settings. Copy kept: {dossier}",
+    "copie_du_jour_echec": "Today's automatic copy could not be made ({erreur}). Colomb works normally: check that there is space left on the disk, and download a backup.",
+    "nb_pigeons": {
+      "one": "{count} pigeon",
+      "other": "{count} pigeons"
+    },
+    "nb_photos": {
+      "one": "{count} photo",
+      "other": "{count} photos"
+    },
+    "rien_modifie": "Your current data has not been changed.",
+    "assistant_question": "Have you used Colomb before?",
+    "assistant_lien": "Restore a backup",
+    "securite_titre": "Copies from before a restore",
+    "securite_intro": "Before each restore, Colomb keeps the data it replaces here (database, photos and settings). You can go back to it or delete it: these copies are never deleted automatically.",
+    "securite_aucune": "No copies from before a restore.",
+    "securite_sans_photos": "without photos",
+    "col_taille": "Size",
+    "revenir": "Go back to this data",
+    "supprimer": "Delete",
+    "apercu_securite": "Data from {date}, kept before a restore: {pigeons}.",
+    "apercu_securite_remplace": "It will replace the current data ({pigeons}, {photos}).",
+    "apercu_securite_photos": "The photos will be those of this copy ({photos}).",
+    "apercu_securite_sans_photos": "This copy does not contain photos: the current photos are kept.",
+    "apercu_securite_sans_reglages": "This copy does not contain settings: the current settings are kept.",
+    "apercu_securite_intacte": "The chosen copy remains available, unchanged.",
+    "suppression_confirmer": "Permanently delete the copy from {date} ({taille})? It cannot be recovered.",
+    "suppression_faite": "Copy deleted.",
+    "apercu_titre_securite": "Go back to this data?",
+    "erreurs": {
+      "pas_un_zip": "This file is not a Colomb backup (it is not a zip file).",
+      "pas_colomb": "This file is not a Colomb backup.",
+      "vide": "The file sent is empty.",
+      "format_recent": "This backup was created by a newer version of Colomb. Install the latest version of Colomb to restore it.",
+      "chemin_interdit": "Backup refused: it contains a file with a forbidden name ({nom}).",
+      "chiffre": "Backup refused: it contains an encrypted file ({nom}).",
+      "compression": "Backup refused: it uses an unknown compression method ({nom}).",
+      "doublon": "Backup refused: the file {nom} appears twice in it.",
+      "contenu_inattendu": "Backup refused: its content does not match its manifest ({nom}).",
+      "fichier_altere": "Damaged backup: the file {nom} is corrupted. Try another copy of this backup.",
+      "base_absente": "Backup refused: it contains no database.",
+      "base_endommagee": "Damaged backup: its database fails the integrity check ({detail}). Try another copy.",
+      "base_pas_colomb": "Backup refused: its database is not a Colomb database.",
+      "base_recente": "This backup comes from a newer version of Colomb (database version {version_base}, this version of Colomb goes up to version {version_app}). Install the latest version of Colomb to restore it.",
+      "migration": "This backup comes from an earlier version of Colomb and could not be updated ({detail}).",
+      "espace_disque": "Not enough disk space: at least {necessaire_mo} MB of free space is needed, {libre_mo} MB is left.",
+      "ecriture": "Cannot write to Colomb's folder ({detail}).",
+      "expiree": "This check has expired: choose the backup again.",
+      "copie_introuvable": "This copy no longer exists.",
+      "occupe": "Colomb is busy (a download may be in progress): try again in a moment.",
+      "copie_securite": "Restore cancelled: the safety copy of the current data failed ({detail}).",
+      "echec": "The restore failed ({detail}). The previous data has been put back: nothing is lost.",
+      "echec_grave": "The restore failed and Colomb could not put the previous data back ({detail}). Close Colomb and start it again: it will finish putting things right at startup."
+    }
   },
   "setup": {
     "title": "Welcome to Colomb",

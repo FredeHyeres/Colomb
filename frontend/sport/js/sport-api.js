@@ -3,7 +3,7 @@
    Chargé en premier — toutes les fonctions globales ici
    ============================================================ */
 
-const API_URL = 'http://localhost:8001/api';
+// API_URL est défini dans ../js/config.js (chargé avant ce script)
 
 /* ——— Fetch générique ——— */
 async function apiFetch(endpoint, options = {}) {
@@ -14,17 +14,19 @@ async function apiFetch(endpoint, options = {}) {
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     const raw = error.detail;
-    const msg = Array.isArray(raw)
+    const msg = texteErreurApi(raw) || (Array.isArray(raw)
       ? raw.map(e => e.msg || JSON.stringify(e)).join(' | ')
-      : (raw || t('sport.error.api_error', { status: response.status }));
-    throw new Error(msg);
+      : (raw || t('sport.error.api_error', { status: response.status })));
+    const err = new Error(msg);
+    err.status = response.status;
+    throw err;
   }
   if (response.status === 204) return null;
   return await response.json();
 }
 
 /* ——— Toast notifications ——— */
-function showToast(message, type = 'success') {
+function showToast(message, type = 'success', duree = 3500) {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
@@ -34,11 +36,11 @@ function showToast(message, type = 'success') {
   toast.innerHTML = `<span>${icons[type] || ''}</span><span>${message}</span>`;
   container.appendChild(toast);
 
-  // Suppression automatique après 3.5s
+  // Suppression automatique après 3.5s (par défaut)
   setTimeout(() => {
     toast.classList.add('fade-out');
     setTimeout(() => toast.remove(), 350);
-  }, 3500);
+  }, duree);
 }
 
 /* ——— Loader dans un container ——— */

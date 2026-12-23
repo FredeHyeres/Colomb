@@ -131,7 +131,7 @@ async function deleteMixItem(mixId) {
     await SportAPI.deleteMix(mixId);
     showToast(t('sport.nutrition.mixes.deleted'), 'success');
     loadMixesTab();
-  } catch (err) { showToast(err.message, 'error'); }
+  } catch (err) { showToast(echapperHtml(err.message), 'error', err.status === 409 ? 10000 : undefined); }
 }
 
 /* ============================================================
@@ -1274,7 +1274,7 @@ async function _planExporterPDF(planId) {
   const localite    = [eleveur.code_postal, eleveur.ville].filter(Boolean).join(' ');
   const contact     = [eleveur.telephone, eleveur.email].filter(Boolean).join(' | ');
   const photoHtml   = eleveur.photo_colombier
-    ? `<img class="elevage-photo" src="http://localhost:8001${eleveur.photo_colombier}" alt="colombier">`
+    ? `<img class="elevage-photo" src="${API_ROOT}${eleveur.photo_colombier}" alt="colombier">`
     : `<div class="elevage-photo-placeholder">🏠</div>`;
 
   const elevageHeaderHtml = (nomEleveur || eleveur.nom_colombier) ? `
@@ -1316,16 +1316,17 @@ async function duplicatePlan(planId) {
   } catch (err) { showToast(err.message, 'error'); }
 }
 
-function deletePlan(planId) {
+async function deletePlan(planId) {
   const plan = _plansList.find(p => p.id === planId);
   const nom  = plan?.name || t('sport.nutrition.plans.default_name');
-  confirmDelete(t('sport.nutrition.plans.delete_confirm', { name: nom }), async () => {
-    try {
-      await SportAPI.deletePlan(planId);
-      showToast(t('sport.nutrition.plans.deleted'), 'success');
-      _loadPlansTab();
-    } catch (err) { showToast(err.message, 'error'); }
-  });
+  // confirmDelete n'existe que dans l'application principale (js/app.js) : ici,
+  // le bouton ne faisait rien (ReferenceError). Même confirmation que les mélanges.
+  if (!confirm(t('sport.nutrition.plans.delete_confirm', { name: nom }).replace(/<\/?strong>/g, ''))) return;
+  try {
+    await SportAPI.deletePlan(planId);
+    showToast(t('sport.nutrition.plans.deleted'), 'success');
+    _loadPlansTab();
+  } catch (err) { showToast(echapperHtml(err.message), 'error', err.status === 409 ? 10000 : undefined); }
 }
 
 async function openPlanModal(planId = null) {

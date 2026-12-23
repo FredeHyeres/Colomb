@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "API-fout",
     "not_found_title": "Pagina niet gevonden",
-    "not_found_message": "De sectie <code>{hash}</code> bestaat niet."
+    "not_found_message": "De sectie <code>{hash}</code> bestaat niet.",
+    "suppression": {
+      "pigeon": "Duif {nom} kan niet worden verwijderd: hij is nog in gebruik ({liens}).",
+      "couple": "Koppel {nom} kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "melange": "Mengsel \"{nom}\" kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "plan": "Voedingsplan \"{nom}\" kan niet worden verwijderd: het is nog in gebruik ({liens}).",
+      "liens": {
+        "enfants": { "one": "vader of moeder van {count} duif", "other": "vader of moeder van {count} duiven" },
+        "couples": { "one": "{count} koppel", "other": "{count} koppels" },
+        "concours": { "one": "{count} inschrijving voor een wedvlucht", "other": "{count} inschrijvingen voor wedvluchten" },
+        "performances": { "one": "{count} prestatie", "other": "{count} prestaties" },
+        "sante": { "one": "{count} gezondheidsgebeurtenis", "other": "{count} gezondheidsgebeurtenissen" },
+        "affectations": { "one": "{count} voedingstoewijzing", "other": "{count} voedingstoewijzingen" },
+        "sport": { "one": "{count} gegeven uit de module Sport & AI", "other": "{count} gegevens uit de module Sport & AI" },
+        "nichees": { "one": "{count} broedsel", "other": "{count} broedsels" },
+        "plans": { "one": "{count} voedingsplan", "other": "{count} voedingsplannen" },
+        "autres": { "one": "{count} ander element", "other": "{count} andere elementen" }
+      },
+      "conseils": {
+        "statut_pigeon": "Om hem uit de opvolging te halen met behoud van de geschiedenis, wijzig liever zijn status (bijvoorbeeld \"Verloren\", \"Gepensioneerd\" of \"Overleden\").",
+        "couple_nichees": "Verwijder eerst de broedsels, of ontbind het koppel: het blijft dan in de geschiedenis.",
+        "melange_plans": "Kies een ander mengsel in deze voedingsplannen, of verwijder ze eerst.",
+        "plan_affectations": "Haal dit plan eerst weg bij de duiven die het volgen (tabblad \"Toewijzing\")."
+      }
+    }
   },
   "modal": {
     "title_default": "Titel"
@@ -1587,6 +1611,131 @@
     "meilleure_perf": "Prest.: {classement} {concours}",
     "vaccin": "Vaccin: {produit}",
     "visite": "Dierenarts {date}"
+  },
+  "fiche_pdf": {
+    "generation": "Fiche wordt gemaakt...",
+    "telecharge": "PDF-fiche gedownload ✅",
+    "licence": "Verg. {numero}",
+    "pere": "Vader:",
+    "mere": "Moeder:",
+    "aucune_donnee": "Geen gegevens geregistreerd",
+    "classement_court": "Pl.",
+    "vitesse_courte": "Snelh.",
+    "autres": {
+      "one": "... en nog {count}",
+      "other": "... en nog {count}"
+    },
+    "fiche_du": "Fiche van {date}",
+    "impression": "Afdrukken op A5 of 2 per A4-pagina"
+  },
+  "quitter": {
+    "menu": "Colomb afsluiten",
+    "titre": "Colomb afsluiten",
+    "message": "Colomb stoppen? Je gegevens zijn opgeslagen. Start Colomb later gewoon opnieuw (Colomb.bat) om het weer te openen.",
+    "confirmer": "Afsluiten",
+    "erreur": "Colomb kan niet worden gestopt: {message}",
+    "ferme_titre": "Colomb is gesloten",
+    "ferme_message": "Je kunt dit tabblad sluiten.",
+    "ferme_relancer": "Start Colomb gewoon opnieuw (Colomb.bat) om het weer te openen."
+  },
+  "sauvegarde": {
+    "titre": "Back-up",
+    "intro": "Bewaar al je gegevens (duiven, foto's, instellingen) in één bestand en kopieer het daarna naar een USB-stick of je online opslag. Je kunt het hier terugzetten, of op een andere computer bij de eerste start van Colomb.",
+    "telecharger": "Back-up downloaden",
+    "restaurer_fichier": "Back-up terugzetten…",
+    "avertissement_coordonnees": "Dit bestand bevat je gegevens als kweker (naam, adres, telefoon, e-mail) en is niet versleuteld: bewaar het op een veilige plek en deel het niet.",
+    "preparation": "Back-up wordt voorbereid…",
+    "prete": "Back-up klaar: {nom} ({taille}; {pigeons}, {photos}). De browser bewaart hem in je downloadmap: kopieer hem daarna naar een USB-stick.",
+    "verification": "Back-up wordt gecontroleerd…",
+    "apercu_titre": "Deze back-up terugzetten?",
+    "apercu_fichier": "Back-up van {date} (Colomb {version}): {pigeons}, {photos}.",
+    "apercu_remplace": "Hij vervangt alle huidige gegevens ({pigeons}, {photos}): duiven, foto's en instellingen.",
+    "apercu_copie": "Automatische kopie van {date}: {pigeons}.",
+    "apercu_copie_remplace": "Ze vervangt de huidige database ({pigeons}). De huidige foto's en instellingen blijven behouden.",
+    "apercu_photos_peuvent_manquer": "Automatische kopieën bevatten geen foto's: er kunnen foto's ontbreken.",
+    "apercu_photos_manquantes": {
+      "one": "{count} foto die deze kopie gebruikt, bestaat niet meer.",
+      "other": "{count} foto's die deze kopie gebruikt, bestaan niet meer."
+    },
+    "apercu_migree": "Deze back-up komt van een eerdere versie van Colomb: hij is bijgewerkt voor deze versie.",
+    "apercu_copie_securite": "Voordat er iets wordt vervangen, maakt Colomb een veiligheidskopie van de huidige gegevens.",
+    "confirmer": "Terugzetten",
+    "en_cours": "Bezig met terugzetten… Sluit Colomb niet.",
+    "reussie": "Terugzetten voltooid ({pigeons}). De pagina wordt opnieuw geladen.",
+    "copie_securite_ou": "De vorige gegevens zijn bewaard in: {dossier}",
+    "copies_titre": "Automatische kopieën",
+    "copies_intro": "Elke dag kopieert Colomb bij het opstarten de database; de laatste 7 kopieën worden bewaard. Deze kopieën bevatten geen foto's.",
+    "copies_meme_disque": "Deze kopieën staan op dezelfde schijf als Colomb: als de computer defect raakt of gestolen wordt, zijn ze samen met hem verloren. Ze vervangen geen back-up op een USB-stick.",
+    "copies_aucune": "Nog geen kopieën.",
+    "restaurer_copie": "Terugzetten",
+    "etat_copie": {
+      "illisible": "Onleesbaar",
+      "trop_recente": "Nieuwere versie"
+    },
+    "type_copie": {
+      "quotidienne": "Dagelijkse kopie",
+      "avant_migration": "Vóór update van Colomb",
+      "avant_reset": "Vóór volledige reset",
+      "autre": "Andere kopie"
+    },
+    "col_date": "Datum",
+    "col_type": "Soort",
+    "col_pigeons": "Duiven",
+    "dossier": "Map met kopieën: {dossier}",
+    "recuperation": "Een terugzetting is onderbroken (Colomb abrupt gestopt of stroomuitval). Colomb heeft de gegevens van vóór de terugzetting teruggezet: database, foto's en instellingen. Bewaarde kopie: {dossier}",
+    "copie_du_jour_echec": "De automatische kopie van vandaag kon niet worden gemaakt ({erreur}). Colomb werkt normaal: controleer of er nog ruimte op de schijf is en download een back-up.",
+    "nb_pigeons": {
+      "one": "{count} duif",
+      "other": "{count} duiven"
+    },
+    "nb_photos": {
+      "one": "{count} foto",
+      "other": "{count} foto's"
+    },
+    "rien_modifie": "Je huidige gegevens zijn niet gewijzigd.",
+    "assistant_question": "Heb je Colomb al eerder gebruikt?",
+    "assistant_lien": "Back-up terugzetten",
+    "securite_titre": "Kopieën van vóór het terugzetten",
+    "securite_intro": "Vóór elke terugzetting bewaart Colomb hier de gegevens die worden vervangen (database, foto's en instellingen). Je kunt ernaar terugkeren of ze verwijderen: ze worden nooit automatisch gewist.",
+    "securite_aucune": "Geen kopieën van vóór het terugzetten.",
+    "securite_sans_photos": "zonder foto's",
+    "col_taille": "Grootte",
+    "revenir": "Terug naar deze gegevens",
+    "supprimer": "Verwijderen",
+    "apercu_securite": "Gegevens van {date}, bewaard vóór een terugzetting: {pigeons}.",
+    "apercu_securite_remplace": "Ze vervangen de huidige gegevens ({pigeons}, {photos}).",
+    "apercu_securite_photos": "De foto's worden die van deze kopie ({photos}).",
+    "apercu_securite_sans_photos": "Deze kopie bevat geen foto's: de huidige foto's blijven behouden.",
+    "apercu_securite_sans_reglages": "Deze kopie bevat geen instellingen: de huidige instellingen blijven behouden.",
+    "apercu_securite_intacte": "De gekozen kopie blijft ongewijzigd beschikbaar.",
+    "suppression_confirmer": "De kopie van {date} ({taille}) definitief verwijderen? Ze kan niet worden hersteld.",
+    "suppression_faite": "Kopie verwijderd.",
+    "apercu_titre_securite": "Terug naar deze gegevens?",
+    "erreurs": {
+      "pas_un_zip": "Dit bestand is geen back-up van Colomb (het is geen zip-bestand).",
+      "pas_colomb": "Dit bestand is geen back-up van Colomb.",
+      "vide": "Het verzonden bestand is leeg.",
+      "format_recent": "Deze back-up is gemaakt met een nieuwere versie van Colomb. Installeer de nieuwste versie van Colomb om hem terug te zetten.",
+      "chemin_interdit": "Back-up geweigerd: hij bevat een bestand met een niet-toegestane naam ({nom}).",
+      "chiffre": "Back-up geweigerd: hij bevat een versleuteld bestand ({nom}).",
+      "compression": "Back-up geweigerd: hij gebruikt een onbekende compressie ({nom}).",
+      "doublon": "Back-up geweigerd: het bestand {nom} komt er twee keer in voor.",
+      "contenu_inattendu": "Back-up geweigerd: de inhoud komt niet overeen met de inhoudsopgave ({nom}).",
+      "fichier_altere": "Beschadigde back-up: het bestand {nom} is beschadigd. Probeer een andere kopie van deze back-up.",
+      "base_absente": "Back-up geweigerd: hij bevat geen database.",
+      "base_endommagee": "Beschadigde back-up: de database doorstaat de integriteitscontrole niet ({detail}). Probeer een andere kopie.",
+      "base_pas_colomb": "Back-up geweigerd: de database is niet die van Colomb.",
+      "base_recente": "Deze back-up komt van een nieuwere versie van Colomb (database versie {version_base}, deze versie van Colomb gaat tot versie {version_app}). Installeer de nieuwste versie van Colomb om hem terug te zetten.",
+      "migration": "Deze back-up komt van een eerdere versie van Colomb en kon niet worden bijgewerkt ({detail}).",
+      "espace_disque": "Onvoldoende schijfruimte: er is minstens {necessaire_mo} MB vrije ruimte nodig, er is nog {libre_mo} MB.",
+      "ecriture": "Kan niet schrijven in de map van Colomb ({detail}).",
+      "expiree": "Deze controle is verlopen: kies de back-up opnieuw.",
+      "copie_introuvable": "Deze kopie bestaat niet meer.",
+      "occupe": "Colomb is bezig (misschien loopt er een download): probeer het zo meteen opnieuw.",
+      "copie_securite": "Terugzetten geannuleerd: de veiligheidskopie van de huidige gegevens is mislukt ({detail}).",
+      "echec": "Het terugzetten is mislukt ({detail}). De vorige gegevens zijn teruggezet: er is niets verloren.",
+      "echec_grave": "Het terugzetten is mislukt en Colomb kon de vorige gegevens niet terugzetten ({detail}). Sluit Colomb en start het opnieuw: het maakt het herstel af bij het opstarten."
+    }
   },
   "setup": {
     "title": "Welkom bij Colomb",

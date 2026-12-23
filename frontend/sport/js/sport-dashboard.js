@@ -306,7 +306,7 @@ async function loadHealthWidget(pigeons) {
       }).join('');
     }
 
-    el.innerHTML += `<div style="margin-top:12px;"><a href="http://localhost:8080/#sante" target="_blank" style="font-size:0.8rem;color:var(--accent);">${t('sport.dashboard.health.open_link')}</a></div>`;
+    el.innerHTML += `<div style="margin-top:12px;"><a href="../#sante" target="_blank" style="font-size:0.8rem;color:var(--accent);">${t('sport.dashboard.health.open_link')}</a></div>`;
 
   } catch (err) {
     el.innerHTML = renderEmptyState('⚠️', t('sport.dashboard.health.load_error'), err.message);

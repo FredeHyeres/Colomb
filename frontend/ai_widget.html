@@ -4,8 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Colombophilie – Tableau de bord IA</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/polices/polices.css">
   <style>
     /* ── Variables & Reset ──────────────────────────────────────────────── */
     :root {
@@ -349,9 +348,10 @@
 <!-- Toast notification -->
 <div class="toast" id="toast"></div>
 
+<script src="js/config.js"></script>
 <script>
   // ── Configuration ──────────────────────────────────────────────────────────
-  const API = 'http://localhost:8000/api';
+  const API = API_URL;
 
   // ── Éléments DOM ──────────────────────────────────────────────────────────
   const pigeonSelect = document.getElementById('pigeon-select');

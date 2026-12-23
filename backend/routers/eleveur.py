@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 import shutil
 import os
+import reglages
 import uuid
 
 from database import get_db
@@ -11,7 +12,7 @@ from schemas.eleveur import EleveurUpdate, EleveurResponse
 
 router = APIRouter(tags=["Eleveur"])
 
-COLOMBIER_DIR = "/app/uploads/colombier"
+COLOMBIER_DIR = str(reglages.dossier_photos(reglages.settings) / "colombier")
 
 
 async def _get_or_create(db: AsyncSession) -> Eleveur:

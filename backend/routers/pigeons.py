@@ -6,12 +6,13 @@ from sqlalchemy.orm import selectinload
 from database import get_db
 from models import Pigeon
 from models.pigeon import Sexe, Statut
-from models.sport import NutritionAssignment
 from schemas import PigeonCreate, PigeonUpdate, PigeonResponse, PigeonDetail
 from schemas.consanguinite import ConsanguiniteResponse
 from schemas.pigeon import ParentAjout, ParentAjoutResponse
 from services.consanguinite import CycleGenealogique, charger_genealogie
 from typing import List
+import reglages
+from suppressions import compter_liens, refuser_si_utilise
 import uuid
 import os
 import shutil
@@ -20,7 +21,7 @@ import io
 
 router = APIRouter(prefix="/pigeons", tags=["Pigeons"])
 
-UPLOAD_DIR = "/app/uploads"
+UPLOAD_DIR = str(reglages.dossier_photos(reglages.settings))
 
 
 async def _validate_parents(
@@ -215,14 +216,9 @@ async def delete_pigeon(pigeon_id: str, db: AsyncSession = Depends(get_db)):
     if not db_pigeon:
         raise HTTPException(status_code=404, detail="Pigeon non trouvé")
 
-    aff_count = await db.execute(
-        select(func.count()).where(NutritionAssignment.pigeon_id == pigeon_id)
-    )
-    if aff_count.scalar() > 0:
-        raise HTTPException(
-            status_code=409,
-            detail="Ce pigeon possède des affectations nutritionnelles actives. Marquez-le comme « Perdu » pour le retirer du suivi tout en conservant l'historique.",
-        )
+    # Encore utilisé ailleurs (parent, couple, concours, historique…) : 409, rien n'est supprimé.
+    comptes = await compter_liens(db, "pigeons", pigeon_id)
+    refuser_si_utilise(comptes, "pigeon", db_pigeon.matricule, "statut_pigeon")
 
     await db.delete(db_pigeon)
     await db.commit()

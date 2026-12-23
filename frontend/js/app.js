@@ -1,6 +1,3 @@
-// ===== CONFIGURATION =====
-const API_URL = 'http://localhost:8001/api';
-
 // ===== UTILITAIRES API =====
 async function apiFetch(endpoint, options = {}) {
   // Les erreurs réseau (API non joignable) sont propagées silencieusement
@@ -17,9 +14,10 @@ async function apiFetch(endpoint, options = {}) {
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    const msg = error.detail || t('error.api_generic');
+    const msg = texteErreurApi(error.detail) || error.detail || t('error.api_generic');
     const err = new Error(msg);
     err.status = response.status;
+    err.detail = error.detail;
     if (response.status !== 409) showNotification(msg, 'danger');
     throw err;
   }
@@ -108,9 +106,20 @@ const pages = {
 };
 
 let currentPage = 'dashboard';
+let pageIntrouvable = false;   // la page « introuvable » (404) est affichée
+
+// Titre de la page et bouton « Ajouter » : la clé de traduction est gardée
+// dans data-i18n. Sinon, au changement de langue, applyTranslations()
+// remettait les clés écrites dans index.html (« Tableau de bord », « Ajouter »)
+// quelle que soit la page affichée.
+function afficherLibelle(el, cle) {
+  el.setAttribute('data-i18n', cle);
+  el.textContent = t(cle);
+}
 
 function navigateTo(page) {
   currentPage = page;
+  pageIntrouvable = false;
 
   // Mise à jour nav active
   document.querySelectorAll('.nav-item').forEach(item => {
@@ -118,12 +127,12 @@ function navigateTo(page) {
   });
 
   // Titre
-  document.getElementById('page-title').textContent = t(pages[page].titleKey);
+  afficherLibelle(document.getElementById('page-title'), pages[page].titleKey);
 
   // Bouton ajouter
   const btnAdd = document.getElementById('btn-add');
   if (pages[page].addLabelKey) {
-    btnAdd.textContent = t(pages[page].addLabelKey);
+    afficherLibelle(btnAdd, pages[page].addLabelKey);
     btnAdd.style.display = 'block';
   } else {
     btnAdd.style.display = 'none';
@@ -137,8 +146,9 @@ function navigateTo(page) {
 // Clics sur la nav
 document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', (e) => {
-    // Laisser passer les vrais liens externes (href != "#")
-    if (item.getAttribute('href') !== '#') return;
+    // Laisser passer les vrais liens externes (href != "#") et les entrées qui
+    // ne sont pas des pages (« Quitter Colomb », géré par quitter.js).
+    if (item.getAttribute('href') !== '#' || !item.dataset.page) return;
     e.preventDefault();
     navigateTo(item.dataset.page);
   });
@@ -179,7 +189,7 @@ function estAncetre(p) {
 // ===== PHOTO PIGEON =====
 function pigeonPhoto(photo, nom) {
   if (photo) {
-    return `<img src="http://localhost:8001${photo}"
+    return `<img src="${API_ROOT}${photo}"
             class="pigeon-photo" alt="${nom}">`;
   }
   return `<div class="pigeon-photo-placeholder">🕊️</div>`;
@@ -209,7 +219,8 @@ function getPageFromHash() {
 
 function show404() {
   const hash = window.location.hash || '#';
-  document.getElementById('page-title').textContent = t('error.not_found_title');
+  pageIntrouvable = true;
+  afficherLibelle(document.getElementById('page-title'), 'error.not_found_title');
   document.getElementById('btn-add').style.display = 'none';
   document.getElementById('content').innerHTML = `
     <div style="text-align:center; padding:80px 20px;">
@@ -247,6 +258,19 @@ function confirmAction(titre, message, btnLabel, btnClass, onConfirm) {
     closeModal();
     onConfirm();
   });
+}
+
+// Suppression refusée par l'API (409) : le message dit ce qui bloque et quoi faire.
+function afficherSuppressionImpossible(message) {
+  openModal(t('pigeons.msg.blocked.title'), `
+    <div style="text-align:center; padding:8px 0 20px;">
+      <div style="font-size:48px; margin-bottom:16px;">⚠️</div>
+      <div style="font-size:15px; color:var(--text); line-height:1.5;">${echapperHtml(message)}</div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:12px;">
+      <button class="btn btn-secondary" onclick="closeModal()">${t('common.close')}</button>
+    </div>
+  `);
 }
 
 function confirmDelete(message, onConfirm) {
@@ -321,9 +345,12 @@ function closeSidebarMobile() {
 // ===== RECHARGEMENT AU CHANGEMENT DE LANGUE =====
 // Le contenu dynamique (tableaux, cartes...) est généré via t() au moment du
 // rendu : il faut donc recharger la page courante quand la langue change.
+// (Le titre et le bouton « Ajouter » sont déjà traduits par applyTranslations.)
 let appStarted = false;
 document.addEventListener('i18n:changed', () => {
-  if (appStarted) pages[currentPage].load();
+  if (!appStarted) return;
+  if (pageIntrouvable) show404();
+  else pages[currentPage].load();
 });
 
 // ===== DÉMARRAGE =====
@@ -331,7 +358,7 @@ document.addEventListener('i18n:changed', () => {
 // vers l'assistant de configuration avant d'afficher l'application.
 async function checkFirstLaunch() {
   try {
-    const res = await fetch('http://localhost:8001/api/config/status');
+    const res = await fetch(`${API_ROOT}/api/config/status`);
     const data = await res.json();
     if (data.first_launch) {
       window.location.href = 'setup.html';

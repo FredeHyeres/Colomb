@@ -69,7 +69,31 @@
   "error": {
     "api_generic": "Erreur API",
     "not_found_title": "Page introuvable",
-    "not_found_message": "La section <code>{hash}</code> n'existe pas."
+    "not_found_message": "La section <code>{hash}</code> n'existe pas.",
+    "suppression": {
+      "pigeon": "Impossible de supprimer le pigeon {nom} : il est encore utilisé ({liens}).",
+      "couple": "Impossible de supprimer le couple {nom} : il est encore utilisé ({liens}).",
+      "melange": "Impossible de supprimer le mélange « {nom} » : il est encore utilisé ({liens}).",
+      "plan": "Impossible de supprimer le plan alimentaire « {nom} » : il est encore utilisé ({liens}).",
+      "liens": {
+        "enfants": { "one": "père ou mère de {count} pigeon", "other": "père ou mère de {count} pigeons" },
+        "couples": { "one": "{count} couple", "other": "{count} couples" },
+        "concours": { "one": "{count} engagement en concours", "other": "{count} engagements en concours" },
+        "performances": { "one": "{count} performance", "other": "{count} performances" },
+        "sante": { "one": "{count} événement santé", "other": "{count} événements santé" },
+        "affectations": { "one": "{count} affectation nutritionnelle", "other": "{count} affectations nutritionnelles" },
+        "sport": { "one": "{count} donnée du module Sport & IA", "other": "{count} données du module Sport & IA" },
+        "nichees": { "one": "{count} nichée", "other": "{count} nichées" },
+        "plans": { "one": "{count} plan alimentaire", "other": "{count} plans alimentaires" },
+        "autres": { "one": "{count} autre élément", "other": "{count} autres éléments" }
+      },
+      "conseils": {
+        "statut_pigeon": "Pour le retirer du suivi tout en conservant son historique, changez plutôt son statut (par exemple « Perdu », « Retraité » ou « Décédé »).",
+        "couple_nichees": "Supprimez d'abord ses nichées, ou dissolvez le couple : il restera dans l'historique.",
+        "melange_plans": "Choisissez un autre mélange dans ces plans alimentaires, ou supprimez-les d'abord.",
+        "plan_affectations": "Retirez d'abord ce plan des pigeons qui le suivent (onglet « Affectation »)."
+      }
+    }
   },
   "modal": {
     "title_default": "Titre"
@@ -1587,6 +1611,131 @@
     "meilleure_perf": "Perf : {classement} {concours}",
     "vaccin": "Vaccin : {produit}",
     "visite": "Visite {date}"
+  },
+  "fiche_pdf": {
+    "generation": "Génération de la fiche...",
+    "telecharge": "Fiche PDF téléchargée ✅",
+    "licence": "Lic. {numero}",
+    "pere": "Père :",
+    "mere": "Mère :",
+    "aucune_donnee": "Aucune donnée enregistrée",
+    "classement_court": "Cl.",
+    "vitesse_courte": "Vit.",
+    "autres": {
+      "one": "... et {count} autre",
+      "other": "... et {count} autres"
+    },
+    "fiche_du": "Fiche du {date}",
+    "impression": "Imprimer en A5 ou 2 par page A4"
+  },
+  "quitter": {
+    "menu": "Quitter Colomb",
+    "titre": "Quitter Colomb",
+    "message": "Arrêter Colomb ? Vos données sont enregistrées. Pour rouvrir Colomb plus tard, relancez-le comme d'habitude (Colomb.bat).",
+    "confirmer": "Quitter",
+    "erreur": "Impossible d'arrêter Colomb : {message}",
+    "ferme_titre": "Colomb est fermé",
+    "ferme_message": "Vous pouvez fermer cet onglet.",
+    "ferme_relancer": "Pour rouvrir Colomb, relancez-le comme d'habitude (Colomb.bat)."
+  },
+  "sauvegarde": {
+    "titre": "Sauvegarde",
+    "intro": "Enregistrez toutes vos données (pigeons, photos, réglages) dans un seul fichier, puis copiez-le sur une clé USB ou dans votre espace en ligne. Vous pourrez le restaurer ici, ou sur un autre ordinateur au premier lancement de Colomb.",
+    "telecharger": "Télécharger une sauvegarde",
+    "restaurer_fichier": "Restaurer une sauvegarde…",
+    "avertissement_coordonnees": "Ce fichier contient vos coordonnées d'éleveur (nom, adresse, téléphone, e-mail) et n'est pas chiffré : rangez-le en lieu sûr et ne le partagez pas.",
+    "preparation": "Préparation de la sauvegarde…",
+    "prete": "Sauvegarde prête : {nom} ({taille} ; {pigeons}, {photos}). Le navigateur l'enregistre dans votre dossier de téléchargements : copiez-la ensuite sur une clé USB.",
+    "verification": "Vérification de la sauvegarde…",
+    "apercu_titre": "Restaurer cette sauvegarde ?",
+    "apercu_fichier": "Sauvegarde du {date} (Colomb {version}) : {pigeons}, {photos}.",
+    "apercu_remplace": "Elle remplacera toutes les données actuelles ({pigeons}, {photos}) : pigeons, photos et réglages.",
+    "apercu_copie": "Copie automatique du {date} : {pigeons}.",
+    "apercu_copie_remplace": "Elle remplacera la base de données actuelle ({pigeons}). Les photos et les réglages actuels sont conservés.",
+    "apercu_photos_peuvent_manquer": "Les copies automatiques ne contiennent pas les photos : des photos peuvent manquer.",
+    "apercu_photos_manquantes": {
+      "one": "{count} photo utilisée par cette copie n'existe plus.",
+      "other": "{count} photos utilisées par cette copie n'existent plus."
+    },
+    "apercu_migree": "Cette sauvegarde vient d'une version précédente de Colomb : elle a été mise à jour pour cette version.",
+    "apercu_copie_securite": "Avant de remplacer quoi que ce soit, Colomb fait une copie de sécurité des données actuelles.",
+    "confirmer": "Restaurer",
+    "en_cours": "Restauration en cours… Ne fermez pas Colomb.",
+    "reussie": "Restauration terminée ({pigeons}). La page va se recharger.",
+    "copie_securite_ou": "Les données d'avant sont conservées dans : {dossier}",
+    "copies_titre": "Copies automatiques",
+    "copies_intro": "Chaque jour, au démarrage, Colomb copie la base de données ; les 7 dernières copies sont gardées. Ces copies ne contiennent pas les photos.",
+    "copies_meme_disque": "Ces copies sont sur le même disque que Colomb : si l'ordinateur tombe en panne ou est volé, elles sont perdues avec lui. Elles ne remplacent pas une sauvegarde copiée sur une clé USB.",
+    "copies_aucune": "Aucune copie pour l'instant.",
+    "restaurer_copie": "Restaurer",
+    "etat_copie": {
+      "illisible": "Illisible",
+      "trop_recente": "Version plus récente"
+    },
+    "type_copie": {
+      "quotidienne": "Copie du jour",
+      "avant_migration": "Avant mise à jour de Colomb",
+      "avant_reset": "Avant remise à zéro",
+      "autre": "Autre copie"
+    },
+    "col_date": "Date",
+    "col_type": "Type",
+    "col_pigeons": "Pigeons",
+    "dossier": "Dossier des copies : {dossier}",
+    "recuperation": "Une restauration a été interrompue (Colomb arrêté brutalement ou coupure de courant). Colomb a remis les données d'avant la restauration : base, photos et réglages. Copie conservée : {dossier}",
+    "copie_du_jour_echec": "La copie automatique d'aujourd'hui n'a pas pu être faite ({erreur}). Colomb fonctionne normalement : vérifiez qu'il reste de la place sur le disque, et téléchargez une sauvegarde.",
+    "nb_pigeons": {
+      "one": "{count} pigeon",
+      "other": "{count} pigeons"
+    },
+    "nb_photos": {
+      "one": "{count} photo",
+      "other": "{count} photos"
+    },
+    "rien_modifie": "Vos données actuelles n'ont pas été modifiées.",
+    "assistant_question": "Vous avez déjà utilisé Colomb ?",
+    "assistant_lien": "Restaurer une sauvegarde",
+    "securite_titre": "Copies d'avant restauration",
+    "securite_intro": "Avant chaque restauration, Colomb garde ici les données qu'elle remplace (base, photos et réglages). Vous pouvez y revenir ou les supprimer : elles ne sont jamais effacées automatiquement.",
+    "securite_aucune": "Aucune copie d'avant restauration.",
+    "securite_sans_photos": "sans photos",
+    "col_taille": "Taille",
+    "revenir": "Revenir à ces données",
+    "supprimer": "Supprimer",
+    "apercu_securite": "Données du {date}, gardées avant une restauration : {pigeons}.",
+    "apercu_securite_remplace": "Elles remplaceront les données actuelles ({pigeons}, {photos}).",
+    "apercu_securite_photos": "Les photos seront celles de cette copie ({photos}).",
+    "apercu_securite_sans_photos": "Cette copie ne contient pas les photos : les photos actuelles sont conservées.",
+    "apercu_securite_sans_reglages": "Cette copie ne contient pas de réglages : les réglages actuels sont conservés.",
+    "apercu_securite_intacte": "La copie choisie reste disponible, sans changement.",
+    "suppression_confirmer": "Supprimer définitivement la copie du {date} ({taille}) ? Elle ne pourra pas être récupérée.",
+    "suppression_faite": "Copie supprimée.",
+    "apercu_titre_securite": "Revenir à ces données ?",
+    "erreurs": {
+      "pas_un_zip": "Ce fichier n'est pas une sauvegarde de Colomb (ce n'est pas un fichier zip).",
+      "pas_colomb": "Ce fichier n'est pas une sauvegarde de Colomb.",
+      "vide": "Le fichier envoyé est vide.",
+      "format_recent": "Cette sauvegarde a été créée par une version plus récente de Colomb. Installez la dernière version de Colomb pour la restaurer.",
+      "chemin_interdit": "Sauvegarde refusée : elle contient un fichier au nom non autorisé ({nom}).",
+      "chiffre": "Sauvegarde refusée : elle contient un fichier chiffré ({nom}).",
+      "compression": "Sauvegarde refusée : elle utilise une compression inconnue ({nom}).",
+      "doublon": "Sauvegarde refusée : le fichier {nom} y figure deux fois.",
+      "contenu_inattendu": "Sauvegarde refusée : son contenu ne correspond pas à son manifeste ({nom}).",
+      "fichier_altere": "Sauvegarde endommagée : le fichier {nom} est abîmé. Essayez une autre copie de cette sauvegarde.",
+      "base_absente": "Sauvegarde refusée : elle ne contient pas de base de données.",
+      "base_endommagee": "Sauvegarde endommagée : sa base de données ne passe pas le contrôle d'intégrité ({detail}). Essayez une autre copie.",
+      "base_pas_colomb": "Sauvegarde refusée : sa base de données n'est pas celle de Colomb.",
+      "base_recente": "Cette sauvegarde vient d'une version plus récente de Colomb (base en version {version_base}, cette version de Colomb va jusqu'à la version {version_app}). Installez la dernière version de Colomb pour la restaurer.",
+      "migration": "Cette sauvegarde vient d'une version précédente de Colomb et n'a pas pu être mise à jour ({detail}).",
+      "espace_disque": "Espace disque insuffisant : il faut au moins {necessaire_mo} Mo libres, il en reste {libre_mo} Mo.",
+      "ecriture": "Impossible d'écrire dans le dossier de Colomb ({detail}).",
+      "expiree": "Cette vérification a expiré : choisissez de nouveau la sauvegarde.",
+      "copie_introuvable": "Cette copie n'existe plus.",
+      "occupe": "Colomb est occupé (un téléchargement est peut-être en cours) : réessayez dans un instant.",
+      "copie_securite": "Restauration annulée : la copie de sécurité des données actuelles a échoué ({detail}).",
+      "echec": "La restauration a échoué ({detail}). Les données d'avant ont été remises en place : rien n'est perdu.",
+      "echec_grave": "La restauration a échoué et Colomb n'a pas pu remettre les données d'avant ({detail}). Fermez Colomb puis relancez-le : il terminera la remise en état au démarrage."
+    }
   },
   "setup": {
     "title": "Bienvenue sur Colomb",

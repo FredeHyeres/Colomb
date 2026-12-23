@@ -1,0 +1,2 @@
+# Scripts Windows : toujours en CRLF, quelle que soit la machine.
+*.bat text eol=crlf

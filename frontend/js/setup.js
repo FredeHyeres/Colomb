@@ -1,5 +1,5 @@
 // ===== ASSISTANT DE CONFIGURATION (premier lancement) =====
-const SETUP_API_ROOT = 'http://localhost:8001';
+// API_ROOT est défini dans js/config.js (chargé avant ce script)
 
 const FEDERATIONS_BY_COUNTRY = {
   france: ['FFC'],
@@ -123,7 +123,7 @@ async function setupSubmitConfig() {
   }, 300);
 
   try {
-    const res = await fetch(`${SETUP_API_ROOT}/api/config/setup`, {
+    const res = await fetch(`${API_ROOT}/api/config/setup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -150,7 +150,7 @@ async function setupSubmitConfig() {
 
 async function setupCheckExistingConfig() {
   try {
-    const res = await fetch(`${SETUP_API_ROOT}/api/config/status`);
+    const res = await fetch(`${API_ROOT}/api/config/status`);
     const data = await res.json();
     if (!data.first_launch) {
       window.location.href = 'index.html';
@@ -174,6 +174,21 @@ document.addEventListener('DOMContentLoaded', () => {
       setupGoToStep(2);
     });
   });
+
+  // Étape 1 bis (mode bureau) — restaurer une sauvegarde au lieu de remplir le
+  // profil : base, photos et réglages repris, puis ouverture de Colomb.
+  const blocRestaurer = document.getElementById('setup-restaurer');
+  if (blocRestaurer && typeof Sauvegarde !== 'undefined') {
+    Sauvegarde.modeBureau().then(bureau => { blocRestaurer.hidden = !bureau; });
+    document.getElementById('setup-restaurer-fichier').addEventListener('change', (e) => {
+      const fichier = e.target.files[0];
+      e.target.value = '';
+      if (fichier) {
+        Sauvegarde.restaurer(document.getElementById('setup-restaurer-zone'), { fichier },
+          () => { window.location.href = 'index.html'; });
+      }
+    });
+  }
 
   // Étape 2 — profil éleveur
   document.getElementById('f-pays').addEventListener('change', setupPopulateFederations);

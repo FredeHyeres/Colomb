@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import selectinload
 from database import get_db
+from suppressions import compter_liens, refuser_si_utilise
 from models.sport import (
     TrainingSession, PigeonTrainingResult,
     FeedIngredient, FeedMix, NutritionPlan, NutritionAssignment, Supplement,
@@ -197,7 +198,8 @@ async def get_dashboard(db: AsyncSession = Depends(get_db)):
             func.count(PigeonTrainingResult.id).label("nb_sessions"),
         )
         .group_by(PigeonTrainingResult.pigeon_id)
-        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc())
+        # Pigeons sans score de récupération en dernier (PostgreSQL les mettait en tête).
+        .order_by(func.avg(PigeonTrainingResult.recovery_score).desc().nulls_last())
         .limit(5)
     )
     top_pigeons = [
@@ -307,6 +309,10 @@ async def delete_mix(mix_id: int, db: AsyncSession = Depends(get_db)):
     obj = result.scalar_one_or_none()
     if not obj:
         raise HTTPException(status_code=404, detail="Mélange non trouvé")
+    # Mélange choisi dans un plan alimentaire : 409, rien n'est supprimé.
+    # Sa composition (feed_mix_ingredients) part avec lui, comme avant.
+    comptes = await compter_liens(db, "feed_mixes", mix_id, ignorer={("feed_mix_ingredients", "mix_id")})
+    refuser_si_utilise(comptes, "melange", obj.name, "melange_plans")
     await db.delete(obj)
     await db.commit()
 
@@ -358,6 +364,9 @@ async def delete_plan(plan_id: int, db: AsyncSession = Depends(get_db)):
     obj = result.scalar_one_or_none()
     if not obj:
         raise HTTPException(status_code=404, detail="Plan non trouvé")
+    # Plan affecté à des pigeons : 409, rien n'est supprimé.
+    comptes = await compter_liens(db, "nutrition_plans", plan_id)
+    refuser_si_utilise(comptes, "plan", obj.name, "plan_affectations")
     await db.delete(obj)
     await db.commit()
 
