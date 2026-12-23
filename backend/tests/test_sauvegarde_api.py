@@ -149,6 +149,47 @@ def test_restaurer_une_copie_automatique(colomb):
     assert apres["photos"] == photos_actuelles                # photos actuelles conservées
 
 
+def test_revenir_a_une_copie_d_avant_restauration_puis_la_supprimer(colomb):
+    from test_copies_securite import empreinte
+    port, d = colomb.port, colomb.d
+    _, _, fichier = telecharger_sauvegarde(port)              # données A : 3 pigeons
+    ajouter_pigeon(port, "BE-2025-555555")                   # données C : 4 pigeons
+    (d.photos / "ajoutee.jpg").write_bytes(b"photo ajoutee")
+    avant_restauration = sorted(matricules(port))
+    statut, _, corps = appeler(port, "POST", "/api/sauvegarde/verifier", fichier, type_contenu="application/zip")
+    assert statut == 200, corps
+    statut, _, corps = appeler(port, "POST", "/api/sauvegarde/restaurer", {"jeton": json.loads(corps)["jeton"]})
+    assert statut == 200 and len(matricules(port)) == 3, corps
+
+    copies = json.loads(obtenir(port, "/api/sauvegarde/etat")[1])["copies_securite"]
+    assert [(c["pigeons"], c["photos"], c["reglages"], c["etat"]) for c in copies] == [(4, 4, True, "ok")]
+    x = d.sauvegardes / copies[0]["nom"]
+    assert copies[0]["taille"] > 0 and x.is_dir()
+    empreinte_x = empreinte(x)
+
+    statut, _, corps = appeler(port, "POST", "/api/sauvegarde/verifier-copie-securite", {"nom": x.name})
+    assert statut == 200, corps
+    apercu = json.loads(corps)
+    assert (apercu["type"], apercu["pigeons"], apercu["photos"], apercu["reglages"]) == ("securite", 4, 4, True)
+    assert apercu["actuelles"] == {"pigeons": 3, "photos": 3} and apercu["date"].startswith(x.name[19:23])
+    statut, _, corps = appeler(port, "POST", "/api/sauvegarde/restaurer", {"jeton": apercu["jeton"]})
+    assert statut == 200, corps
+    assert sorted(matricules(port)) == avant_restauration and (d.photos / "ajoutee.jpg").is_file()
+    assert empreinte(x) == empreinte_x
+
+    noms = [c["nom"] for c in json.loads(obtenir(port, "/api/sauvegarde/etat")[1])["copies_securite"]]
+    assert len(noms) == 2 and x.name in noms
+    y = next(n for n in noms if n != x.name)
+    for nom in ("../Colomb", "colomb.db", "avant-restauration-20260101-000000"):
+        statut, _, corps = appeler(port, "POST", "/api/sauvegarde/supprimer-copie-securite", {"nom": nom})
+        assert statut == 404 and detail(corps)["motif"] == "copie_introuvable", nom
+    assert appeler(port, "POST", "/api/sauvegarde/supprimer-copie-securite", {"nom": y},
+                   origine=ETRANGER)[0] == 403
+    assert appeler(port, "POST", "/api/sauvegarde/supprimer-copie-securite", {"nom": y})[0] == 204
+    restantes = [c["nom"] for c in json.loads(obtenir(port, "/api/sauvegarde/etat")[1])["copies_securite"]]
+    assert restantes == [x.name] and empreinte(x) == empreinte_x
+
+
 def test_refus_sans_rien_modifier(colomb):
     port, d = colomb.port, colomb.d
     avant = instantane(d)
@@ -186,6 +227,8 @@ def test_une_autre_page_ne_peut_ni_sauvegarder_ni_restaurer(colomb):
     avant = instantane(d)
     for chemin, corps in (("/api/sauvegarde/creer", None), ("/api/sauvegarde/verifier", b"PK"),
                           ("/api/sauvegarde/verifier-copie", {"nom": "x"}),
+                          ("/api/sauvegarde/verifier-copie-securite", {"nom": "x"}),
+                          ("/api/sauvegarde/supprimer-copie-securite", {"nom": "x"}),
                           ("/api/sauvegarde/restaurer", {"jeton": "x"}), ("/api/sauvegarde/annuler", {"jeton": "x"})):
         for origine in (ETRANGER, "null", "http://localhost:8080"):
             statut, _, _ = appeler(port, "POST", chemin, corps, origine=origine)
@@ -205,9 +248,12 @@ def test_absent_sous_docker_et_cors_inchange(tmp_path):
         ("creer", "POST", "/api/sauvegarde/creer", {"origin": "http://localhost:8080"}, {}),
         ("restaurer", "POST", "/api/sauvegarde/restaurer", {"origin": "http://localhost:8080"},
          {"json": {"jeton": "x"}}),
+        ("supprimer", "POST", "/api/sauvegarde/supprimer-copie-securite", {"origin": "http://localhost:8080"},
+         {"json": {"nom": "avant-restauration-20260101-000000"}}),
         ("sante", "GET", "/health", {"origin": "http://localhost:8080"}, {}),
     ], mode="docker")
     assert r["etat"]["statut"] == r["creer"]["statut"] == r["restaurer"]["statut"] == 404
+    assert r["supprimer"]["statut"] == 404
     assert r["sante"]["entetes"]["access-control-allow-origin"] == "http://localhost:8080"
 
 
@@ -283,6 +329,59 @@ def test_requetes_en_attente_puis_colomb_tue_pendant_la_restauration(tmp_path):
         code, sortie = arreter(colomb)
     assert code == 0 and "Une restauration de sauvegarde a été interrompue" in sortie, sortie
     assert instantane(d) == avant
+
+
+def test_colomb_tue_pendant_un_retour_a_une_copie_d_avant_restauration(tmp_path):
+    """La copie choisie reste entière ; au démarrage suivant, les données
+    d'avant le retour reviennent (par la nouvelle copie de sécurité)."""
+    from test_copies_securite import empreinte, restaurer_fichier
+    local = tmp_path / "Users" / "Jean-François Lefèvre" / "AppData" / "Local"
+    d = Donnees.du_dossier(local / "Colomb")
+    creer_donnees(d.dossier, nom="Lefèvre", pigeons=3, photos=2, lang="fr", graine=1)
+    autres = creer_donnees(tmp_path / "autre", nom="Janssens", pigeons=6, photos=3, lang="nl", graine=2)
+    fichier = tmp_path / "Colomb-sauvegarde.zip"
+    archive_colomb.creer(autres.base, autres.photos, autres.config, fichier, "4.0.0")
+    x = restaurer_fichier(d, fichier)               # X : 3 pigeons ; données actuelles : 6 pigeons
+    avant, empreinte_x = instantane(d), empreinte(x)
+
+    port, signal_arrivee = port_libre(), tmp_path / "arrivee.txt"
+    env = environnement(local)
+    env.update(PYTHONPATH=str(BACKEND), PYTHONIOENCODING="utf-8")
+    processus = subprocess.Popen([sys.executable, "-c", LANCEUR_ARRETE, "pendant_photos", str(signal_arrivee),
+                                  str(port)], cwd=tmp_path, env=env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+    try:
+        attendre_colomb(port, processus)
+        statut, _, corps = appeler(port, "POST", "/api/sauvegarde/verifier-copie-securite", {"nom": x.name})
+        assert statut == 200, corps
+        jeton = json.loads(corps)["jeton"]
+        threading.Thread(target=_sans_erreur, daemon=True,
+                         args=(appeler, port, "POST", "/api/sauvegarde/restaurer", {"jeton": jeton})).start()
+        limite = time.monotonic() + 60
+        while not signal_arrivee.exists():
+            assert time.monotonic() < limite and processus.poll() is None
+            time.sleep(0.05)
+    finally:
+        processus.kill()                                     # TerminateProcess : aucun nettoyage
+        processus.wait(timeout=30)
+    assert d.marqueur.exists() and not d.photos.exists()
+    assert empreinte(x) == empreinte_x
+
+    port = port_libre()
+    colomb = lancer(local, port, tmp_path)
+    try:
+        attendre_colomb(port, colomb)
+        assert len(matricules(port)) == 6
+        # Le retour peut être refait : la copie n'a pas été consommée.
+        statut, _, corps = appeler(port, "POST", "/api/sauvegarde/verifier-copie-securite", {"nom": x.name})
+        assert statut == 200, corps
+        statut, _, corps = appeler(port, "POST", "/api/sauvegarde/restaurer", {"jeton": json.loads(corps)["jeton"]})
+        assert statut == 200 and len(matricules(port)) == 3, corps
+    finally:
+        code, sortie = arreter(colomb)
+    assert code == 0 and "Une restauration de sauvegarde a été interrompue" in sortie, sortie
+    assert empreinte(x) == empreinte_x
+    assert instantane(d)["base"] != avant["base"]          # données de X, remises à la fin
 
 
 def _sans_erreur(fonction, *args, **kwargs):

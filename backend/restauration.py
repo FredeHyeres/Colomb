@@ -34,20 +34,30 @@ Deux sources possibles :
    recuperer() peut être interrompue et relancée sans dommage.
 
 La copie de sécurité est conservée après une restauration réussie : c'est
-l'état exact d'avant (base, photos remplacées et réglages).
+l'état exact d'avant (base, photos remplacées et réglages). Elle n'est jamais
+effacée automatiquement ; l'interface les liste, permet d'y revenir
+(preparer_retour) et de les supprimer une à une (supprimer_copie_securite).
+
+Revenir à une copie de sécurité est une restauration comme une autre (mêmes
+contrôles, même mise à jour, nouvelle copie de sécurité, même reprise après une
+coupure). La copie choisie n'est jamais modifiée ni déplacée : sa base, ses
+photos et ses réglages sont COPIÉS dans le dossier de préparation, et c'est
+cette préparation que les renommages de appliquer() déplacent.
 """
 import json
 import os
+import re
 import shutil
 import sqlite3
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Dict, Optional, Set
+from typing import Callable, Dict, List, Optional, Set
 
 import version_base
-from archive_colomb import BASE, CONFIG, PHOTOS, SauvegardeRefusee, lister_photos
+from archive_colomb import (BASE, CONFIG, PHOTOS, SauvegardeRefusee, compter_pigeons, lister_photos,
+                            verifier_espace)
 from sauvegarde_sqlite import DOSSIER as DOSSIER_SAUVEGARDES
 from sauvegarde_sqlite import SauvegardeImpossible, copier_base
 
@@ -417,7 +427,8 @@ def au_demarrage(d: Optional[Donnees] = None) -> Optional[Recuperation]:
     rapport = recuperer(d)
     if rapport is not None:
         DERNIERE_RECUPERATION = rapport
-    shutil.rmtree(d.travail, ignore_errors=True)
+    if d.travail.exists():
+        _effacer_dossier(d.travail)
     return rapport
 
 
@@ -432,3 +443,161 @@ def message_recuperation(rapport: Recuperation) -> str:
 
 def compter_photos(dossier: Path) -> int:
     return len(lister_photos(dossier))
+
+
+# ── Copies de sécurité : liste, retour, suppression ──────────────────────────
+
+_NOM_COPIE_SECURITE = re.compile(rf"{PREFIXE_COPIE_SECURITE}-(\d{{8}})-(\d{{6}})(?:-\d+)?")
+
+
+def date_copie_securite(nom: str) -> Optional[datetime]:
+    """Date d'une copie de sécurité d'après son nom, ou None si ce n'en est pas une."""
+    m = _NOM_COPIE_SECURITE.fullmatch(nom)
+    if not m:
+        return None
+    try:
+        return datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S")
+    except ValueError:
+        return None
+
+
+def _est_un_lien(chemin: Path) -> bool:
+    return chemin.is_symlink() or os.path.isjunction(chemin)
+
+
+def copie_securite(d: Donnees, nom: str) -> Path:
+    """Dossier de la copie de sécurité désignée par son nom seul (jamais un
+    chemin) : sous-dossier direct de « sauvegardes », pas un lien."""
+    chemin = d.sauvegardes / nom
+    if (date_copie_securite(nom) is None or _est_un_lien(chemin) or not chemin.is_dir()
+            or chemin.resolve().parent != d.sauvegardes.resolve()):
+        raise SauvegardeRefusee("copie_introuvable")
+    return chemin
+
+
+def taille_dossier(dossier: Path) -> int:
+    total = 0
+    for racine, _, fichiers in os.walk(dossier, followlinks=False):
+        for nom in fichiers:
+            try:
+                total += os.lstat(os.path.join(racine, nom)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def lister_copies_securite(d: Donnees, version_app: Optional[int] = None) -> List[dict]:
+    """Copies d'avant restauration, les plus récentes d'abord : date, taille,
+    pigeons, photos (None : la copie n'en contient pas, les photos actuelles
+    seraient gardées), réglages, état (ok, trop_recente, illisible)."""
+    version_app = version_base.VERSION_ACTUELLE if version_app is None else version_app
+    copies = []
+    if not d.sauvegardes.is_dir():
+        return copies
+    for chemin in d.sauvegardes.iterdir():
+        quand = date_copie_securite(chemin.name)
+        if quand is None or _est_un_lien(chemin) or not chemin.is_dir():
+            continue
+        photos = chemin / PHOTOS
+        copie = {"nom": chemin.name, "date": quand.isoformat(), "taille": taille_dossier(chemin),
+                 "pigeons": None, "photos": compter_photos(photos) if photos.is_dir() else None,
+                 "reglages": (chemin / CONFIG).is_file(), "etat": "ok"}
+        try:
+            if not (chemin / BASE).is_file():
+                raise sqlite3.DatabaseError("base absente")
+            version, copie["pigeons"] = compter_pigeons(chemin / BASE)
+            if version > version_app:
+                copie["etat"] = "trop_recente"
+        except sqlite3.Error:
+            copie["etat"] = "illisible"
+        copies.append(copie)
+    return sorted(copies, key=lambda c: (c["date"], c["nom"]), reverse=True)
+
+
+@dataclass
+class RetourPrepare:
+    source: Source
+    copie: CopiePreparee
+    photos: Optional[int]          # photos de la copie ; None : elle n'en contient pas
+    reglages: bool                 # la copie contient config.json
+    photos_manquantes: int         # sans photos dans la copie : photos utilisées mais absentes
+
+
+def _copier_base_lecture_seule(source: Path, cible: Path) -> None:
+    """Copie par l'API de sauvegarde, la source ouverte en lecture seule."""
+    try:
+        conn_source = sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+        try:
+            conn_cible = sqlite3.connect(str(cible))
+            try:
+                conn_source.backup(conn_cible)
+                conn_cible.execute("PRAGMA journal_mode = DELETE")
+            finally:
+                conn_cible.close()
+        finally:
+            conn_source.close()
+    except sqlite3.Error as exc:
+        raise SauvegardeRefusee("base_endommagee", detail=str(exc)[:300]) from exc
+
+
+def preparer_retour(d: Donnees, nom: str, dossier: Path, version_app: Optional[int] = None,
+                    migrations: Optional[Dict[int, Callable]] = None) -> RetourPrepare:
+    """Prépare, dans « dossier » (zone de préparation), le retour aux données
+    d'une copie de sécurité, sans rien toucher aux données actuelles ni à la
+    copie. Mêmes contrôles qu'une restauration (intégrité, base de Colomb,
+    version, mise à jour, espace disque). Lève SauvegardeRefusee."""
+    copie = copie_securite(d, nom)
+    if not (copie / BASE).is_file():
+        raise SauvegardeRefusee("base_absente")
+    photos_copie = lister_photos(copie / PHOTOS) if (copie / PHOTOS).is_dir() else None
+    taille_photos = sum(chemin.stat().st_size for _, chemin in photos_copie or [])
+    # Base copiée (et sa copie d'avant mise à jour), photos copiées, puis la
+    # nouvelle copie de sécurité de la base actuelle (appliquer).
+    taille_actuelle = d.base.stat().st_size if d.base.is_file() else 0
+    verifier_espace(dossier, 2 * (copie / BASE).stat().st_size + taille_photos + taille_actuelle)
+
+    base = dossier / BASE
+    _copier_base_lecture_seule(copie / BASE, base)
+    photos = None
+    if photos_copie is not None:
+        photos = dossier / PHOTOS
+        photos.mkdir()
+        for nom_photo, chemin in photos_copie:          # « uploads/… »
+            cible = dossier / nom_photo
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(chemin, cible)
+    config = None
+    if (copie / CONFIG).is_file():
+        config = dossier / CONFIG
+        shutil.copy2(copie / CONFIG, config)
+    prete = preparer_copie(base, d.base, version_app, migrations)
+    manquantes = 0 if photos is not None else sum(
+        1 for chemin in prete.photos_referencees if not (d.photos / chemin).is_file())
+    return RetourPrepare(Source(base, photos, config), prete,
+                         None if photos_copie is None else len(photos_copie), config is not None, manquantes)
+
+
+def _effacer_dossier(dossier: Path) -> None:
+    """Efface un dossier, fichiers en lecture seule compris ; ce qui reste
+    bloqué part au prochain démarrage (dossier de travail)."""
+    def lecture_seule(fonction, chemin, _exc):
+        try:
+            os.chmod(chemin, 0o700)
+            fonction(chemin)
+        except OSError:
+            pass
+    shutil.rmtree(dossier, onexc=lecture_seule)
+
+
+def supprimer_copie_securite(d: Donnees, nom: str) -> None:
+    """Supprime une copie de sécurité, à la demande de l'utilisateur. Jamais
+    pendant une restauration (marqueur présent). Le dossier est d'abord
+    déplacé dans le dossier de travail : il quitte la liste d'un seul coup, et
+    s'il ne peut pas l'être, rien n'est effacé."""
+    if d.marqueur.exists():
+        raise SauvegardeRefusee("occupe")
+    copie = copie_securite(d, nom)
+    d.travail.mkdir(parents=True, exist_ok=True)
+    corbeille = _dossier_libre(d.travail, "suppression")
+    _renommer(copie, corbeille)
+    _effacer_dossier(corbeille)

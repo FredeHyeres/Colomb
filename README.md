@@ -161,7 +161,12 @@ ferme pas Colomb.
   version précédente de Colomb, affiche ce qu'il contient, puis remplace
   toutes les données après confirmation. Les données d'avant sont d'abord
   copiées dans `sauvegardes\avant-restauration-AAAAMMJJ-HHMMSS\` (base,
-  photos, réglages) ; ces copies ne sont jamais effacées automatiquement.
+  photos, réglages).
+- « Copies d'avant restauration » (même carte) : date, nombre de pigeons,
+  taille. « Revenir à ces données » remet base, photos et réglages de la copie
+  avec les mêmes protections qu'une restauration ; la copie est recopiée, pas
+  déplacée, et reste entière même en cas d'échec ou de coupure. « Supprimer »
+  demande confirmation. Ces copies ne sont jamais effacées automatiquement.
 - Sur un nouvel ordinateur, l'assistant de premier lancement propose aussi de
   restaurer une sauvegarde au lieu de remplir le profil.
 - Copies automatiques : une par jour au démarrage, les 7 dernières sont

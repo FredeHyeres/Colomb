@@ -62,15 +62,20 @@ const Sauvegarde = (() => {
 
   // ── Restauration (commune à Mon Élevage et à l'assistant) ─────────────────
   // zone : élément où s'affichent vérification, aperçu, confirmation et résultat.
-  // demande : { fichier } (sauvegarde complète) ou { copie: nom } (copie automatique).
+  // demande : { fichier } (sauvegarde complète), { copie: nom } (copie
+  // automatique) ou { securite: nom } (copie d'avant restauration).
   async function restaurer(zone, demande, apresSucces) {
     zone.innerHTML = encadre(`⏳ ${t('sauvegarde.verification')}`, 'var(--accent)');
     let apercu;
     try {
-      apercu = demande.fichier
-        ? await appeler('/verifier', { method: 'POST', headers: { 'Content-Type': 'application/zip' },
-                                       body: demande.fichier })
-        : await envoyerJson('/verifier-copie', { nom: demande.copie });
+      if (demande.fichier) {
+        apercu = await appeler('/verifier', { method: 'POST', headers: { 'Content-Type': 'application/zip' },
+                                              body: demande.fichier });
+      } else if (demande.securite) {
+        apercu = await envoyerJson('/verifier-copie-securite', { nom: demande.securite });
+      } else {
+        apercu = await envoyerJson('/verifier-copie', { nom: demande.copie });
+      }
     } catch (erreur) {
       afficherErreur(zone, erreur);
       return;
@@ -87,6 +92,20 @@ const Sauvegarde = (() => {
         photos: photos(apercu.photos) }));
       lignes.push(`<strong>${t('sauvegarde.apercu_remplace', { pigeons: pigeons(actuelles.pigeons),
         photos: photos(actuelles.photos) })}</strong>`);
+    } else if (apercu.type === 'securite') {
+      lignes.push(t('sauvegarde.apercu_securite', { date: date(apercu.date), pigeons: pigeons(apercu.pigeons) }));
+      lignes.push(`<strong>${t('sauvegarde.apercu_securite_remplace', { pigeons: pigeons(actuelles.pigeons),
+        photos: photos(actuelles.photos) })}</strong>`);
+      if (apercu.photos !== null && apercu.photos !== undefined) {
+        lignes.push(t('sauvegarde.apercu_securite_photos', { photos: photos(apercu.photos) }));
+      } else {
+        let sansPhotos = `⚠️ ${t('sauvegarde.apercu_securite_sans_photos')}`;
+        if (apercu.photos_manquantes > 0) {
+          sansPhotos += ` ${t('sauvegarde.apercu_photos_manquantes', { count: apercu.photos_manquantes })}`;
+        }
+        lignes.push(sansPhotos);
+      }
+      if (!apercu.reglages) lignes.push(t('sauvegarde.apercu_securite_sans_reglages'));
     } else {
       lignes.push(t('sauvegarde.apercu_copie', { date: date(apercu.date), pigeons: pigeons(apercu.pigeons) }));
       lignes.push(`<strong>${t('sauvegarde.apercu_copie_remplace', { pigeons: pigeons(actuelles.pigeons) })}</strong>`);
@@ -98,13 +117,16 @@ const Sauvegarde = (() => {
     }
     if (apercu.migree) lignes.push(t('sauvegarde.apercu_migree'));
     lignes.push(t('sauvegarde.apercu_copie_securite'));
+    if (apercu.type === 'securite') lignes.push(t('sauvegarde.apercu_securite_intacte'));
+    const libelleConfirmer = apercu.type === 'securite' ? t('sauvegarde.revenir') : t('sauvegarde.confirmer');
 
     zone.innerHTML = encadre(`
-      <div style="font-weight:600; margin-bottom:6px;">${t('sauvegarde.apercu_titre')}</div>
+      <div style="font-weight:600; margin-bottom:6px;">${t(apercu.type === 'securite'
+        ? 'sauvegarde.apercu_titre_securite' : 'sauvegarde.apercu_titre')}</div>
       ${lignes.map(l => `<p style="margin:6px 0;">${l}</p>`).join('')}
       <div class="form-actions" style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button type="button" class="btn btn-secondary" data-sv="annuler">${t('common.cancel')}</button>
-        <button type="button" class="btn btn-danger" data-sv="confirmer">${t('sauvegarde.confirmer')}</button>
+        <button type="button" class="btn btn-danger" data-sv="confirmer">${libelleConfirmer}</button>
       </div>`, 'var(--danger)');
 
     zone.querySelector('[data-sv="annuler"]').addEventListener('click', async () => {
@@ -178,7 +200,48 @@ const Sauvegarde = (() => {
       <tbody>${lignes}</tbody></table></div>`;
   }
 
-  async function afficherCarte(conteneur) {
+  // Copies d'avant restauration : revenir à ces données, ou les supprimer.
+  function tableauCopiesSecurite(copies) {
+    if (!copies.length) return `<p style="color:var(--text-light);">${t('sauvegarde.securite_aucune')}</p>`;
+    const petit = 'style="padding:6px 12px; font-size:13px;"';
+    const lignes = copies.map(c => {
+      const nom = echapperHtml(c.nom);
+      const revenir = c.etat === 'ok'
+        ? `<button type="button" class="btn btn-secondary" ${petit} data-sv-revenir="${nom}">${t('sauvegarde.revenir')}</button>`
+        : `<span style="color:var(--text-light); font-size:13px;">${t(`sauvegarde.etat_copie.${c.etat}`)}</span>`;
+      const sansPhotos = (c.photos === null || c.photos === undefined)
+        ? `<br><span style="font-size:12px; color:var(--text-light);">${t('sauvegarde.securite_sans_photos')}</span>` : '';
+      return `<tr><td>${date(c.date)}</td><td>${pigeons(c.pigeons)}</td><td>${taille(c.taille)}${sansPhotos}</td>
+        <td style="text-align:right; white-space:nowrap;">${revenir}
+          <button type="button" class="btn btn-danger" ${petit} data-sv-supprimer="${nom}">${t('sauvegarde.supprimer')}</button>
+        </td></tr>`;
+    }).join('');
+    return `<div class="table-container"><table>
+      <thead><tr><th>${t('sauvegarde.col_date')}</th><th>${t('sauvegarde.col_pigeons')}</th>
+        <th>${t('sauvegarde.col_taille')}</th><th></th></tr></thead>
+      <tbody>${lignes}</tbody></table></div>`;
+  }
+
+  function confirmerSuppression(zone, copie, apresSuppression) {
+    zone.innerHTML = encadre(`
+      <p style="margin:0;">${t('sauvegarde.suppression_confirmer', { date: date(copie.date), taille: taille(copie.taille) })}</p>
+      <div class="form-actions" style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-secondary" data-sv="annuler">${t('common.cancel')}</button>
+        <button type="button" class="btn btn-danger" data-sv="supprimer">${t('sauvegarde.supprimer')}</button>
+      </div>`, 'var(--danger)');
+    zone.querySelector('[data-sv="annuler"]').addEventListener('click', () => { zone.innerHTML = ''; });
+    zone.querySelector('[data-sv="supprimer"]').addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        await envoyerJson('/supprimer-copie-securite', { nom: copie.nom });
+        apresSuppression();
+      } catch (erreur) {
+        afficherErreur(zone, erreur);
+      }
+    });
+  }
+
+  async function afficherCarte(conteneur, message) {
     if (!conteneur || !(await modeBureau())) return;
     let etat;
     try {
@@ -216,6 +279,11 @@ const Sauvegarde = (() => {
         <p style="margin:6px 0;">${t('sauvegarde.copies_intro')}</p>
         ${encadre(`💽 ${t('sauvegarde.copies_meme_disque')}`)}
         ${tableauCopies(etat.copies)}
+
+        <div style="font-weight:600; font-size:14px; margin:24px 0 8px; padding-bottom:8px;
+          border-bottom:1px solid var(--border);">${t('sauvegarde.securite_titre')}</div>
+        <p style="margin:6px 0;">${t('sauvegarde.securite_intro')}</p>
+        ${tableauCopiesSecurite(etat.copies_securite || [])}
         <p style="margin-top:10px; font-size:12px; color:var(--text-light); word-break:break-all;">
           ${t('sauvegarde.dossier', { dossier: echapperHtml(etat.dossier_sauvegardes) })}</p>
       </div>`;
@@ -234,6 +302,21 @@ const Sauvegarde = (() => {
         restaurer(zone, { copie: bouton.dataset.svCopie }, recharger);
       });
     });
+    const copiesSecurite = new Map((etat.copies_securite || []).map(c => [c.nom, c]));
+    conteneur.querySelectorAll('[data-sv-revenir]').forEach(bouton => {
+      bouton.addEventListener('click', () => {
+        zone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        restaurer(zone, { securite: bouton.dataset.svRevenir }, recharger);
+      });
+    });
+    conteneur.querySelectorAll('[data-sv-supprimer]').forEach(bouton => {
+      bouton.addEventListener('click', () => {
+        zone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        confirmerSuppression(zone, copiesSecurite.get(bouton.dataset.svSupprimer),
+          () => afficherCarte(conteneur, `✅ ${t('sauvegarde.suppression_faite')}`));
+      });
+    });
+    if (message) zone.innerHTML = encadre(message, 'var(--success)');
   }
 
   return { modeBureau, afficherCarte, restaurer };

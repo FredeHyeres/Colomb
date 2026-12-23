@@ -7,8 +7,14 @@ sous Docker, ces adresses n'existent pas).
   POST /api/sauvegarde/verifier             reçoit un fichier, le vérifie et
                                             le prépare (corps : le zip brut)
   POST /api/sauvegarde/verifier-copie       prépare une copie automatique
+  POST /api/sauvegarde/verifier-copie-securite
+                                            prépare le retour à une copie
+                                            d'avant restauration
   POST /api/sauvegarde/restaurer            applique la préparation
   POST /api/sauvegarde/annuler              abandonne la préparation
+  POST /api/sauvegarde/supprimer-copie-securite
+                                            supprime une copie d'avant
+                                            restauration (jamais automatique)
 
 Les POST passent par le contrôle d'Origin (protection_locale.py) : une autre
 page web ne peut ni lancer une sauvegarde ni restaurer. Le téléchargement est
@@ -173,10 +179,12 @@ def _actuelles(d: restauration.Donnees) -> dict:
 async def etat():
     d = _donnees()
     copies = await asyncio.to_thread(copies_auto.lister, d.sauvegardes, version_base.VERSION_ACTUELLE)
+    copies_securite = await asyncio.to_thread(restauration.lister_copies_securite, d)
     auto = copies_auto.ETAT
     recuperation = restauration.DERNIERE_RECUPERATION
     return {
         "copies": copies,
+        "copies_securite": copies_securite,
         "copie_du_jour": {"statut": auto.statut, "erreur": auto.erreur},
         "recuperation": None if recuperation is None else {
             "copie": str(recuperation.copie), "debut": recuperation.debut, "quand": recuperation.quand},
@@ -307,6 +315,45 @@ async def verifier_copie(corps: CopieDemandee):
         raise
     PREPARATIONS[jeton] = Preparation(dossier, restauration.Source(base))
     return apercu
+
+
+@router.post("/verifier-copie-securite")
+async def verifier_copie_securite(corps: CopieDemandee):
+    """Copie d'avant restauration : base, photos et réglages qu'elle contient
+    (copiés ; la copie elle-même reste intacte)."""
+    d = _donnees()
+    jeton, dossier = _nouvelle_preparation(d)
+    try:
+        retour = await asyncio.to_thread(restauration.preparer_retour, d, corps.nom, dossier)
+        apercu = {"jeton": jeton, "type": "securite", "nom": corps.nom,
+                  "date": restauration.date_copie_securite(corps.nom).isoformat(),
+                  "pigeons": retour.copie.pigeons, "photos": retour.photos, "reglages": retour.reglages,
+                  "migree": retour.copie.migree, "photos_manquantes": retour.photos_manquantes,
+                  "actuelles": _actuelles(d)}
+    except SauvegardeRefusee as exc:
+        _effacer(dossier)
+        raise _refus(exc, 404 if exc.motif == "copie_introuvable" else None)
+    except OSError as exc:
+        _effacer(dossier)
+        raise _refus(SauvegardeRefusee("ecriture", detail=str(exc)[:300]), 500)
+    except BaseException:
+        _effacer(dossier)
+        raise
+    PREPARATIONS[jeton] = Preparation(dossier, retour.source)
+    return apercu
+
+
+@router.post("/supprimer-copie-securite", status_code=204)
+async def supprimer_copie_securite(corps: CopieDemandee):
+    d = _donnees()
+    if GARDE.restauration_en_cours:
+        raise _refus(SauvegardeRefusee("occupe"), 409)
+    try:
+        await asyncio.to_thread(restauration.supprimer_copie_securite, d, corps.nom)
+    except SauvegardeRefusee as exc:
+        raise _refus(exc, {"copie_introuvable": 404, "occupe": 409}.get(exc.motif))
+    except OSError as exc:
+        raise _refus(SauvegardeRefusee("ecriture", detail=str(exc)[:300]), 500)
 
 
 class Jeton(BaseModel):
