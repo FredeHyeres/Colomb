@@ -2,6 +2,9 @@
 // Entrée « À propos » du menu (index.html et sport/index.html) : version,
 // licence (GNU AGPL v3 ou ultérieure), absence de garantie, lien vers le
 // code source et composants inclus avec leur licence.
+// « Vérifier les mises à jour » : un simple lien vers la page des versions,
+// ouvert dans le navigateur. Colomb ne contacte jamais Internet de lui-même
+// (aucune vérification automatique, aucun envoi).
 // Affiche aussi la version sous le menu (#version-colomb), lue dans /health :
 // le numéro n'est écrit qu'à un endroit, backend/VERSION.
 // Utilise la fenêtre modale commune aux deux pages (#modal-overlay).
@@ -9,6 +12,7 @@
   const COPYRIGHT = 'Copyright (C) 2025-2026 Fred Tourneur';
   const CODE_SOURCE = 'https://github.com/FredeHyeres/Colomb';
   const LICENCE = 'https://www.gnu.org/licenses/agpl-3.0.html';
+  const MISES_A_JOUR = 'https://github.com/FredeHyeres/Colomb/releases';
   const element = (id) => document.getElementById(id);
 
   async function versionColomb() {
@@ -43,6 +47,8 @@
           ${version ? `<div style="opacity:0.7;">${echapperHtml(t('apropos.version', { version }))}</div>` : ''}
           <div style="margin-top:4px;">${echapperHtml(COPYRIGHT)}</div>
         </div>
+        <p style="margin-bottom:10px;">${lien(MISES_A_JOUR, t('apropos.mises_a_jour'))}<br>
+          <span style="font-size:13px; opacity:0.7;">${echapperHtml(t('apropos.mises_a_jour_note'))}</span></p>
         <p style="margin-bottom:10px;">${echapperHtml(t('apropos.libre'))}</p>
         <p style="margin-bottom:10px;">${echapperHtml(t('apropos.garantie'))}</p>
         <p style="margin-bottom:10px;">${lien(LICENCE, t('apropos.licence_lien'))}. ${echapperHtml(t('apropos.licence_fichier'))}</p>

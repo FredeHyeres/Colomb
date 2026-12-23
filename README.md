@@ -154,6 +154,11 @@ journaux » et « Quitter Colomb ».
 Un seul Colomb par dossier de données : un deuxième lancement, même pendant le
 démarrage du premier, ouvre simplement le navigateur sur le premier.
 
+Mises à jour : « À propos » (en bas du menu) > « Vérifier les mises à jour »
+ouvre la [page des versions](https://github.com/FredeHyeres/Colomb/releases)
+dans le navigateur. Colomb ne se connecte jamais tout seul à Internet : ni
+vérification automatique, ni envoi de données.
+
 | | Emplacement |
 |---|---|
 | Base de données | `%LOCALAPPDATA%\Colomb\colomb.db` |

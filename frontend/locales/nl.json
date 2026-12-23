@@ -1647,6 +1647,8 @@
     "licence_lien": "De licentie lezen (in het Engels)",
     "licence_fichier": "De volledige tekst staat ook in het bestand LICENSE dat bij Colomb wordt geleverd.",
     "code_lien": "Broncode van Colomb",
+    "mises_a_jour": "Controleren op updates",
+    "mises_a_jour_note": "Opent de pagina met de versies van Colomb in uw browser, om ze met uw versie te vergelijken. Colomb maakt nooit zelf verbinding met internet.",
     "composants": "Meegeleverde onderdelen, elk onder een eigen licentie: jsPDF en Chart.js (MIT), lettertypen Inter en Playfair Display (SIL Open Font License 1.1)."
   },
   "sauvegarde": {

@@ -1647,6 +1647,8 @@
     "licence_lien": "Lire la licence (en anglais)",
     "licence_fichier": "Le texte complet est aussi dans le fichier LICENSE fourni avec Colomb.",
     "code_lien": "Code source de Colomb",
+    "mises_a_jour": "Vérifier les mises à jour",
+    "mises_a_jour_note": "Ouvre la page des versions de Colomb dans votre navigateur, pour la comparer à votre version. Colomb ne se connecte jamais tout seul à Internet.",
     "composants": "Composants inclus, chacun sous sa propre licence : jsPDF et Chart.js (MIT), polices Inter et Playfair Display (SIL Open Font License 1.1)."
   },
   "sauvegarde": {

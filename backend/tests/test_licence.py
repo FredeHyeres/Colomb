@@ -32,7 +32,8 @@ ANCIENNE_LICENCE = re.compile(
     r"BY-NC-ND|BY--NC--ND|creativecommons|non[ -]commerci|non--commercial|niet-commercieel|"
     r"usage commercial interdit|revente|à titre onéreux|tous droits réservés|"
     r"œuvres dérivées interdite|modification .{0,40}interdite", re.IGNORECASE)
-CLES = ("menu", "titre", "version", "libre", "garantie", "licence_lien", "licence_fichier", "code_lien", "composants")
+CLES = ("menu", "titre", "version", "libre", "garantie", "licence_lien", "licence_fichier", "code_lien", "composants",
+        "mises_a_jour", "mises_a_jour_note")
 PAGES = {"index.html": "js/apropos.js", "sport/index.html": "../js/apropos.js"}
 
 
