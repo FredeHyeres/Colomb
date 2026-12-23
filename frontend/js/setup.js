@@ -154,6 +154,11 @@ async function setupCheckExistingConfig() {
     const data = await res.json();
     if (!data.first_launch) {
       window.location.href = 'index.html';
+    } else if (data.langue_installation) {
+      // Colomb installé : l'assistant s'ouvre dans la langue choisie pendant
+      // l'installation (après la langue du navigateur, appliquée au chargement).
+      await i18nReady;
+      if (getCurrentLang() !== data.langue_installation) await setLanguage(data.langue_installation);
     }
   } catch (err) {
     // Backend injoignable : on laisse l'assistant s'afficher.

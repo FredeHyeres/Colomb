@@ -5,8 +5,10 @@ Avec Colomb.bat, ils s'affichent dans la fenêtre. Sans fenêtre (pythonw.exe,
 Colomb installé), les erreurs s'affichent dans une boîte de dialogue Windows,
 avec le chemin du journal ; tout est aussi noté dans le journal (journal.py).
 
-Langue : celle choisie dans Colomb (config.json), sinon celle de Windows (fr,
-nl, sinon en). La variable COLOMB_LANGUE (fr, nl ou en) l'impose (tests).
+Langue : celle choisie dans Colomb (config.json), sinon celle choisie pendant
+l'installation (langue-installation.txt, écrit par l'installateur à côté du
+dossier backend), sinon celle de Windows (fr, nl, sinon en). La variable
+COLOMB_LANGUE (fr, nl ou en) l'impose (tests).
 COLOMB_SANS_DIALOGUE=1 supprime les boîtes de dialogue (tests automatiques :
 personne pour cliquer « OK ») ; les messages restent dans le journal.
 
@@ -21,6 +23,10 @@ from pathlib import Path
 from typing import Optional
 
 LANGUES = ("fr", "nl", "en")
+# Écrit par l'installateur dans le dossier du programme (absent sous Docker et
+# dans le dépôt) : langue des premiers messages et de l'assistant de premier
+# lancement, tant que l'utilisateur n'en a pas choisi une dans Colomb.
+FICHIER_LANGUE_INSTALLATION = Path(__file__).resolve().parents[1] / "langue-installation.txt"
 
 TEXTES = {
     "fr": {
@@ -229,6 +235,15 @@ def langue_windows() -> str:
     return code.lower() if code.lower() in LANGUES else "en"
 
 
+def langue_installation() -> Optional[str]:
+    """Langue choisie pendant l'installation de Colomb, ou None."""
+    try:
+        code = FICHIER_LANGUE_INSTALLATION.read_text(encoding="utf-8-sig").strip().lower()
+    except (OSError, ValueError):
+        return None
+    return code if code in LANGUES else None
+
+
 def langue(fichier_config: Optional[Path]) -> str:
     impose = os.environ.get("COLOMB_LANGUE", "").strip().lower()
     if impose in LANGUES:
@@ -237,7 +252,7 @@ def langue(fichier_config: Optional[Path]) -> str:
         choisie = json.loads(Path(fichier_config).read_text(encoding="utf-8")).get("lang")
     except (OSError, ValueError, TypeError, AttributeError):
         choisie = None
-    return choisie if choisie in LANGUES else langue_windows()
+    return choisie if choisie in LANGUES else (langue_installation() or langue_windows())
 
 
 def texte(langue_: str, cle: str, **params) -> str:

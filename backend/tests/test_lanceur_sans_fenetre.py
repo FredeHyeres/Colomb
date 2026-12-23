@@ -94,6 +94,43 @@ def test_choix_de_la_langue(tmp_path, monkeypatch):
     assert messages_bureau.langue(config) == "en"                             # imposée
 
 
+def test_langue_choisie_a_l_installation(tmp_path, monkeypatch):
+    """Colomb installé : la langue choisie dans l'installateur sert aux
+    messages et à l'assistant tant qu'aucune n'est choisie dans Colomb."""
+    import asyncio
+    import config_manager
+    assert messages_bureau.FICHIER_LANGUE_INSTALLATION == BACKEND.parent / "langue-installation.txt"
+    config, fichier = tmp_path / "config.json", tmp_path / "langue-installation.txt"
+    monkeypatch.delenv("COLOMB_LANGUE", raising=False)
+    monkeypatch.setattr(messages_bureau, "FICHIER_LANGUE_INSTALLATION", fichier)
+    assert messages_bureau.langue_installation() is None                      # dépôt, Docker
+    assert messages_bureau.langue(config) == messages_bureau.langue_windows()
+    assert asyncio.run(config_manager.get_config_status())["langue_installation"] is None
+    fichier.write_text("nl", encoding="utf-8")
+    assert messages_bureau.langue(config) == "nl"
+    assert asyncio.run(config_manager.get_config_status())["langue_installation"] == "nl"
+    config.write_text(json.dumps({"lang": "en"}), encoding="utf-8")
+    assert messages_bureau.langue(config) == "en"                             # choisie dans Colomb
+    fichier.write_text("\ufeffFR\r\n", encoding="utf-8")
+    assert messages_bureau.langue_installation() == "fr"
+    for illisible in ("de", "", "fr nl"):
+        fichier.write_text(illisible, encoding="utf-8")
+        assert messages_bureau.langue_installation() is None
+    monkeypatch.setenv("COLOMB_LANGUE", "en")
+    fichier.write_text("nl", encoding="utf-8")
+    assert messages_bureau.langue(tmp_path / "absent.json") == "en"           # imposée (tests)
+
+
+@pytest.mark.skipif(not (BACKEND.parent / "frontend").is_dir(), reason="pages absentes (conteneur)")
+def test_assistant_dans_la_langue_de_l_installation():
+    """L'assistant applique la langue de l'installation après celle du
+    navigateur (chargée au démarrage de la page), jamais avant."""
+    js = (BACKEND.parent / "frontend" / "js" / "setup.js").read_text(encoding="utf-8")
+    bloc = js[js.index("async function setupCheckExistingConfig"):js.index("document.addEventListener('DOMContentLoaded'")]
+    assert "data.langue_installation" in bloc
+    assert bloc.index("await i18nReady") < bloc.index("setLanguage(data.langue_installation)")
+
+
 @pytest.mark.parametrize("erreur, attendu_nl, attendu_en", [
     (version_base.BasePlusRecente(Path("colomb.db"), 9, 1), "versie 9", "version 9"),
     (version_base.BaseIllisible(Path("colomb.db"), "disk I/O error"), "kan niet worden gelezen",
