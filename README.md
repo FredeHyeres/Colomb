@@ -11,7 +11,7 @@
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql)
 ![Docker](https://img.shields.io/badge/Deploy-Docker-2496ED?logo=docker)
 ![Langues](https://img.shields.io/badge/🌍%20Langues-FR%20%7C%20NL%20%7C%20EN-success)
-[![Licence](https://img.shields.io/badge/Licence-CC%20BY--NC--ND%204.0-lightgrey)](LICENSE)
+[![Licence : AGPL-3.0-or-later](https://img.shields.io/badge/Licence-AGPL--3.0--or--later-blue)](LICENSE)
 
 
 ## Versions
@@ -244,18 +244,25 @@ docker exec colombo_backend python seed_demo_en.py
 
 Les contributions sont les bienvenues ! N'hésite pas à ouvrir une [issue](../../issues) ou une [pull request](../../pulls).
 
+En proposant une contribution, tu acceptes qu'elle soit publiée sous la même licence que Colomb (GNU AGPL v3 ou ultérieure, voir ci-dessous).
+
 ---
 
 ## 📜 Licence
 
-© 2025 Tourneur Fred — [Creative Commons BY-NC-ND 4.0](LICENSE)
+Copyright (C) 2025-2026 Fred Tourneur
 
-Ce projet est sous licence **CC BY-NC-ND 4.0** ([texte complet](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.fr)) :
+Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la **GNU Affero General Public License** publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure (`AGPL-3.0-or-later`). Texte complet : [LICENSE](LICENSE).
 
-- ✅ Partage et redistribution autorisés (avec attribution)
-- ✅ Utilisation et distribution gratuites
-- ❌ Modification / création d'œuvres dérivées interdite
-- ❌ Usage commercial interdit
+Colomb est distribué dans l'espoir qu'il sera utile, mais **sans aucune garantie**, pas même la garantie implicite de qualité marchande ou d'adéquation à un usage particulier. Voir la licence pour plus de détails.
+
+En résumé (seul le texte de la licence fait foi) :
+
+- ✅ Utilisation, copie, modification et redistribution libres, y compris à titre commercial
+- 📄 Toute version redistribuée, modifiée ou non, reste sous la même licence, avec son code source et ces mentions
+- 🌐 Une version modifiée mise à disposition sur un serveur doit en proposer le code source à ses utilisateurs
+
+Les bibliothèques et polices incluses gardent leur propre licence (MIT, SIL Open Font License 1.1) : voir [frontend/vendor/LISEZMOI.md](frontend/vendor/LISEZMOI.md).
 
 ---
 

@@ -1638,6 +1638,17 @@
     "ferme_message": "Je kunt dit tabblad sluiten.",
     "ferme_relancer": "Start Colomb gewoon opnieuw (Colomb.bat) om het weer te openen."
   },
+  "apropos": {
+    "menu": "Over Colomb",
+    "titre": "Over Colomb",
+    "version": "Versie {version}",
+    "libre": "Colomb is vrije software: je mag het verder verspreiden en wijzigen onder de voorwaarden van de GNU Affero General Public License, zoals gepubliceerd door de Free Software Foundation, versie 3 of (naar keuze) een latere versie.",
+    "garantie": "Colomb wordt verspreid in de hoop dat het nuttig is, maar zonder enige garantie, zelfs zonder de impliciete garantie van verkoopbaarheid of geschiktheid voor een bepaald doel.",
+    "licence_lien": "De licentie lezen (in het Engels)",
+    "licence_fichier": "De volledige tekst staat ook in het bestand LICENSE dat bij Colomb wordt geleverd.",
+    "code_lien": "Broncode van Colomb",
+    "composants": "Meegeleverde onderdelen, elk onder een eigen licentie: jsPDF en Chart.js (MIT), lettertypen Inter en Playfair Display (SIL Open Font License 1.1)."
+  },
   "sauvegarde": {
     "titre": "Back-up",
     "intro": "Bewaar al je gegevens (duiven, foto's, instellingen) in één bestand en kopieer het daarna naar een USB-stick of je online opslag. Je kunt het hier terugzetten, of op een andere computer bij de eerste start van Colomb.",

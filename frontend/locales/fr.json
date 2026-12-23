@@ -1638,6 +1638,17 @@
     "ferme_message": "Vous pouvez fermer cet onglet.",
     "ferme_relancer": "Pour rouvrir Colomb, relancez-le comme d'habitude (Colomb.bat)."
   },
+  "apropos": {
+    "menu": "À propos",
+    "titre": "À propos de Colomb",
+    "version": "Version {version}",
+    "libre": "Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU Affero General Public License publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure.",
+    "garantie": "Colomb est distribué dans l'espoir qu'il sera utile, mais sans aucune garantie, pas même la garantie implicite de qualité marchande ou d'adéquation à un usage particulier.",
+    "licence_lien": "Lire la licence (en anglais)",
+    "licence_fichier": "Le texte complet est aussi dans le fichier LICENSE fourni avec Colomb.",
+    "code_lien": "Code source de Colomb",
+    "composants": "Composants inclus, chacun sous sa propre licence : jsPDF et Chart.js (MIT), polices Inter et Playfair Display (SIL Open Font License 1.1)."
+  },
   "sauvegarde": {
     "titre": "Sauvegarde",
     "intro": "Enregistrez toutes vos données (pigeons, photos, réglages) dans un seul fichier, puis copiez-le sur une clé USB ou dans votre espace en ligne. Vous pourrez le restaurer ici, ou sur un autre ordinateur au premier lancement de Colomb.",

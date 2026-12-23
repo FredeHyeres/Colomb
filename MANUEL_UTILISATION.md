@@ -5,7 +5,7 @@ Version 3.0 — Mai 2026
 
 **Développeur :** F. Tourneur — [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
 
-**Licence :** Libre d'utilisation et de distribution — Toute utilisation commerciale ou revente est interdite.
+**Licence :** logiciel libre, GNU Affero General Public License version 3 ou ultérieure (AGPL-3.0-or-later).
 
 ---
 
@@ -648,8 +648,9 @@ Les exports PDF (fiche pigeon, pedigree) utilisent l'en-tête configurée dans *
 **Développeur :** F. Tourneur
 **Contact :** [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
 
-**Licence :** Logiciel libre d'utilisation et de distribution.
-Toute utilisation commerciale, revente ou redistribution à titre onéreux est strictement interdite.
-La modification du logiciel est autorisée à condition de conserver la mention du développeur original.
+**Licence :** Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU Affero General Public License publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure.
+Colomb est fourni sans aucune garantie. Texte complet : fichier `LICENSE` fourni avec Colomb, ou <https://www.gnu.org/licenses/agpl-3.0.html>.
 
-*© 2026 F. Tourneur — Tous droits réservés sur le code source.*
+**Code source :** <https://github.com/FredeHyeres/Colomb>
+
+*Copyright (C) 2025-2026 Fred Tourneur*

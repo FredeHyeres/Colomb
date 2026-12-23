@@ -1,2 +1,4 @@
 # Scripts Windows : toujours en CRLF, quelle que soit la machine.
 *.bat text eol=crlf
+# Texte officiel de la licence, à garder octet pour octet (fins de ligne comprises).
+LICENSE -text
