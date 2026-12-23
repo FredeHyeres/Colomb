@@ -74,7 +74,7 @@ async def lifespan(app: FastAPI):
         etat = await asyncio.to_thread(copies_auto.copie_du_jour, engine.url.database)
         if etat.statut == "echec":
             print(copies_auto.message_echec(etat), flush=True)
-            log.warning("Copie du jour impossible : %s", etat.erreur)
+            log.warning("Copie du jour impossible : %s", etat.resume)
         else:
             log.info("Copie du jour : %s", "faite" if etat.statut == "faite" else "déjà faite")
 

@@ -13,10 +13,20 @@ Au plus cinq fichiers de 1 Mo : colomb.log, puis colomb.log.1 à .4 (les plus
 anciens sont effacés). Un plantage brutal de Python (faulthandler) est noté
 dans plantage.log, à côté.
 
-Aucune donnée personnelle : ni contenu des requêtes, ni noms, ni coordonnées.
-Le dossier de l'utilisateur est remplacé par %USERPROFILE% dans tout le
-journal. Le journal n'est jamais mis dans une sauvegarde (archive_colomb.py
-n'y prend que la base, les photos et les réglages).
+Aucune donnée personnelle : ni contenu des requêtes, ni noms, ni coordonnées,
+ni matricules. Le message d'une erreur peut en contenir : une erreur
+SQLAlchemy recopie les paramètres de la requête, PostgreSQL cite la valeur
+refusée (« Key (matricule)=(…) »), un pigeon s'affiche avec son matricule
+(<Pigeon BE-…>), int('…') cite ce qu'il n'a pas pu lire. Dans le journal, une
+erreur garde donc sa trace (fichiers, lignes, fonctions), son type et ses
+codes (SQLITE_CONSTRAINT_UNIQUE, 23505…), mais pas son message : seulement
+pour les erreurs dont le message ne vient que du code (_MESSAGES_SURS) et
+pour les erreurs du système (code et nom du fichier, sans son dossier). Même
+chose pour une erreur passée en paramètre d'un message, et pour les
+avertissements (sauf ceux d'obsolescence, qui parlent du code). Le dossier
+de l'utilisateur est remplacé par %USERPROFILE% dans tout le journal. Le
+journal n'est jamais mis dans une sauvegarde (archive_colomb.py n'y prend
+que la base, les photos et les réglages).
 
 Si le dossier de données n'est pas accessible, le journal va dans
 %TEMP%\\Colomb\\journaux ; s'il ne peut aller nulle part, Colomb démarre quand
@@ -28,9 +38,11 @@ import faulthandler
 import logging
 import logging.handlers
 import os
+import re
 import sys
 import tempfile
 import threading
+import traceback
 from pathlib import Path
 from typing import Optional
 
@@ -70,9 +82,132 @@ def masquer(texte: str) -> str:
         debut = i + len(cible)
 
 
+# ── Erreurs sans données saisies ─────────────────────────────────────────────
+
+# Erreurs dont le message ne vient que du code de Colomb ou de Python (noms
+# de types, d'attributs, de modules), jamais de ce que l'utilisateur a saisi.
+_MESSAGES_SURS = (AttributeError, NameError, ImportError, IndexError, TypeError, ZeroDivisionError,
+                  RecursionError, NotImplementedError, MemoryError, UnicodeError)
+# Codes d'erreur à garder (énumérations, jamais des valeurs saisies) :
+# motif et code des erreurs de Colomb, SQLSTATE de PostgreSQL, nom de
+# l'erreur SQLite, code de SQLAlchemy, statut HTTP.
+_PRECISIONS = ("motif", "code", "sqlstate", "pgcode", "sqlite_errorname", "status_code")
+_CODE = re.compile(r"[A-Za-z0-9_]{1,40}")        # sans tiret : rien d'un matricule ni d'un e-mail
+MASQUE = "message masqué"
+
+
+def _nom(exc: BaseException) -> str:
+    type_ = type(exc)
+    return type_.__qualname__ if type_.__module__ == "builtins" else f"{type_.__module__}.{type_.__qualname__}"
+
+
+def _precisions(exc: BaseException) -> list:
+    morceaux = []
+    for attribut in _PRECISIONS:
+        try:
+            valeur = getattr(exc, attribut, None)
+        except Exception:
+            continue
+        if isinstance(valeur, int) and not isinstance(valeur, bool):
+            morceaux.append(f"{attribut} {valeur}")
+        elif isinstance(valeur, str) and _CODE.fullmatch(valeur):
+            morceaux.append(f"{attribut} {valeur}")
+    return morceaux
+
+
+def resume(exc: BaseException) -> str:
+    """Type d'une erreur et ses codes ; son message seulement s'il ne peut
+    pas contenir de données saisies (voir en tête du fichier)."""
+    nom = _nom(exc)
+    try:
+        if isinstance(exc, OSError):
+            code = (f"WinError {exc.winerror}" if getattr(exc, "winerror", None)
+                    else f"Errno {exc.errno}" if exc.errno is not None else None)
+            texte = f"[{code}] {exc.strerror}" if code and exc.strerror else f"[{MASQUE}]"
+            fichiers = [Path(str(f)).name for f in (exc.filename, exc.filename2) if f not in (None, "")]
+            return f"{nom}: {texte}" + (f" ({', '.join(fichiers)})" if fichiers else "")
+        if isinstance(exc, _MESSAGES_SURS):
+            message = str(exc)
+            return f"{nom}: {message}" if message else nom
+    except Exception:
+        pass
+    precisions = _precisions(exc)
+    origine = getattr(exc, "orig", None)               # erreur SQLAlchemy : celle du pilote
+    if isinstance(origine, BaseException):
+        precisions.insert(0, " ".join([_nom(origine)] + _precisions(origine)))
+    return f"{nom}: [{MASQUE}]" + (f" ({', '.join(precisions)})" if precisions else "")
+
+
+_CAUSE = "L'erreur ci-dessus a directement causé la suivante :"
+_PENDANT = "Pendant le traitement de l'erreur ci-dessus, une autre erreur s'est produite :"
+
+
+def trace(exc_info) -> str:
+    """Comme traceback.format_exception (erreurs enchaînées et groupes
+    compris), avec resume() à la place du message de chaque erreur."""
+    exc = exc_info[1] if isinstance(exc_info, tuple) else exc_info
+    return "".join(_lignes(exc, set())).rstrip("\n") if exc is not None else ""
+
+
+def _lignes(exc: BaseException, vues: set) -> list:
+    chaine = []                                   # de la plus récente à la plus ancienne
+    while exc is not None and id(exc) not in vues:
+        vues.add(id(exc))
+        chaine.append(exc)
+        exc = exc.__cause__ if exc.__cause__ is not None else (
+            None if exc.__suppress_context__ else exc.__context__)
+    lignes = []
+    for rang, erreur in enumerate(reversed(chaine)):
+        if rang:
+            lignes.append(f"\n{_CAUSE if erreur.__cause__ is not None else _PENDANT}\n\n")
+        lignes.append("Traceback (most recent call last):\n")
+        lignes.extend(traceback.format_tb(erreur.__traceback__))
+        lignes.append(resume(erreur) + "\n")
+        if isinstance(erreur, BaseExceptionGroup):
+            for numero, sous in enumerate(erreur.exceptions, 1):
+                lignes.append(f"+---------------- {numero} ----------------\n")
+                texte = "".join(_lignes(sous, vues)).rstrip("\n")
+                lignes.extend(f"| {ligne}\n" for ligne in texte.split("\n"))
+    return lignes
+
+
+_AVERTISSEMENT = re.compile(r"^(?P<lieu>.*?:\d+): (?P<categorie>\w+): ", re.S)
+
+
+def _avertissement(texte: str) -> str:
+    """Avertissement de Python (logging.captureWarnings) : lieu et catégorie ;
+    le message seulement pour l'obsolescence (il parle du code)."""
+    m = _AVERTISSEMENT.match(texte)
+    if m is None:
+        return f"Avertissement ({MASQUE})"
+    if m["categorie"].endswith("DeprecationWarning") or m["categorie"] == "FutureWarning":
+        return texte.rstrip()
+    return f"{m['lieu']}: {m['categorie']} ({MASQUE})"
+
+
+def _sans_donnees(record: logging.LogRecord) -> logging.LogRecord:
+    """Copie de l'enregistrement, sans message d'erreur ni d'avertissement."""
+    copie = logging.makeLogRecord(record.__dict__)
+    # Trace déjà mise en forme (avec les messages) par un autre gestionnaire : refaite.
+    copie.exc_text = None
+    if record.name == "py.warnings":
+        copie.msg, copie.args = _avertissement(record.getMessage()), None
+        return copie
+    if isinstance(record.msg, BaseException):
+        copie.msg = resume(record.msg)
+    if isinstance(record.args, tuple):
+        copie.args = tuple(resume(a) if isinstance(a, BaseException) else a for a in record.args)
+    elif isinstance(record.args, dict):
+        copie.args = {k: resume(v) if isinstance(v, BaseException) else v for k, v in record.args.items()}
+    return copie
+
+
 class _FormatFichier(logging.Formatter):
     def format(self, record):
-        return masquer(super().format(record))
+        return masquer(super().format(_sans_donnees(record)))
+
+    def formatException(self, exc_info):
+        return trace(exc_info)
 
 
 class _FormatConsole(logging.Formatter):

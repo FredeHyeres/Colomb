@@ -217,9 +217,12 @@ vérification automatique, ni envoi de données.
   nouvelle base à la place d'un fichier illisible.
 - Journal : `%LOCALAPPDATA%\Colomb\journaux\colomb.log` (démarrage, arrêt,
   base, copies, sauvegardes et restaurations, erreurs avec leur trace
-  complète ; au plus cinq fichiers de 1 Mo). Sans nom ni coordonnées, le
-  dossier de l'utilisateur y est écrit `%USERPROFILE%`. Jamais mis dans une
-  sauvegarde. Un plantage de Python est noté dans `plantage.log`.
+  complète ; au plus cinq fichiers de 1 Mo). Aucun nom, e-mail, téléphone
+  ni matricule, même quand une erreur de la base les contient : chaque
+  erreur y garde sa trace, son type et ses codes (`SQLITE_CONSTRAINT_UNIQUE`,
+  `23505`…), mais pas son message. Le dossier de l'utilisateur y est écrit
+  `%USERPROFILE%`. Jamais mis dans une sauvegarde. Un plantage de Python est
+  noté dans `plantage.log`.
 
 ---
 

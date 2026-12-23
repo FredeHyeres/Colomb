@@ -33,7 +33,8 @@ _NOM_COPIE = re.compile(r"^colomb-(\d{8})-(\d{6})-(.+?)(?:-\d+)?\.db$")
 class EtatCopieDuJour:
     statut: str                      # faite, deja_faite, echec, aucune
     fichier: Optional[Path] = None
-    erreur: Optional[str] = None
+    erreur: Optional[str] = None     # pour l'utilisateur
+    resume: Optional[str] = None     # pour le journal : type et codes, sans message
 
 
 ETAT = EtatCopieDuJour("aucune")
@@ -71,7 +72,8 @@ def copie_du_jour(fichier_base, aujourd_hui: Optional[date] = None) -> EtatCopie
             return ETAT
         fichier = sauvegarder(fichier_base, MOTIF)
     except (SauvegardeImpossible, OSError, sqlite3.Error) as exc:
-        ETAT = EtatCopieDuJour("echec", erreur=str(exc))
+        import journal
+        ETAT = EtatCopieDuJour("echec", erreur=str(exc), resume=journal.resume(exc))
         return ETAT
     faire_tourner(dossier)
     ETAT = EtatCopieDuJour("faite", fichier=fichier)

@@ -113,12 +113,15 @@ def t(cle: str, **params) -> str:
     return messages_bureau.texte(_LANGUE["code"], cle, **params)
 
 
-def dire(message: str, niveau: int = logging.INFO, boite: bool = False) -> None:
-    """Note le message dans le journal, puis :
+def dire(message: str, niveau: int = logging.INFO, boite: bool = False, noter: bool = True) -> None:
+    """Note le message dans le journal (sauf noter=False : message qui
+    recopie celui d'une erreur, donc peut-être des données saisies ; la trace
+    est alors notée à part, sans message), puis :
     - avec une fenêtre (Colomb.bat) : l'y affiche ;
     - sans fenêtre : boîte de dialogue pour une erreur (ou si boite=True),
       avec le chemin du journal ; rien sinon."""
-    log.log(niveau, message)
+    if noter:
+        log.log(niveau, message)
     if AVEC_FENETRE:
         print(message, flush=True)
         return
@@ -449,16 +452,19 @@ def _lancer(args, port: int, dossier: Path) -> int:
         return CODE_DOSSIER
     except restauration.RecuperationImpossible as erreur:
         log.error("Restauration interrompue non réparée", exc_info=True)
-        dire(f"{t('impossible')}\n{t('recuperation_impossible', detail=erreur)}", logging.ERROR)
+        dire(f"{t('impossible')}\n{t('recuperation_impossible', detail=erreur)}", logging.ERROR, noter=False)
         return CODE_BASE
     except (version_base.BasePlusRecente, version_base.BaseIllisible,
             version_base.MigrationImpossible) as erreur:
         log.error("Base refusée (%s)", type(erreur).__name__, exc_info=True)
-        dire(f"{t('impossible')}\n{messages_bureau.erreur_de_base(_LANGUE['code'], erreur)}", logging.ERROR)
+        # Base plus récente : numéros de version et chemin seulement. Les
+        # autres recopient le texte d'une erreur de la base (trace notée à part).
+        dire(f"{t('impossible')}\n{messages_bureau.erreur_de_base(_LANGUE['code'], erreur)}", logging.ERROR,
+             noter=isinstance(erreur, version_base.BasePlusRecente))
         return CODE_BASE
     except (sqlite3.Error, OSError) as erreur:   # imprévu : message court, sans trace
         log.error("Base non préparée", exc_info=True)
-        dire(t("base_imprevue", detail=f"{type(erreur).__name__} : {erreur}"), logging.ERROR)
+        dire(t("base_imprevue", detail=f"{type(erreur).__name__} : {erreur}"), logging.ERROR, noter=False)
         return CODE_BASE
     dire(t("demarre", dossier=fichier.parent))
 

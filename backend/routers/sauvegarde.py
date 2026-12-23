@@ -30,6 +30,7 @@ import logging
 import secrets
 import shutil
 import sqlite3
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -133,9 +134,14 @@ def _donnees() -> restauration.Donnees:
 def _refus(exc: SauvegardeRefusee, statut: Optional[int] = None) -> HTTPException:
     if statut is None:
         statut = 507 if exc.motif == "espace_disque" else 422
+    # Le détail (texte d'une erreur, qui peut citer des noms ou des
+    # matricules) va à l'utilisateur ; le journal n'a que le type et les
+    # codes de l'erreur d'origine (journal.resume).
+    import journal
+    origine = exc.__cause__ or exc.__context__ or sys.exc_info()[1]
     log.log(logging.ERROR if statut >= 500 else logging.WARNING,
             "Refus ou échec (%s, %s)%s", exc.motif, statut,
-            f" : {exc.params['detail']}" if exc.params.get("detail") else "")
+            f" : {journal.resume(origine)}" if origine is not None and origine is not exc else "")
     return HTTPException(status_code=statut, detail=exc.detail())
 
 
