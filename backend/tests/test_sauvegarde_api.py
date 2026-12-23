@@ -245,6 +245,7 @@ def test_une_autre_page_ne_peut_ni_sauvegarder_ni_restaurer(colomb):
 
 
 def test_absent_sous_docker_et_cors_inchange(tmp_path):
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     r = rejouer(tmp_path, [
         ("etat", "GET", "/api/sauvegarde/etat", {}, {}),
         ("creer", "POST", "/api/sauvegarde/creer", {"origin": "http://localhost:8080"}, {}),

@@ -63,6 +63,7 @@ def test_mode_bureau(tmp_path):
 
 
 def test_docker_inchange(tmp_path):
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     resultat = essayer(tmp_path, "docker", ["/health", "/uploads/essai.jpg"])
     assert resultat["/health"]["statut"] == 200 and resultat["/health"]["cache"] is None
     assert resultat["/uploads/essai.jpg"]["cache"] is None

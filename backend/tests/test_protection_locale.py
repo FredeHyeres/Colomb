@@ -123,6 +123,7 @@ def test_colomb_et_les_outils_locaux_ecrivent_normalement(tmp_path):
 
 def test_docker_inchange(tmp_path):
     """Docker : pas de contrôle de l'origine (le frontend est sur un autre port)."""
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     r = rejouer(tmp_path, [("etranger", "POST", "/api/route-absente", ETRANGER, {})], mode="docker")
     assert r["etranger"]["statut"] == 404
 
@@ -157,6 +158,7 @@ def test_quitter_mode_bureau_controle_origine(tmp_path):
 
 
 def test_quitter_absent_sous_docker(tmp_path):
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     r = rejouer(tmp_path, [
         ("colomb", "POST", "/api/bureau/quitter", {"origin": "http://localhost:8080"}, {}),
         ("sante", "GET", "/health", {}, {}),
