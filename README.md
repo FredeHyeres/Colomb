@@ -197,6 +197,11 @@ ferme pas Colomb.
   récente, mise à jour ou copie de sauvegarde impossible, restauration
   interrompue impossible à défaire (code 3). Colomb ne crée jamais une
   nouvelle base à la place d'un fichier illisible.
+- Journal : `%LOCALAPPDATA%\Colomb\journaux\colomb.log` (démarrage, arrêt,
+  base, copies, sauvegardes et restaurations, erreurs avec leur trace
+  complète ; au plus cinq fichiers de 1 Mo). Sans nom ni coordonnées, le
+  dossier de l'utilisateur y est écrit `%USERPROFILE%`. Jamais mis dans une
+  sauvegarde. Un plantage de Python est noté dans `plantage.log`.
 
 ---
 

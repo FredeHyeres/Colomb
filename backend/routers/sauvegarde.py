@@ -26,6 +26,7 @@ les connexions à la base sont fermées : aucune écriture ne peut se glisser
 entre la copie de sécurité et le remplacement.
 """
 import asyncio
+import logging
 import secrets
 import shutil
 import sqlite3
@@ -48,6 +49,9 @@ import version_base
 from archive_colomb import MIO, SauvegardeRefusee
 from database import engine
 from sauvegarde_sqlite import SauvegardeImpossible, copier_base
+
+# Journal (journal.py) : refus, échecs et résultats, sans noms ni contenu.
+log = logging.getLogger("colomb.sauvegarde")
 
 router = APIRouter(prefix="/api/sauvegarde", tags=["Sauvegarde"])
 
@@ -129,6 +133,9 @@ def _donnees() -> restauration.Donnees:
 def _refus(exc: SauvegardeRefusee, statut: Optional[int] = None) -> HTTPException:
     if statut is None:
         statut = 507 if exc.motif == "espace_disque" else 422
+    log.log(logging.ERROR if statut >= 500 else logging.WARNING,
+            "Refus ou échec (%s, %s)%s", exc.motif, statut,
+            f" : {exc.params['detail']}" if exc.params.get("detail") else "")
     return HTTPException(status_code=statut, detail=exc.detail())
 
 
@@ -208,6 +215,7 @@ async def creer(request: Request):
     except OSError as exc:
         raise _refus(SauvegardeRefusee("ecriture", detail=str(exc)[:300]), 500)
     TELECHARGEMENTS[jeton] = Telechargement(fichier, nom)
+    log.info("Sauvegarde créée : %s pigeons, %s photos, %s octets", resume.pigeons, resume.photos, resume.taille)
     return {"jeton": jeton, "nom": nom, "taille": resume.taille, "pigeons": resume.pigeons,
             "photos": resume.photos}
 
@@ -350,6 +358,7 @@ async def supprimer_copie_securite(corps: CopieDemandee):
         raise _refus(SauvegardeRefusee("occupe"), 409)
     try:
         await asyncio.to_thread(restauration.supprimer_copie_securite, d, corps.nom)
+        log.info("Copie d'avant restauration supprimée : %s", corps.nom)
     except SauvegardeRefusee as exc:
         raise _refus(exc, {"copie_introuvable": 404, "occupe": 409}.get(exc.motif))
     except OSError as exc:
@@ -384,14 +393,17 @@ async def restaurer(corps: Jeton):
         if not await GARDE.attendre_seule(ATTENTE_MAX):
             raise _refus(SauvegardeRefusee("occupe"), 503)
         await engine.dispose()
+        log.info("Restauration : début")
         try:
             copie = await asyncio.to_thread(restauration.appliquer, preparation.source, d)
         except SauvegardeRefusee as exc:
             raise _refus(exc, 507 if exc.motif == "espace_disque" else 500)
         except restauration.RecuperationImpossible as exc:
+            log.critical("Restauration échouée, données d'avant non remises", exc_info=True)
             GARDE.hors_service = SauvegardeRefusee("echec_grave", detail=str(exc)[:300]).detail()
             raise HTTPException(status_code=500, detail=GARDE.hors_service)
         except restauration.RestaurationEchouee as exc:
+            log.error("Restauration échouée, données d'avant remises", exc_info=True)
             raise _refus(SauvegardeRefusee("echec", detail=str(exc)[:300]), 500)
         # Sauvegarde sans réglages, restaurée au premier lancement : sans
         # config.json, l'assistant reviendrait. On garde la langue choisie.
@@ -399,6 +411,7 @@ async def restaurer(corps: Jeton):
             lang = corps.lang if corps.lang in config_manager.SEED_MODULES else config_manager.DEFAULT_LANG
             config_manager.save_config({"lang": lang})
         _, pigeons = archive_colomb.compter_pigeons(d.base)
+        log.info("Restauration terminée : %s pigeons (copie de sécurité %s)", pigeons, copie.name)
         return {"pigeons": pigeons, "copie_securite": str(copie),
                 "lang": (config_manager.load_config() or {}).get("lang")}
     finally:

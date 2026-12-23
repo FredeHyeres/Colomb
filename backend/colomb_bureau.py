@@ -29,10 +29,15 @@ Puis il vérifie, avec un message clair et sans trace Python :
   nouvelle base n'est créée à sa place) ;
 - qu'elle n'est pas plus récente que l'application ;
 - qu'une éventuelle migration, et sa copie de sauvegarde préalable, réussit.
+
+Tout est aussi noté dans le journal (journal.py) :
+<dossier de données>\\journaux\\colomb.log, avec la trace complète des erreurs.
 """
 import argparse
 import json
+import logging
 import os
+import platform
 import socket
 import sys
 import threading
@@ -63,6 +68,14 @@ CODE_DEMARRAGE = 4
 CODE_DOSSIER = 5
 
 DELAI_DEJA_OUVERT = 5   # secondes pendant lesquelles le message reste lisible
+
+log = logging.getLogger("colomb.lanceur")
+
+
+def dire(message: str, niveau: int = logging.INFO) -> None:
+    """Affiche le message dans la fenêtre et le note dans le journal."""
+    print(message, flush=True)
+    log.log(niveau, message)
 
 # Gestionnaire de fermeture de la fenêtre : gardé en vie jusqu'à la fin du
 # processus. Libéré plus tôt, un Ctrl+C reçu pendant l'arrêt appellerait une
@@ -156,8 +169,15 @@ def preparer_base():
     verifier_ecriture(fichier)
     rapport = restauration.au_demarrage()
     if rapport is not None:
-        print(restauration.message_recuperation(rapport), flush=True)
-    version_base.preparer(fichier)
+        dire(restauration.message_recuperation(rapport), logging.WARNING)
+    etat = version_base.preparer(fichier)
+    if etat.version_avant is None:
+        log.info("Base créée (version %s)", etat.version_apres)
+    elif etat.version_avant != etat.version_apres:
+        log.info("Base mise à jour : version %s vers %s (copie d'avant : %s)", etat.version_avant,
+                 etat.version_apres, etat.copie.name if etat.copie else "aucune")
+    else:
+        log.info("Base en version %s", etat.version_apres)
     return fichier
 
 
@@ -169,9 +189,10 @@ def ouvrir_quand_pret(serveur, port: int, ouvrir_navigateur: bool, pret: threadi
     if not serveur.started:
         return
     if qui_repond(port) != COLOMB:
-        print(f"⚠️  Colomb a démarré mais ne répond pas à l'adresse {adresse(port)}.", flush=True)
+        dire(f"⚠️  Colomb a démarré mais ne répond pas à l'adresse {adresse(port)}.", logging.WARNING)
         return
     pret.set()
+    log.info("Colomb est prêt : %s", adresse(port))
     print(
         f"\nColomb est ouvert dans votre navigateur : {adresse(port)}\n"
         f"Si la page ne s'ouvre pas, copiez cette adresse dans votre navigateur.\n"
@@ -217,9 +238,28 @@ def main(argv=None) -> int:
     args = options.parse_args(argv)
     port = args.port
 
+    import journal
+    import reglages
+    from version_colomb import VERSION
+    journal.configurer(reglages.dossier_donnees(reglages.settings), console=sys.stdout is not None)
+    log.info("Colomb %s démarre (Python %s, %s, port %s, %s)", VERSION, platform.python_version(),
+             platform.platform(), port, "avec fenêtre" if sys.stdout is not None else "sans fenêtre")
+    code = None
+    try:
+        code = _lancer(args, port)
+    except Exception:
+        log.critical("Arrêt sur une erreur imprévue", exc_info=True)
+        raise
+    finally:
+        log.info("Fin du lanceur (code %s)", code)
+        journal.fermer()
+    return code
+
+
+def _lancer(args, port: int) -> int:
     etat = qui_repond(port)
     if etat == COLOMB:
-        print(message_deja_ouvert(port, not args.sans_navigateur), flush=True)
+        dire(message_deja_ouvert(port, not args.sans_navigateur))
         if not args.sans_navigateur:
             webbrowser.open(adresse(port))
         try:
@@ -228,7 +268,7 @@ def main(argv=None) -> int:
             pass
         return 0
     if etat == AUTRE:
-        print(message_port_pris(port), flush=True)
+        dire(message_port_pris(port), logging.ERROR)
         return CODE_PORT_PRIS
 
     import sqlite3
@@ -237,30 +277,35 @@ def main(argv=None) -> int:
     try:
         fichier = preparer_base()
     except DossierInaccessible as erreur:
-        print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
+        log.error("Dossier de données inaccessible", exc_info=True)
+        dire(f"Impossible d'ouvrir Colomb.\n{erreur}", logging.ERROR)
         return CODE_DOSSIER
     except restauration.RecuperationImpossible as erreur:
-        print("Impossible d'ouvrir Colomb.\n"
-              "Une restauration de sauvegarde a été interrompue, et Colomb n'a pas pu remettre "
-              f"les données d'avant :\n    {erreur}\n"
-              "Rien d'autre n'a été modifié. Vérifiez qu'aucun autre programme n'utilise le dossier "
-              "de Colomb, puis relancez Colomb.", flush=True)
+        log.error("Restauration interrompue non réparée", exc_info=True)
+        dire("Impossible d'ouvrir Colomb.\n"
+             "Une restauration de sauvegarde a été interrompue, et Colomb n'a pas pu remettre "
+             f"les données d'avant :\n    {erreur}\n"
+             "Rien d'autre n'a été modifié. Vérifiez qu'aucun autre programme n'utilise le dossier "
+             "de Colomb, puis relancez Colomb.", logging.ERROR)
         return CODE_BASE
     except (version_base.BasePlusRecente, version_base.BaseIllisible,
             version_base.MigrationImpossible) as erreur:
-        print(f"Impossible d'ouvrir Colomb.\n{erreur}", flush=True)
+        log.error("Base refusée (%s)", type(erreur).__name__, exc_info=True)
+        dire(f"Impossible d'ouvrir Colomb.\n{erreur}", logging.ERROR)
         return CODE_BASE
     except (sqlite3.Error, OSError) as erreur:   # imprévu : message court, sans trace
-        print(f"Impossible d'ouvrir Colomb : la base de données n'a pas pu être préparée.\n"
-              f"(détail : {type(erreur).__name__} : {erreur})", flush=True)
+        log.error("Base non préparée", exc_info=True)
+        dire(f"Impossible d'ouvrir Colomb : la base de données n'a pas pu être préparée.\n"
+             f"(détail : {type(erreur).__name__} : {erreur})", logging.ERROR)
         return CODE_BASE
-    print(f"Colomb démarre… (données : {fichier.parent})", flush=True)
+    dire(f"Colomb démarre… (données : {fichier.parent})")
 
     import uvicorn
     from main import app
 
+    # log_config=None : les messages du serveur vont dans le journal (journal.py).
     serveur = uvicorn.Server(uvicorn.Config(app, host=HOTE, port=port, log_level="warning",
-                                            access_log=False))
+                                            access_log=False, log_config=None))
     # « Quitter Colomb » (POST /api/bureau/quitter, voir main.py) : même arrêt
     # propre qu'un Ctrl+C.
     app.state.arreter_colomb = lambda: setattr(serveur, "should_exit", True)
@@ -275,16 +320,16 @@ def main(argv=None) -> int:
         pass
     except SystemExit:                   # le port a été pris entre-temps
         if qui_repond(port) != LIBRE:
-            print(message_port_pris(port), flush=True)
+            dire(message_port_pris(port), logging.ERROR)
             return CODE_PORT_PRIS
         raise
     finally:
         termine.set()
 
     if not serveur.started:
-        print("Colomb n'a pas pu démarrer (voir le message ci-dessus).", flush=True)
+        dire("Colomb n'a pas pu démarrer (voir le message ci-dessus).", logging.ERROR)
         return CODE_DEMARRAGE
-    print("Colomb est fermé.", flush=True)
+    dire("Colomb est fermé.")
     return 0
 
 
