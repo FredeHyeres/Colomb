@@ -2,6 +2,8 @@
 
     .venv\\Scripts\\python installateur\\construire.py           dist\\Colomb-<version>\\
     .venv\\Scripts\\python installateur\\construire.py --essai   et la suite de tests avec ce Python
+    .venv\\Scripts\\python installateur\\construire.py --installateur
+                                                     et dist\\Colomb-Setup-<version>.exe (Inno Setup)
 
 Contenu du dossier (c'est lui que l'installateur copiera) :
     python\\                   Python embarquable officiel (python.org), empreinte vérifiée
@@ -24,6 +26,11 @@ si le Colomb construit ne démarre pas. Composants contrôlés : chaque paquet
 Python installé (licence et textes lus dans ses métadonnées), chaque composant
 de Python (inventaire SPDX publié par python.org) et chaque DLL de son paquet,
 les bibliothèques et polices des pages.
+
+--installateur : compile installateur\\colomb.iss avec Inno Setup (ISCC.exe de la
+variable COLOMB_ISCC, sinon de .outils\\InnoSetup-7.1.1), après avoir écrit la page de
+licence de l'installateur dans chaque langue : présentation de la licence de
+Colomb, puis texte officiel de la GNU AGPL (LICENSE).
 
 --essai : copie le dossier dans dist\\Colomb-<version>-essai\\, y ajoute pytest
 (dependances-essai.txt), les tests et les quelques fichiers du dépôt qu'ils
@@ -473,9 +480,104 @@ def essai(dossier: Path) -> int:
                           cwd=copie / "backend", env=env).returncode
 
 
+# Inno Setup : version figée (installateur/LISEZMOI.md pour l'installer).
+INNO_SETUP_VERSION = "7.1.1"
+INNO_SETUP = DEPOT / ".outils" / f"InnoSetup-{INNO_SETUP_VERSION}" / "ISCC.exe"
+
+# Page de licence de l'installateur : présentation dans la langue choisie,
+# puis le texte officiel (anglais) de la GNU AGPL.
+PRESENTATION_LICENCE = {
+    "fr": """Colomb {version}
+Copyright (C) 2025-2026 Fred Tourneur
+
+Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU Affero General Public License, version 3 ou (à votre choix) toute version ultérieure, publiée par la Free Software Foundation.
+
+Colomb est distribué dans l'espoir qu'il sera utile, mais SANS AUCUNE GARANTIE.
+
+Vous n'avez pas à accepter cette licence pour installer ou utiliser Colomb : elle fixe vos droits si vous le copiez, le modifiez ou le redistribuez.
+
+Code source : https://github.com/FredeHyeres/Colomb
+
+Colomb contient d'autres logiciels libres (Python, bibliothèques, polices), chacun sous sa propre licence : la liste et les textes sont dans le dossier LICENCES du programme installé.
+
+Texte officiel de la licence (en anglais) :
+""",
+    "nl": """Colomb {version}
+Copyright (C) 2025-2026 Fred Tourneur
+
+Colomb is vrije software: u mag het verspreiden en wijzigen onder de voorwaarden van de GNU Affero General Public License, versie 3 of (naar uw keuze) een latere versie, gepubliceerd door de Free Software Foundation.
+
+Colomb wordt verspreid in de hoop dat het nuttig is, maar ZONDER ENIGE GARANTIE.
+
+U hoeft deze licentie niet te aanvaarden om Colomb te installeren of te gebruiken: ze bepaalt uw rechten als u het kopieert, wijzigt of verspreidt.
+
+Broncode: https://github.com/FredeHyeres/Colomb
+
+Colomb bevat andere vrije software (Python, bibliotheken, lettertypen), elk onder een eigen licentie: de lijst en de teksten staan in de map LICENCES van het geïnstalleerde programma.
+
+Officiële tekst van de licentie (in het Engels):
+""",
+    "en": """Colomb {version}
+Copyright (C) 2025-2026 Fred Tourneur
+
+Colomb is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Colomb is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY.
+
+You do not need to accept this license to install or use Colomb: it sets out your rights if you copy, modify or redistribute it.
+
+Source code: https://github.com/FredeHyeres/Colomb
+
+Colomb includes other free software (Python, libraries, fonts), each under its own license: the list and the texts are in the LICENCES folder of the installed program.
+
+Official text of the license:
+""",
+}
+
+
+def compiler_installateur(dossier: Path, version: str) -> Path:
+    """dist\\Colomb-Setup-<version>.exe, à partir du dossier installable."""
+    iscc = Path(os.environ.get("COLOMB_ISCC") or INNO_SETUP)
+    if not iscc.is_file():
+        raise SystemExit(f"Inno Setup {INNO_SETUP_VERSION} introuvable : {iscc}\n"
+                         "Voir installateur/LISEZMOI.md (ou la variable COLOMB_ISCC).")
+    etape(f"Installateur : Inno Setup ({iscc})")
+    textes = DIST / f"Colomb-{version}-textes-installateur"
+    if textes.exists():
+        shutil.rmtree(textes)
+    textes.mkdir(parents=True)
+    agpl = (DEPOT / "LICENSE").read_text(encoding="utf-8")
+    for langue, presentation in PRESENTATION_LICENCE.items():
+        texte = presentation.format(version=version) + "\n" + agpl
+        (textes / f"licence-{langue}.txt").write_text(texte.replace("\r\n", "\n").replace("\n", "\r\n"),
+                                                      encoding="utf-8-sig", newline="")
+    sortie = DIST / f"Colomb-Setup-{version}.exe"
+    sortie.unlink(missing_ok=True)
+    resultat = subprocess.run([str(iscc), "--quiet", "--messages-jsonl", f"--define=Version={version}",
+                               f"--define=Source={dossier}", f"--define=Textes={textes}",
+                               f"--output-dir={DIST}", str(ICI / "colomb.iss")],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+    messages = []
+    for ligne in (resultat.stdout + "\n" + resultat.stderr).splitlines():
+        try:
+            message = json.loads(ligne)
+            messages.append((message.get("severity"), message.get("message")))
+        except ValueError:
+            if ligne.strip():
+                messages.append(("texte", ligne.strip()))
+    # Erreurs et avertissements (message manquant dans une traduction, etc.) : refusés.
+    if resultat.returncode != 0 or not sortie.is_file() or any(g != "texte" for g, _ in messages):
+        sortie.unlink(missing_ok=True)
+        raise SystemExit(f"Inno Setup (code {resultat.returncode}) :\n"
+                         + "\n".join(f"  {texte}" for _, texte in messages))
+    etape(f"  {sortie.name} : {sortie.stat().st_size / 1e6:.0f} Mo, SHA-256 {empreinte(sortie)}")
+    return sortie
+
+
 def main(argv=None) -> int:
     options = argparse.ArgumentParser(description="Construit le dossier installable de Colomb.")
     options.add_argument("--essai", action="store_true", help="puis lance les tests avec le Python embarqué")
+    options.add_argument("--installateur", action="store_true", help="puis compile l'installateur (Inno Setup)")
     args = options.parse_args(argv)
     if sys.platform != "win32" or sys.version_info[:2] != (3, 14):
         raise SystemExit("construire.py se lance sous Windows avec Python 3.14 (.venv\\Scripts\\python).")
@@ -486,6 +588,8 @@ def main(argv=None) -> int:
     verifier(dossier)
     taille = sum(f.stat().st_size for f in dossier.rglob("*") if f.is_file())
     print(f"Dossier prêt : {dossier} ({taille / 1e6:.0f} Mo)", flush=True)
+    if args.installateur:
+        compiler_installateur(dossier, version)
     if args.essai:
         code = essai(dossier)
         print("Tests avec le Python embarqué : " + ("réussis" if code == 0 else f"ÉCHEC (code {code})"))

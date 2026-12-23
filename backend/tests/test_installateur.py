@@ -112,3 +112,54 @@ def test_scripts_retires_que_rien_n_importe():
         assert not noms_importes(fichier) & retires, relatif
     for indispensable in ("colomb_bureau.py", "main.py", "seed_outils.py", "seed_fr.py", "migrate_statut_ancetre.py"):
         assert not f"backend/{indispensable}".startswith(exclus), indispensable
+
+
+# ── Installateur Inno Setup (colomb.iss) ─────────────────────────────────────
+
+def sections_iss():
+    """{section en minuscules: [lignes]} de colomb.iss, sans les commentaires."""
+    sections, courante = {}, None
+    for ligne in (INSTALLATEUR / "colomb.iss").read_text(encoding="utf-8-sig").splitlines():
+        if re.fullmatch(r"\[[A-Za-z]+\]", ligne.strip()):
+            courante = sections.setdefault(ligne.strip()[1:-1].lower(), [])
+        elif courante is not None and ligne.strip() and not ligne.lstrip().startswith(";"):
+            courante.append(ligne)
+    return sections
+
+
+def test_installateur_ne_supprime_que_le_programme():
+    """Données jamais supprimées : les suppressions visent le dossier du
+    programme, et le code n'appelle aucune fonction de suppression."""
+    sections = sections_iss()
+    for section in ("installdelete", "uninstalldelete"):
+        for ligne in sections[section]:
+            cible = re.search(r'Name:\s*"([^"]+)"', ligne)[1]
+            assert cible == "{app}" or cible.startswith("{app}\\"), f"[{section}] {cible}"
+            assert cible not in ("{app}", "{app}\\") or "dirifempty" in ligne
+    code = "\n".join(sections["code"])
+    assert "function ArreterColomb" in code and len(sections["installdelete"]) >= 4
+    for fonction in ("DelTree", "DeleteFile", "RemoveDir", "RenameFile"):
+        assert fonction not in code, fonction
+    assert re.search(r"^PrivilegesRequired=lowest$", "\n".join(sections["setup"]), re.M)
+
+
+def test_installateur_trois_langues_et_identifiant():
+    sections = sections_iss()
+    langues = [re.search(r'Name:\s*"(\w+)"', l)[1] for l in sections["languages"]]
+    assert sorted(langues) == ["en", "fr", "nl"]
+    cles = {}
+    for ligne in sections["custommessages"] + sections["messages"]:
+        langue, cle = re.match(r"(\w+)\.(\w+)=", ligne).groups()
+        cles.setdefault(cle, set()).add(langue)
+    assert all(presentes == set(langues) for presentes in cles.values()), cles
+    # « Quitter Colomb » : même libellé que le menu de Colomb, dans chaque langue.
+    import json
+    for langue in langues:
+        libelle = json.loads((DEPOT / "frontend" / "locales" / f"{langue}.json")
+                             .read_text(encoding="utf-8"))["quitter"]["menu"]
+        message = next(l for l in sections["custommessages"] if l.startswith(f"{langue}.ColombNeSArretePas="))
+        assert libelle in message, (langue, libelle)
+    # Identifiant : jamais changé, le même que celui que l'essai vérifie.
+    guid = re.search(r'#define AppIdGuid "([0-9A-F-]{36})"', (INSTALLATEUR / "colomb.iss").read_text(encoding="utf-8-sig"))[1]
+    assert guid == "0E927C2B-21F7-4275-BB24-0A2E12B7C5D0"
+    assert f'APP_ID = "{{{guid}}}"' in (INSTALLATEUR / "essayer_installateur.py").read_text(encoding="utf-8")
