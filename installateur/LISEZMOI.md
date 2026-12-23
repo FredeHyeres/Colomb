@@ -1,9 +1,9 @@
-# Dossier installable de Colomb (Windows)
+# Installateur Windows de Colomb
 
 Ce dossier construit `dist\Colomb-<version>\` : Colomb prêt à copier sur un
-ordinateur Windows 10 ou 11 (64 bits), sans Python ni Docker installés.
-L'installateur (étape suivante) copiera ce dossier dans
-`%LOCALAPPDATA%\Programs\Colomb\` ; les données restent dans
+ordinateur Windows 10 ou 11 (64 bits), sans Python ni Docker installés ; puis
+l'installateur `dist\Colomb-Setup-<version>.exe` (Inno Setup), qui copie ce
+dossier dans `%LOCALAPPDATA%\Programs\Colomb\`. Les données restent dans
 `%LOCALAPPDATA%\Colomb\`.
 
 ## Construire
@@ -76,3 +76,75 @@ lanceurs `.exe` que pip crée pour les commandes des paquets sont retirés).
   `construire.py`, l'image du `Dockerfile` et l'environnement `.venv`. Un test
   vérifie que la version est la même partout ; la construction signale tout
   nouveau composant de Python à ajouter à `COMPOSANTS_PYTHON`.
+
+## Installateur
+
+### Inno Setup
+
+L'installateur est compilé avec Inno Setup 7.1.1 (jrsoftware.org, licence
+permissive), installé en mode portable dans `.outils\InnoSetup-7.1.1\`, sans
+droits administrateur, sans entrée dans « Applications installées » ni
+raccourci (il suffit d'effacer le dossier pour le retirer) :
+
+```bat
+curl -L -o innosetup-7.1.1-x64.exe https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+certutil -hashfile innosetup-7.1.1-x64.exe SHA256
+innosetup-7.1.1-x64.exe /PORTABLE=1 /CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="%CD%\.outils\InnoSetup-7.1.1"
+```
+
+Empreinte SHA-256 attendue :
+`8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0`. Ailleurs,
+la variable `COLOMB_ISCC` peut indiquer un autre `ISCC.exe`.
+
+### Compiler
+
+```powershell
+.venv\Scripts\python installateur\construire.py --installateur
+```
+
+construit le dossier, écrit la page de licence dans chaque langue
+(présentation de la licence de Colomb, puis texte officiel de la GNU AGPL),
+et compile `colomb.iss` en `dist\Colomb-Setup-<version>.exe`. La version est
+celle de `backend\VERSION`.
+
+### Ce que fait l'installateur
+
+- **Sans droits administrateur**, pour l'utilisateur seulement :
+  `%LOCALAPPDATA%\Programs\Colomb\`, entrée « Colomb » (éditeur Fred
+  Tourneur) dans « Applications installées ».
+- **Langues** : français, néerlandais, anglais (traductions officielles
+  d'Inno Setup) ; celle de Windows est proposée. Le premier lancement de
+  Colomb (assistant, messages) reprend la langue choisie
+  (`langue-installation.txt`).
+- **Licence** : la page « Licence » affiche la GNU AGPL ; elle n'a pas à être
+  acceptée pour installer ou utiliser Colomb (article 9 de la licence). Les
+  licences des composants sont dans `LICENCES\`.
+- **Raccourcis** : menu Démarrer, et bureau (coché par défaut) ; ils lancent
+  `pythonw.exe` (pas de fenêtre noire), avec l'icône de Colomb.
+- **Mise à jour**, même Colomb ouvert : l'installateur lit
+  `colomb-en-cours.json` dans le dossier de données, demande à Colomb de se
+  fermer par son adresse « Quitter », attend 30 secondes, et ne force l'arrêt
+  que d'un Colomb lancé depuis le dossier du programme ; il supprime les
+  anciens fichiers du programme, copie les nouveaux et relance Colomb s'il
+  était ouvert. Une version plus ancienne que celle installée est refusée.
+- **Désinstallation** : arrête Colomb de la même façon, retire le programme,
+  les raccourcis et l'entrée d'« Applications installées ». **Les données sont
+  toujours conservées** : ni l'installateur ni le désinstalleur n'ont de code
+  qui les supprime.
+- L'identifiant `AppId` de `colomb.iss` ne doit jamais changer : c'est lui qui
+  fait d'une nouvelle installation une mise à jour.
+
+### Essayer sans toucher à ses données
+
+```powershell
+.venv\Scripts\python installateur\essayer_installateur.py
+```
+
+installe dans `.outils\essais installateur\Programmes d'essai été\Colomb\`
+(espaces, accents, apostrophe), avec les données dans un dossier d'essai
+(`COLOMB_DATA_DIR`) et un autre port, puis enchaîne : installation en
+néerlandais, premier lancement, refus d'une version plus ancienne, mise à jour
+Colomb ouvert, désinstallation Colomb ouvert. Il refuse de démarrer si votre
+Colomb est ouvert ou déjà installé, ne lance jamais les raccourcis, relève
+chaque fichier de `%LOCALAPPDATA%\Colomb\` avant l'essai (sans rien y écrire)
+et échoue si un seul a changé après.
