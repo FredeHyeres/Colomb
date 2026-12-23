@@ -290,6 +290,8 @@ En résumé (seul le texte de la licence fait foi) :
 
 Les bibliothèques et polices incluses gardent leur propre licence (MIT, SIL Open Font License 1.1) : voir [frontend/vendor/LISEZMOI.md](frontend/vendor/LISEZMOI.md).
 
+Le logo de Colomb (`Logo_Colomb.png`, ses copies et l'icône `colomb.ico` qui en est tirée) est une image créée avec une intelligence artificielle.
+
 ---
 
 ## 🔍 Mots-clés / Keywords
