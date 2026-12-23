@@ -141,7 +141,15 @@ que depuis cet ordinateur.
 
 Fermeture : « Quitter Colomb » en bas du menu, ou fermer la fenêtre « Colomb »
 (ou Ctrl+C dans cette fenêtre). Fermer seulement l'onglet du navigateur ne
-ferme pas Colomb.
+ferme pas Colomb. La fin de la session Windows arrête aussi Colomb proprement.
+
+Sans fenêtre noire : `.venv\Scripts\pythonw.exe backend\colomb_bureau.py`
+(c'est ainsi que l'installateur le lancera). Les erreurs de démarrage
+s'affichent alors dans une boîte de dialogue, dans la langue de Colomb (ou de
+Windows), avec le chemin du journal.
+
+Un seul Colomb par dossier de données : un deuxième lancement, même pendant le
+démarrage du premier, ouvre simplement le navigateur sur le premier.
 
 | | Emplacement |
 |---|---|
@@ -150,6 +158,8 @@ ferme pas Colomb.
 | Choix de la langue | `%LOCALAPPDATA%\Colomb\config.json` |
 | Copies automatiques de la base (une par jour, avant une mise à jour de la base ou `reset_db.py`) et copies de sécurité d'avant restauration | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
 | Fichiers de travail (sauvegarde en préparation, fichier en cours de vérification), vidés à chaque démarrage | `%LOCALAPPDATA%\Colomb\temporaire\` |
+| Journal (voir plus bas) | `%LOCALAPPDATA%\Colomb\journaux\` |
+| Colomb ouvert : numéro de processus, port et version (effacé à l'arrêt ; sert à l'installateur pour arrêter Colomb avant une mise à jour) | `%LOCALAPPDATA%\Colomb\colomb-en-cours.json` |
 
 **Sauvegarde et restauration** (« Mon Élevage », carte « Sauvegarde ») :
 

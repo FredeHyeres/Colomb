@@ -36,6 +36,9 @@ def environnement(local):
            if not k.startswith(("POSTGRES_", "COLOMB_", "DATABASE_URL", "UPLOAD_DIR",
                                 "CONFIG_DIR", "FRONTEND_DIR"))}
     env["LOCALAPPDATA"] = str(local)
+    # Messages du lanceur en français, quelle que soit la langue de Windows
+    # (machine de GitHub en anglais) ; les autres langues : test_lanceur_sans_fenetre.py.
+    env["COLOMB_LANGUE"] = "fr"
     return env
 
 
@@ -79,6 +82,18 @@ def attendre_colomb(port, processus, delai=60):
             pass
         time.sleep(0.2)
     pytest.fail("Colomb ne répond pas")
+
+
+def attendre_pret(local, delai=30):
+    """Colomb répond, puis le lanceur note colomb-en-cours.json (et « prêt »
+    dans le journal) : attendre ce fichier avant de l'arrêter."""
+    fichier = Path(local) / "Colomb" / "colomb-en-cours.json"
+    limite = time.monotonic() + delai
+    while time.monotonic() < limite:
+        if fichier.is_file():
+            return json.loads(fichier.read_text(encoding="utf-8"))
+        time.sleep(0.1)
+    pytest.fail("colomb-en-cours.json n'a pas été écrit")
 
 
 def arreter(processus):

@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 from donnees_essai import creer_donnees
-from test_lanceur import (BACKEND, WINDOWS, arreter, attendre_colomb, environnement, lancer,
-                          lancer_et_attendre, port_libre)
+from test_lanceur import (BACKEND, WINDOWS, arreter, attendre_colomb, attendre_pret, environnement,
+                          lancer, lancer_et_attendre, port_libre)
 
 ESSAI = r'''
 import json, logging, os, sys, threading
@@ -110,10 +110,11 @@ def test_vrai_lanceur(tmp_path):
     port = port_libre()
     processus = lancer(local, port, BACKEND)
     attendre_colomb(port, processus)
+    attendre_pret(local)
     sortie = arreter(processus)
     journal = (local / "Colomb" / "journaux" / "colomb.log").read_text(encoding="utf-8")
     version = (BACKEND / "VERSION").read_text(encoding="utf-8").strip()
-    for attendu in (f"colomb.lanceur : Colomb {version} démarre (Python ", f"port {port}, avec fenêtre)",
+    for attendu in (f"colomb.lanceur : Colomb {version} démarre (Python ", f"port {port}, avec fenêtre, langue fr)",
                     "Base créée (version", "Colomb démarre…", "Copie du jour : faite",
                     f"Colomb est prêt : http://127.0.0.1:{port}/", "Colomb est fermé.",
                     "Fin du lanceur (code 0)"):
