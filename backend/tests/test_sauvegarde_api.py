@@ -19,6 +19,7 @@ from donnees_essai import contenu_base, creer_donnees, instantane
 from restauration import Donnees
 from test_lanceur import arreter, attendre_colomb, environnement, lancer, obtenir, port_libre
 from test_protection_locale import rejouer
+from version_colomb import VERSION
 
 BACKEND = Path(__file__).resolve().parents[1]
 ETRANGER = "https://site-quelconque.example"
@@ -107,7 +108,7 @@ def test_sauvegarde_puis_restauration_complete(colomb):
     assert statut == 200, corps
     apercu = json.loads(corps)
     assert (apercu["type"], apercu["pigeons"], apercu["photos"], apercu["migree"]) == ("fichier", 3, 3, False)
-    assert apercu["actuelles"] == {"pigeons": 4, "photos": 4} and apercu["version_colomb"] == "4.0.0"
+    assert apercu["actuelles"] == {"pigeons": 4, "photos": 4} and apercu["version_colomb"] == VERSION
 
     statut, _, corps = appeler(port, "POST", "/api/sauvegarde/restaurer", {"jeton": apercu["jeton"], "lang": "nl"})
     assert statut == 200, corps
