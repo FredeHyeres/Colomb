@@ -8,6 +8,8 @@ apostrophe : « Programmes d'essai été », « Données d'essai à part ») :
 1. installation silencieuse en néerlandais : fichiers, entrée « Applications
    installées » (par utilisateur), raccourcis menu Démarrer et bureau ;
 2. lancement du Colomb installé, assistant de premier lancement, un pigeon ;
+   Colomb qui ne répond pas à « Quitter » : arrêt forcé s'il vient du
+   programme, un Python d'ailleurs laissé tel quel ;
 3. installation refusée quand une version plus récente est installée ;
 4. mise à jour par-dessus, Colomb ouvert : arrêté par « Quitter », fichier
    périmé retiré, relancé, données intactes ;
@@ -256,6 +258,14 @@ def api(port: int, methode: str, chemin: str, corps=None):
         return reponse.status, json.loads(reponse.read() or b"null")
 
 
+def ecrire_en_cours(pid: int, port: int) -> None:
+    """Simule un Colomb ouvert (dans le dossier d'essai seulement)."""
+    assert DONNEES.parent == ESSAIS
+    DONNEES.mkdir(exist_ok=True)
+    (DONNEES / "colomb-en-cours.json").write_text(json.dumps({"pid": pid, "port": port, "version": "essai"}),
+                                                  encoding="utf-8")
+
+
 def compter_pigeons() -> int:
     with closing(sqlite3.connect(f"file:{DONNEES / 'colomb.db'}?mode=ro", uri=True)) as base:
         return base.execute("SELECT COUNT(*) FROM pigeons").fetchone()[0]
@@ -298,6 +308,35 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
                  and Path(r["dossier"]) == PROGRAMME and r["icone"].startswith(str(PROGRAMME / "frontend")),
                  f"raccourci {raccourci.parent.name}\\Colomb.lnk → pythonw.exe colomb_bureau.py")
     verifier(not DONNEES.exists(), "l'installation n'a rien écrit dans le dossier de données")
+
+    print("1b. Colomb qui ne répond pas à « Quitter »", flush=True)
+    attente = ["-c", "import time; time.sleep(600)"]
+    autre = subprocess.Popen([sys.executable, *attente])          # un Python d'ailleurs
+    try:
+        ecrire_en_cours(autre.pid, port_libre())
+        verifier(installer("1b-python-d-ailleurs.log") == 0, "installation faite")
+        journal = lire_journal("1b-python-d-ailleurs.log")
+        verifier(processus_vivant(autre.pid) and "laissé tel quel" in journal and "forcé" not in journal,
+                 "un Python d'ailleurs n'est pas arrêté")
+        verifier(lire_en_cours()["pid"] == autre.pid and "ouvert : relance" not in journal,
+                 "pas de relance (Colomb n'a pas été fermé)")
+    finally:
+        autre.kill()
+        autre.wait()
+    bloque = subprocess.Popen([str(pythonw), *attente])            # pythonw.exe du programme, muet
+    try:
+        ecrire_en_cours(bloque.pid, port_libre())
+        verifier(installer("1b-colomb-bloque.log") == 0, "installation faite")
+        journal = lire_journal("1b-colomb-bloque.log")
+        verifier(attendre_fin(bloque.pid, 5) and "arrêt forcé du processus" in journal,
+                 "un pythonw.exe du programme qui ne répond pas est arrêté de force")
+    finally:
+        bloque.kill()
+        bloque.wait()
+    relance = attendre_colomb(sauf_pid=bloque.pid)
+    verifier(Path(relance["programme"]) == pythonw, "puis Colomb est relancé")
+    verifier(api(port, "POST", "/api/bureau/quitter")[0] == 202 and attendre_fin(relance["pid"]),
+             "fermé par « Quitter » avant la suite de l'essai")
 
     print("2. Colomb installé : premier lancement", flush=True)
     colomb = subprocess.Popen([str(pythonw), str(PROGRAMME / "backend" / "colomb_bureau.py"), "--sans-navigateur"],

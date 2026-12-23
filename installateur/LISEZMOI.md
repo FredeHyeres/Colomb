@@ -124,7 +124,8 @@ celle de `backend\VERSION`.
 - **Mise à jour**, même Colomb ouvert : l'installateur lit
   `colomb-en-cours.json` dans le dossier de données, demande à Colomb de se
   fermer par son adresse « Quitter », attend 30 secondes, et ne force l'arrêt
-  que d'un Colomb lancé depuis le dossier du programme ; il supprime les
+  que d'un Colomb lancé depuis le dossier du programme (un autre processus,
+  qui ne bloque aucun de ses fichiers, est laissé tel quel) ; il supprime les
   anciens fichiers du programme, copie les nouveaux et relance Colomb s'il
   était ouvert. Une version plus ancienne que celle installée est refusée.
 - **Désinstallation** : arrête Colomb de la même façon, retire le programme,
@@ -143,7 +144,8 @@ celle de `backend\VERSION`.
 installe dans `.outils\essais installateur\Programmes d'essai été\Colomb\`
 (espaces, accents, apostrophe), avec les données dans un dossier d'essai
 (`COLOMB_DATA_DIR`) et un autre port, puis enchaîne : installation en
-néerlandais, premier lancement, refus d'une version plus ancienne, mise à jour
+néerlandais, Colomb qui ne répond pas (arrêt forcé ou laissé tel quel),
+premier lancement, refus d'une version plus ancienne, mise à jour
 Colomb ouvert, désinstallation Colomb ouvert. Il refuse de démarrer si votre
 Colomb est ouvert ou déjà installé, ne lance jamais les raccourcis, relève
 chaque fichier de `%LOCALAPPDATA%\Colomb\` avant l'essai (sans rien y écrire)

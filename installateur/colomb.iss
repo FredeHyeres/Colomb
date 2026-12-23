@@ -293,7 +293,10 @@ end;
 
 // Arrête le Colomb ouvert sur le dossier de données, s'il y en a un. Dossier :
 // celui du programme ; un Colomb qui ne s'arrête pas n'est forcé que s'il en
-// vient. Renvoie False (et Message) si Colomb reste ouvert.
+// vient. Un processus d'ailleurs (Colomb lancé depuis un autre dossier, ou
+// numéro de processus repris par un autre programme après un arrêt brutal)
+// ne bloque aucun fichier du programme : il est laissé tel quel. Renvoie
+// False (et Message) seulement si un Colomb du programme reste ouvert.
 function ArreterColomb(const Dossier: String; Confirmer: Boolean; var Message: String): Boolean;
 var
   Texte: AnsiString;
@@ -325,14 +328,15 @@ begin
     Log('Colomb s''est arrêté');
     Exit;
   end;
-  if Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) = 1 then
+  if Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) <> 1 then
   begin
-    Log('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
-    TerminerProcessus(Pid);
-    if AttendreFin(Pid, 10) then
-      Exit;
-  end
-  else if not ProcessusColomb(Pid, Programme) then
+    Log('Processus ' + IntToStr(Pid) + ' hors du dossier du programme : laissé tel quel');
+    ColombEtaitOuvert := False;
+    Exit;
+  end;
+  Log('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
+  TerminerProcessus(Pid);
+  if AttendreFin(Pid, 10) then
     Exit;
   Result := False;
   Message := CustomMessage('ColombNeSArretePas');
