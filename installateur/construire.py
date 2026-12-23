@@ -24,8 +24,14 @@ La construction échoue si une empreinte ne correspond pas, si un composant
 n'a pas de texte de licence ou a une licence hors de LICENCES_AUTORISEES, si
 une DLL demandée par un .pyd, .dll ou .exe (importations normales ou
 différées) ne serait pas trouvée sur un PC neuf (ni dans le dossier, ni parmi
-les DLL de Windows 10 de base, DLL_WINDOWS), ou si le Colomb construit ne
-démarre pas. Composants contrôlés : chaque paquet
+les DLL de Windows 10 de base, DLL_WINDOWS), si un fichier du dossier
+contient un chemin de la machine qui construit (dépôt, dossier personnel,
+dossier temporaire : les .pyc enregistrent des chemins relatifs), ou si le
+Colomb construit ne démarre pas.
+
+--identique-au-depot (GitHub Actions) : refuse de construire si un fichier
+livré, testé ou comparé par empreinte diffère, octet pour octet, de celui du
+dépôt (par exemple converti en CRLF par Git pour Windows). Composants contrôlés : chaque paquet
 Python installé (licence et textes lus dans ses métadonnées), chaque composant
 de Python (inventaire SPDX publié par python.org) et chaque DLL de son paquet,
 les bibliothèques et polices des pages.
@@ -282,6 +288,71 @@ def dll_manquantes(dossier: Path) -> list:
     return problemes
 
 
+def chemins_de_construction() -> list:
+    """Chemins propres à la machine qui construit (dépôt, dossier personnel,
+    dossier temporaire) : aucun fichier livré ne doit les contenir."""
+    chemins = {str(DEPOT), str(DEPOT.resolve()), str(Path.home()), tempfile.gettempdir(),
+               os.path.realpath(tempfile.gettempdir())}
+    return sorted(c for c in chemins if len(c) > 6)
+
+
+def fichiers_avec_chemin_de_construction(dossier: Path, chemins=None) -> list:
+    """Fichiers du dossier qui contiennent un de ces chemins (UTF-8 ou UTF-16,
+    sans tenir compte des majuscules)."""
+    motifs = []
+    for chemin in chemins if chemins is not None else chemins_de_construction():
+        motifs += [chemin.lower().encode("utf-8"), chemin.lower().encode("utf-16-le")]
+    trouves = []
+    for fichier in sorted(Path(dossier).rglob("*")):
+        if fichier.is_file():
+            contenu = fichier.read_bytes().lower()
+            if any(m in contenu for m in motifs):
+                trouves.append(str(fichier.relative_to(dossier)))
+    return trouves
+
+
+def verifier_chemins(dossier: Path) -> None:
+    etape("Vérification : aucun chemin de la machine de construction dans le dossier")
+    trouves = fichiers_avec_chemin_de_construction(dossier)
+    if trouves:
+        raise SystemExit("Fichiers qui contiennent un chemin de cette machine (" + ", ".join(chemins_de_construction())
+                         + ") :\n  " + "\n  ".join(trouves[:20]) + ("\n  …" if len(trouves) > 20 else ""))
+    etape("  aucun : ni le dossier du dépôt, ni le dossier personnel, ni le dossier temporaire")
+
+
+# Fichiers du dépôt qui servent à construire, à tester ou sont livrés : ils
+# doivent être, octet pour octet, ceux du dépôt (--identique-au-depot).
+POUR_LA_CONSTRUCTION = ("backend", "frontend", "installateur", "LICENSE", *POUR_LES_TESTS)
+
+
+def differences_avec_le_depot(chemins=POUR_LA_CONSTRUCTION, depot: Path = DEPOT) -> list:
+    """Fichiers suivis dont le contenu sur le disque diffère, octet pour octet,
+    de celui enregistré dans git (fins de ligne comprises) : git hash-object
+    --no-filters calcule l'empreinte du fichier tel quel, sans conversion."""
+    sortie = subprocess.run(["git", "ls-files", "-s", "-z", "--", *chemins], cwd=depot,
+                            capture_output=True, check=True)
+    attendus = {}
+    for entree in sortie.stdout.decode("utf-8").split("\0"):
+        if entree:
+            infos, chemin = entree.split("\t", 1)
+            attendus[chemin] = infos.split()[1]
+    calcul = subprocess.run(["git", "hash-object", "--no-filters", "--stdin-paths"], cwd=depot,
+                            input=("\n".join(attendus) + "\n").encode("utf-8"), capture_output=True, check=True)
+    obtenus = calcul.stdout.decode("ascii").split()
+    return [chemin for (chemin, attendu), obtenu in zip(attendus.items(), obtenus) if attendu != obtenu]
+
+
+def verifier_identique_au_depot() -> None:
+    etape("Vérification : fichiers identiques au dépôt, octet pour octet (fins de ligne comprises)")
+    differents = differences_avec_le_depot()
+    if differents:
+        raise SystemExit(f"{len(differents)} fichiers diffèrent de ceux du dépôt (conversion des fins de ligne "
+                         "par git ?) :\n  " + "\n  ".join(differents[:20])
+                         + ("\n  …" if len(differents) > 20 else "")
+                         + "\nExtraire le dépôt avec « git config --global core.autocrlf false » avant le clone.")
+    etape("  tous identiques")
+
+
 def verifier_dll(dossier: Path) -> None:
     etape("Vérification : DLL demandées par les fichiers .pyd, .dll et .exe")
     problemes = dll_manquantes(dossier)
@@ -327,7 +398,7 @@ def copier(chemins, destination: Path) -> int:
 
 def installer_paquets(liste: Path, site_packages: Path) -> None:
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                    "--no-deps", "--require-hashes", "--target", str(site_packages), *CIBLE,
+                    "--no-deps", "--require-hashes", "--no-compile", "--target", str(site_packages), *CIBLE,
                     "-r", str(liste)], check=True)
     # Lanceurs .exe des commandes des paquets (uvicorn.exe…) : inutiles, et
     # ce seraient les seuls exécutables qui ne viennent pas de python.org.
@@ -501,9 +572,13 @@ def construire(dossier: Path) -> None:
     if modifies:
         print("  Attention : fichiers modifiés ou non suivis (les fichiers suivis sont copiés tels quels) :\n"
               + "\n".join(f"    {l}" for l in modifies.splitlines()))
-    etape(f"  {nombre} fichiers ; compilation en .pyc (vérifiés par empreinte)")
+    etape(f"  {nombre} fichiers ; compilation en .pyc de Colomb et des paquets (vérifiés par empreinte)")
+    # -s : chemins enregistrés relatifs au dossier (backend\main.py), jamais celui
+    # de la machine de construction ; Python les remplace au chargement par le
+    # vrai chemin du fichier source.
     subprocess.run([str(python / "python.exe"), "-m", "compileall", "-q", "-j", "0",
-                    "--invalidation-mode", "checked-hash", str(dossier / "backend")], check=True)
+                    "--invalidation-mode", "checked-hash", "-s", str(dossier),
+                    str(dossier / "backend"), str(python / "Lib" / "site-packages")], check=True)
 
     etape("Licences")
     composants = rassembler_licences(dossier)
@@ -533,6 +608,7 @@ def verifier(dossier: Path) -> None:
     construit (pythonw.exe, sans fenêtre, données dans un dossier temporaire),
     vérifie qu'il répond avec la bonne version et l'arrête par « Quitter Colomb »."""
     verifier_dll(dossier)
+    verifier_chemins(dossier)
     etape("Vérification : modules chargés par le Python du dossier")
     racine = str(dossier.resolve()).lower() + os.sep
     with tempfile.TemporaryDirectory() as local:
@@ -709,12 +785,17 @@ def main(argv=None) -> int:
     options = argparse.ArgumentParser(description="Construit le dossier installable de Colomb.")
     options.add_argument("--essai", action="store_true", help="puis lance les tests avec le Python embarqué")
     options.add_argument("--installateur", action="store_true", help="puis compile l'installateur (Inno Setup)")
+    options.add_argument("--identique-au-depot", action="store_true",
+                         help="refuse de construire si un fichier diffère du dépôt, octet pour octet "
+                              "(fins de ligne comprises) ; utilisé par GitHub Actions")
     args = options.parse_args(argv)
     if sys.platform != "win32" or sys.version_info[:2] != (3, 14):
         raise SystemExit("construire.py se lance sous Windows avec Python 3.14 (.venv\\Scripts\\python).")
     version = (DEPOT / "backend" / "VERSION").read_text(encoding="utf-8").strip()
     dossier = DIST / f"Colomb-{version}"
     print(f"Colomb {version} → {dossier.relative_to(DEPOT)}", flush=True)
+    if args.identique_au_depot:
+        verifier_identique_au_depot()
     construire(dossier)
     verifier(dossier)
     taille = sum(f.stat().st_size for f in dossier.rglob("*") if f.is_file())

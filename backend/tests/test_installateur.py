@@ -226,6 +226,39 @@ def test_une_dll_32_bits_ou_illisible_fait_echouer(tmp_path):
     assert "abime.pyd : illisible" in problemes
 
 
+def test_aucun_chemin_de_la_machine_de_construction(tmp_path):
+    """Le dossier livré ne doit contenir ni le chemin du dépôt, ni le dossier
+    personnel (nom d'utilisateur) de la machine qui construit."""
+    construire = charger_construire()
+    chemin = r"C:\Users\quelquun\Documents\depot"
+    (tmp_path / "propre.pyc").write_bytes(b"backend\\main.py")
+    (tmp_path / "a" / "b").mkdir(parents=True)
+    (tmp_path / "a" / "b" / "utf8.pyc").write_bytes(b"\xe3" + chemin.upper().encode() + b"\\main.py")
+    (tmp_path / "utf16.dll").write_bytes(b"MZ" + (chemin + "\\x").encode("utf-16-le"))
+    assert construire.fichiers_avec_chemin_de_construction(tmp_path, [chemin]) == [
+        str(Path("a", "b", "utf8.pyc")), "utf16.dll"]
+    assert str(construire.DEPOT) in construire.chemins_de_construction()
+    assert str(Path.home()) in construire.chemins_de_construction()
+
+
+def test_fichiers_identiques_au_depot_fins_de_ligne_comprises(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("git"):
+        pytest.skip("git absent")
+    construire = charger_construire()
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=tmp_path, check=True)
+    (tmp_path / "dossier").mkdir()
+    (tmp_path / "dossier" / "été.txt").write_bytes(b"ligne 1\nligne 2\n")
+    (tmp_path / "LICENSE").write_bytes(b"texte\n")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    assert construire.differences_avec_le_depot(["dossier", "LICENSE"], depot=tmp_path) == []
+    (tmp_path / "dossier" / "été.txt").write_bytes(b"ligne 1\r\nligne 2\r\n")   # conversion en CRLF
+    assert construire.differences_avec_le_depot(["dossier", "LICENSE"], depot=tmp_path) == ["dossier/été.txt"]
+    assert {"backend", "frontend", "installateur", "LICENSE"} <= set(construire.POUR_LA_CONSTRUCTION)
+
+
 def test_les_dll_de_visual_cpp_ne_sont_pas_des_dll_de_windows():
     construire = charger_construire()
     assert construire.DLL_WINDOWS and all(n == n.lower() and n.endswith(".dll") for n in construire.DLL_WINDOWS)
