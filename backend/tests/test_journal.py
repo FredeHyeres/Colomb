@@ -12,6 +12,7 @@ modifient la configuration de logging du processus.
 import json
 import os
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from pathlib import Path
@@ -128,7 +129,7 @@ def test_vrai_lanceur(tmp_path):
 def test_erreur_de_demarrage_trace_dans_le_journal_seulement(tmp_path):
     local = tmp_path / "local"
     d = creer_donnees(local / "Colomb", pigeons=1, photos=0)
-    with sqlite3.connect(d.base) as c:
+    with closing(sqlite3.connect(d.base)) as c, c:
         c.execute("PRAGMA user_version = 99")
     c.close()
     code, sortie = lancer_et_attendre(local, port_libre(), BACKEND)

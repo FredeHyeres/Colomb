@@ -128,10 +128,10 @@ docker compose up --build
 Colomb peut aussi fonctionner sans Docker ni PostgreSQL : la base est un
 fichier SQLite et tout reste sur l'ordinateur, sans connexion Internet.
 
-Installation, une seule fois, avec [Python 3.12](https://www.python.org/downloads/) :
+Installation, une seule fois, avec [Python 3.14](https://www.python.org/downloads/) (3.14.11 testé) :
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .venv\Scripts\python -m pip install -r backend\requirements.txt
 ```
 

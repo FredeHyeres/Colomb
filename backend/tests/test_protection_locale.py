@@ -106,17 +106,19 @@ def test_colomb_et_les_outils_locaux_ecrivent_normalement(tmp_path):
         ("majuscules", "POST", "/api/pigeons/", {"origin": "HTTP://LOCALHOST:8770"},
          {"json": pigeon("BE-2025-000003")}),
         ("sans_origine", "POST", "/api/pigeons/", {}, {"json": pigeon("BE-2025-000004")}),
-        # Sans Content-Type, FastAPI lit quand même le JSON : c'est ce qui rend
-        # le contrôle de l'origine nécessaire.
+        # Sans Content-Type, FastAPI (depuis 0.12x, strict_content_type) ne lit
+        # plus le JSON : refusé (422), rien n'est créé. Les pages de Colomb
+        # envoient toujours « Content-Type: application/json ».
         ("sans_type_ni_origine", "POST", "/api/pigeons/", {}, {"brut": json.dumps(pigeon("BE-2025-000005"))}),
         ("csv_meme_origine", "POST", "/api/pigeons/import/csv", COLOMB, {"csv": CSV}),
         ("put_meme_origine", "PUT", "/api/eleveur/", COLOMB, {"json": {"nom": "Lefèvre"}}),
     ])
-    for nom in ("meme_origine", "autre_nom", "majuscules", "sans_origine", "sans_type_ni_origine"):
+    for nom in ("meme_origine", "autre_nom", "majuscules", "sans_origine"):
         assert r[nom]["statut"] == 201, (nom, r[nom])
+    assert r["sans_type_ni_origine"]["statut"] == 422
     assert r["csv_meme_origine"]["statut"] == 200 and r["put_meme_origine"]["statut"] == 200
     assert r["matricules"] == ["BE-2025-000001", "BE-2025-000002", "BE-2025-000003", "BE-2025-000004",
-                               "BE-2025-000005", "BE-2025-900001", "BE-2025-900002"]
+                               "BE-2025-900001", "BE-2025-900002"]
 
 
 def test_docker_inchange(tmp_path):

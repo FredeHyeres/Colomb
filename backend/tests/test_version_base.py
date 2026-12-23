@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from pathlib import Path
@@ -31,7 +32,7 @@ def fichier(tmp_path):
 
 def contenu(fichier):
     """Structure et données complètes, pour comparer avant / après."""
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         return list(c.iterdump()), c.execute("PRAGMA user_version").fetchone()[0]
 
 
@@ -40,7 +41,7 @@ def empreinte(fichier):
 
 
 def remplir(fichier):
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         c.execute("INSERT INTO lignees (id, nom) VALUES ('l1', 'Janssen')")
         c.execute("INSERT INTO pigeons (id, date_creation, matricule, annee_naissance, sexe, statut,"
                   " titre_propriete, lignee_id)"
@@ -49,7 +50,7 @@ def remplir(fichier):
 
 
 def colonnes(fichier, table):
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         return [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
 
 
@@ -95,7 +96,7 @@ def test_base_anterieure_au_numero_de_version(fichier):
 
     preparer(fichier)
     assert lire_etat(fichier).version == 1 and sauvegardes(fichier) == []
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         assert c.execute("SELECT nom FROM lignees").fetchall() == [("Janssen",)]
 
 
@@ -108,7 +109,7 @@ def test_migration_fictive_reussie(fichier):
 
     assert (rapport.version_avant, rapport.version_apres) == (1, 2)
     assert lire_etat(fichier).version == 2
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         assert c.execute("SELECT nom, note_test FROM lignees").fetchall() == [("Janssen", "migrée")]
         assert c.execute("SELECT matricule FROM pigeons").fetchall() == [("BE-2020-1",)]
     # Copie de sauvegarde automatique, identique à la base d'avant la migration.
@@ -170,7 +171,7 @@ def test_migration_manquante_rien_n_est_ecrit(fichier):
 def test_base_plus_recente_refusee_sans_ecriture(fichier):
     preparer(fichier)
     remplir(fichier)
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         c.execute("PRAGMA user_version = 7")
     sqlite3.connect(fichier).close()
     avant, date = empreinte(fichier), fichier.stat().st_mtime_ns
@@ -222,7 +223,7 @@ def test_application_cree_la_base_et_ferme_le_moteur(fichier):
 
 def test_application_refuse_une_base_plus_recente(fichier):
     preparer(fichier)
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         c.execute("PRAGMA user_version = 9")
     sqlite3.connect(fichier).close()
     avant = empreinte(fichier)
@@ -238,7 +239,7 @@ def test_application_refuse_une_base_plus_recente(fichier):
 def abimer(fichier):
     """Écrase une page au milieu de la table des pigeons : l'en-tête reste
     lisible (version, liste des tables) mais PRAGMA quick_check échoue."""
-    with sqlite3.connect(fichier) as c:
+    with closing(sqlite3.connect(fichier)) as c, c:
         c.executemany("INSERT INTO lignees (id, nom) VALUES (?, ?)",
                       [(f"l{i}", f"{i:05d}" + "x" * 300) for i in range(2, 3000)])
     sqlite3.connect(fichier).close()

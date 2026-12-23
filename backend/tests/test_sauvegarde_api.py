@@ -41,7 +41,8 @@ def appeler(port, methode, chemin, corps=None, origine="colomb", type_contenu=No
         with urllib.request.urlopen(requete, timeout=delai) as r:
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as erreur:
-        return erreur.code, {k.lower(): v for k, v in erreur.headers.items()}, erreur.read()
+        with erreur:
+            return erreur.code, {k.lower(): v for k, v in erreur.headers.items()}, erreur.read()
 
 
 def detail(corps):
@@ -208,7 +209,8 @@ def test_refus_sans_rien_modifier(colomb):
     # Une base qui n'est pas celle de Colomb, dans une sauvegarde bien formée
     autre = Path(colomb.local).parent / "etranger.db"
     import sqlite3
-    with sqlite3.connect(autre) as c:
+    from contextlib import closing
+    with closing(sqlite3.connect(autre)) as c, c:
         c.execute("CREATE TABLE clients (id INTEGER)")
     from donnees_essai import fabriquer_zip
     zip_etranger = fabriquer_zip(autre.with_suffix(".zip"), {"colomb.db": autre.read_bytes()})
@@ -317,7 +319,7 @@ def test_requetes_en_attente_puis_colomb_tue_pendant_la_restauration(tmp_path):
         assert obtenir(port, "/health")[0] == 200            # … Colomb répond toujours au lanceur
     finally:
         processus.kill()                                     # TerminateProcess : aucun nettoyage
-        processus.wait(timeout=30)
+        processus.communicate(timeout=30)                    # attend la fin et ferme sa sortie
     assert d.marqueur.exists() and not d.photos.exists()
 
     port = port_libre()
@@ -363,7 +365,7 @@ def test_colomb_tue_pendant_un_retour_a_une_copie_d_avant_restauration(tmp_path)
             time.sleep(0.05)
     finally:
         processus.kill()                                     # TerminateProcess : aucun nettoyage
-        processus.wait(timeout=30)
+        processus.communicate(timeout=30)                    # attend la fin et ferme sa sortie
     assert d.marqueur.exists() and not d.photos.exists()
     assert empreinte(x) == empreinte_x
 

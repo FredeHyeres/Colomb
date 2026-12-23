@@ -9,6 +9,7 @@ import os
 import signal
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import threading
@@ -66,7 +67,8 @@ def obtenir(port, chemin, hote=None):
         with urllib.request.urlopen(requete, timeout=5) as r:
             return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as erreur:
-        return erreur.code, ""
+        with erreur:
+            return erreur.code, ""
 
 
 def attendre_colomb(port, processus, delai=60):
@@ -150,7 +152,7 @@ def test_demarre_sert_colomb_et_s_arrete_proprement(local, tmp_path):
     assert "Colomb est fermé." in sortie
     # Arrêt propre : moteur fermé, journal WAL reporté et supprimé.
     assert not Path(f"{base}-wal").exists()
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         assert c.execute("PRAGMA user_version").fetchone() == (1,)
 
 
@@ -193,7 +195,7 @@ def test_port_pris_par_un_programme_muet(local, tmp_path):
 def test_base_plus_recente_message_clair_sans_ecriture(local, tmp_path):
     base = local / "Colomb" / "colomb.db"
     base.parent.mkdir(parents=True)
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         c.execute("CREATE TABLE pigeons (id TEXT PRIMARY KEY)")
         c.execute("PRAGMA user_version = 9")
     sqlite3.connect(base).close()
@@ -216,7 +218,7 @@ def base_colomb(local):
     from version_base import preparer
     base = local / "Colomb" / "colomb.db"
     preparer(base)
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         c.execute("INSERT INTO pigeons (id, date_creation, matricule, annee_naissance, sexe, statut,"
                   " titre_propriete) VALUES ('p1', '2026-01-01 00:00:00', 'BE-2020-1', 2020, 'male',"
                   " 'actif', 1)")
@@ -280,7 +282,7 @@ def test_sauvegarde_impossible_avant_migration(local, tmp_path):
     assert "n'a pas pu en faire d'abord une copie de sauvegarde" in texte
     assert "la base n'a pas été modifiée" in texte and "Traceback" not in texte
     assert empreinte(base) == avant
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         assert c.execute("PRAGMA user_version").fetchone() == (1,)
     sans_serveur(port)
 
@@ -322,7 +324,8 @@ def envoyer(port, chemin, methode="POST", origine=None):
         with urllib.request.urlopen(requete, timeout=5) as r:
             return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as erreur:
-        return erreur.code, erreur.read().decode("utf-8")
+        with erreur:
+            return erreur.code, erreur.read().decode("utf-8")
 
 
 def test_quitter_colomb_depuis_le_menu(local, tmp_path):
