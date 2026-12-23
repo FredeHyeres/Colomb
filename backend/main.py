@@ -71,12 +71,15 @@ async def lifespan(app: FastAPI):
 
     # Premier lancement : on n'exécute pas le seed automatiquement,
     # l'utilisateur le déclenche via l'assistant de configuration (POST /api/config/setup).
-    # Si une configuration existe déjà mais que la base est vide (ex. volume DB recréé),
-    # on relance le seed dans la langue précédemment choisie.
+    # Configuration existante : le catalogue de base (ingrédients, suppléments,
+    # mélanges, plans alimentaires) est rechargé dans la langue choisie
+    # seulement s'il est ENTIÈREMENT vide (ex. volume DB recréé). Ce que
+    # l'utilisateur en a supprimé ne revient pas ; le nombre de pigeons
+    # n'entre pas en compte.
     if not config_manager.check_first_launch():
         config = config_manager.load_config()
-        if config and not await config_manager.is_database_seeded():
-            await config_manager.run_seed(config.get("lang", config_manager.DEFAULT_LANG))
+        if config:
+            await config_manager.charger_catalogue_si_vide(config.get("lang", config_manager.DEFAULT_LANG))
 
     yield
 

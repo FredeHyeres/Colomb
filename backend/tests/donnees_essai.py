@@ -29,11 +29,18 @@ class Dossier:
         return self.dossier / "config.json"
 
 
-def creer_donnees(dossier, nom="Lefèvre", pigeons=3, photos=2, lang="fr", graine=1):
-    """Base (version actuelle), fiche éleveur, pigeons, photos et config.json."""
+def creer_donnees(dossier, nom="Lefèvre", pigeons=3, photos=2, lang="fr", graine=1, catalogue=True):
+    """Base (version actuelle), fiche éleveur, pigeons, photos et config.json.
+
+    Comme une vraie base, elle a un catalogue (ici un seul ingrédient) : au
+    démarrage, Colomb ne charge le catalogue de base que s'il est entièrement
+    vide (catalogue=False pour ce cas)."""
     d = Dossier(Path(dossier))
     version_base.preparer(d.base)
     with closing(sqlite3.connect(d.base)) as c, c:
+        if catalogue:
+            c.execute("INSERT INTO feed_ingredients (name, created_at) VALUES (?, '2026-01-01 00:00:00')",
+                      (f"Maïs de {nom}",))
         c.execute("INSERT INTO eleveur (id, nom, prenom, ville, email, photo_colombier) VALUES "
                   "('e1', ?, 'Hélène', 'Namur', 'essai@example.com', '/uploads/colombier/colombier.jpg')",
                   (nom,))
