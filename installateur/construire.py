@@ -66,9 +66,14 @@ PYTHON_SBOM_SHA256 = "7183fc1df472e219e802993ea8d0bd71349e9abda58e4af4cee200f8d4
 CIBLE = ["--only-binary=:all:", "--platform", "win_amd64", "--python-version", "3.14",
          "--implementation", "cp", "--abi", "cp314"]
 
-# Fichiers suivis par git copiés dans backend\ et frontend\, sauf :
+# Fichiers suivis par git copiés dans backend\ et frontend\, sauf ce qui ne
+# sert qu'à Docker, aux tests ou au développement, et les scripts ponctuels
+# qu'aucun module du mode bureau n'importe (test_installateur.py le vérifie) :
 EXCLUS = ("backend/tests/", "backend/alembic/", "backend/uploads/", "backend/dockerfile",
-          "backend/Dockerfile", "backend/requirements.txt", "backend/pytest.ini", "backend/.env")
+          "backend/Dockerfile", "backend/requirements.txt", "backend/pytest.ini", "backend/.env",
+          "backend/seed.py", "backend/seed_sport.py", "backend/seed_nutrition.py",
+          "backend/seed_nutrition_v2.py", "backend/verify_seed.py", "backend/check_structure.py",
+          "backend/migrate_ingredient_nutrition.py", "backend/migrate_plan_days_to_text.py")
 # Fichiers du dépôt que relisent les tests (copie d'essai seulement).
 POUR_LES_TESTS = ("README.md", "MANUEL_UTILISATION.md", "MANUEL_UTILISATION.html", ".gitattributes",
                   "docs/index.html", "docs/consanguinite/index.html")

@@ -3,6 +3,8 @@ avec empreintes, rien de ce qui ne sert qu'à Docker ou aux tests chez
 l'utilisateur. La construction elle-même : installateur/construire.py
 (--essai lance toute la suite avec le Python embarqué).
 """
+import ast
+import importlib.util
 import re
 from pathlib import Path
 
@@ -73,3 +75,40 @@ def test_rien_de_docker_ni_des_tests_dans_le_dossier():
     # (qui ajouterait les paquets « pip install --user » de l'utilisateur).
     assert '"python314.zip\\n.\\n..\\\\backend\\nLib\\\\site-packages\\n"' in construire
     assert "import site" not in construire.split("python314._pth")[1].split("\n")[0]
+
+
+def charger_construire():
+    spec = importlib.util.spec_from_file_location("construire", INSTALLATEUR / "construire.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def noms_importes(fichier):
+    """Modules importés par un fichier, et chaînes qui ressemblent à un nom
+    de module (imports dynamiques : importlib, SEED_MODULES…)."""
+    noms = set()
+    for noeud in ast.walk(ast.parse(fichier.read_text(encoding="utf-8"))):
+        if isinstance(noeud, ast.Import):
+            noms |= {a.name.split(".")[0] for a in noeud.names}
+        elif isinstance(noeud, ast.ImportFrom) and noeud.module and noeud.level == 0:
+            noms.add(noeud.module.split(".")[0])
+        elif isinstance(noeud, ast.Constant) and isinstance(noeud.value, str):
+            noms.add(noeud.value)
+    return noms
+
+
+def test_scripts_retires_que_rien_n_importe():
+    """Les scripts ponctuels retirés du dossier installable : aucun module qui y
+    reste ne les importe, même par leur nom en chaîne."""
+    exclus = charger_construire().EXCLUS
+    retires = {Path(e).stem for e in exclus if e.startswith("backend/") and e.endswith(".py")}
+    assert {"seed", "seed_sport", "seed_nutrition", "seed_nutrition_v2", "verify_seed", "check_structure",
+            "migrate_ingredient_nutrition", "migrate_plan_days_to_text"} <= retires
+    for fichier in BACKEND.rglob("*.py"):
+        relatif = fichier.relative_to(DEPOT).as_posix()
+        if "__pycache__" in fichier.parts or relatif.startswith(exclus):
+            continue
+        assert not noms_importes(fichier) & retires, relatif
+    for indispensable in ("colomb_bureau.py", "main.py", "seed_outils.py", "seed_fr.py", "migrate_statut_ancetre.py"):
+        assert not f"backend/{indispensable}".startswith(exclus), indispensable
