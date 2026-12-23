@@ -27,14 +27,14 @@ différées) ne serait pas trouvée sur un PC neuf (ni dans le dossier, ni parmi
 les DLL de Windows 10 de base, DLL_WINDOWS), si un fichier du dossier
 contient un chemin de la machine qui construit (dépôt, dossier personnel,
 dossier temporaire : les .pyc enregistrent des chemins relatifs), ou si le
-Colomb construit ne démarre pas.
+Colomb construit ne démarre pas. Composants contrôlés pour les licences :
+chaque paquet Python installé (licence et textes lus dans ses métadonnées),
+chaque composant de Python (inventaire SPDX publié par python.org) et chaque
+DLL de son paquet, les bibliothèques et polices des pages.
 
 --identique-au-depot (GitHub Actions) : refuse de construire si un fichier
 livré, testé ou comparé par empreinte diffère, octet pour octet, de celui du
-dépôt (par exemple converti en CRLF par Git pour Windows). Composants contrôlés : chaque paquet
-Python installé (licence et textes lus dans ses métadonnées), chaque composant
-de Python (inventaire SPDX publié par python.org) et chaque DLL de son paquet,
-les bibliothèques et polices des pages.
+dépôt (par exemple converti en CRLF par Git pour Windows).
 
 --installateur : compile installateur\\colomb.iss avec Inno Setup (ISCC.exe de la
 variable COLOMB_ISCC, sinon de .outils\\InnoSetup-7.1.1), après avoir écrit la page de
