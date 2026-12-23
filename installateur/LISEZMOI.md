@@ -31,7 +31,18 @@ Le script :
    (textes pris dans le `LICENSE.txt` de Python et, pour OpenSSL, expat,
    mpdecimal, zlib-ng et HACL\*, dans les sources de CPython à la même version,
    empreintes vérifiées) ; les bibliothèques et polices des pages ;
-5. vérifie que le Python du dossier ne charge que des modules du dossier,
+5. lit la table d'importation (et celle des importations différées) de chaque
+   `.pyd`, `.dll` et `.exe` du dossier, et refuse la construction si une DLL
+   demandée ne serait pas trouvée sur un PC neuf : elle doit être à côté du
+   fichier, dans `python\` (dossier de `python.exe`), ou faire partie de
+   Windows 10 de base (liste `DLL_WINDOWS` de `construire.py`, chaque nom
+   vérifié). Les DLL de Visual C++ (`msvcp140.dll`, `vcruntime140.dll`…) ne font
+   pas partie de Windows : `vcruntime140.dll` et `vcruntime140_1.dll` sont
+   livrées par python.org dans `python\`, et aucun module n'a besoin de
+   `msvcp140.dll` (greenlet n'importe que `python314.dll` et `KERNEL32.dll`).
+   Un PC qui a déjà le redistribuable Visual C++ (le vôtre, les machines de
+   GitHub) ne révèlerait pas un oubli : ce contrôle ne dépend pas du PC ;
+6. vérifie que le Python du dossier ne charge que des modules du dossier,
    puis démarre le Colomb construit avec son `pythonw.exe` (données dans un
    dossier temporaire), vérifie sa version et sa page d'accueil, et l'arrête.
 

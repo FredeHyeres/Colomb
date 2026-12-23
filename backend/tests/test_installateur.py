@@ -114,6 +114,126 @@ def test_scripts_retires_que_rien_n_importe():
         assert not f"backend/{indispensable}".startswith(exclus), indispensable
 
 
+# ── DLL demandées par les .pyd, .dll et .exe (PC neuf) ───────────────────────
+
+def fabriquer_pe(chemin, importations=(), differees=(), machine=0x8664, ancien_format=False):
+    """Petit fichier PE 64 bits (en-têtes, une section) avec une table
+    d'importation et une table d'importation différée, pour le lecteur de
+    construire.py. ancien_format : nom de DLL différée donné en adresse
+    virtuelle (ImageBase + RVA) plutôt qu'en RVA."""
+    import struct
+    base, rva_section, brut, taille = 0x10000000, 0x1000, 0x200, 0x400
+    section = bytearray(taille)
+    suivant = 0x200
+
+    def nom(texte):
+        nonlocal suivant
+        position = suivant
+        section[position:position + len(texte) + 1] = texte.encode("ascii") + b"\0"
+        suivant += len(texte) + 1
+        return rva_section + position
+
+    for i, dll in enumerate(importations):
+        struct.pack_into("<5I", section, 20 * i, 0, 0, 0, nom(dll), 0)
+    for i, dll in enumerate(differees):
+        rva = nom(dll)
+        struct.pack_into("<8I", section, 0x100 + 32 * i, 0 if ancien_format else 1,
+                         base + rva if ancien_format else rva, 0, 0, 0, 0, 0, 0)
+    entetes = bytearray(brut)
+    entetes[0:2] = b"MZ"
+    struct.pack_into("<I", entetes, 0x3C, 0x80)
+    entetes[0x80:0x84] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", entetes, 0x84, machine, 1, 0, 0, 0, 240, 0x2022)
+    optionnel = 0x98
+    struct.pack_into("<H", entetes, optionnel, 0x20B)
+    struct.pack_into("<Q", entetes, optionnel + 24, base)
+    struct.pack_into("<I", entetes, optionnel + 108, 16)
+    if importations:
+        struct.pack_into("<II", entetes, optionnel + 112 + 8 * 1, rva_section, 20 * (len(importations) + 1))
+    if differees:
+        struct.pack_into("<II", entetes, optionnel + 112 + 8 * 13, rva_section + 0x100, 32 * (len(differees) + 1))
+    struct.pack_into("<8sIIII", entetes, optionnel + 240, b".rdata", taille, rva_section, taille, brut)
+    Path(chemin).parent.mkdir(parents=True, exist_ok=True)
+    Path(chemin).write_bytes(bytes(entetes) + bytes(section))
+
+
+def test_lecture_des_tables_d_importation(tmp_path):
+    construire = charger_construire()
+    fabriquer_pe(tmp_path / "a.pyd", ["KERNEL32.dll", "python314.dll"], ["ole32.dll", "MSVCP140.dll"])
+    assert construire.importations_pe(tmp_path / "a.pyd") == {
+        "machine": 0x8664, "importations": ["KERNEL32.dll", "python314.dll"],
+        "differees": ["ole32.dll", "MSVCP140.dll"]}
+    fabriquer_pe(tmp_path / "b.dll", differees=["concrt140.dll"], ancien_format=True)
+    assert construire.importations_pe(tmp_path / "b.dll")["differees"] == ["concrt140.dll"]
+    (tmp_path / "c.pyd").write_bytes(b"pas un PE")
+    with pytest.raises(ValueError):
+        construire.importations_pe(tmp_path / "c.pyd")
+
+
+def test_lecture_d_un_vrai_module_de_python():
+    """Sur un vrai fichier de python.org (Windows) : _wmi.pyd charge ole32.dll
+    en différé, _ssl.pyd importe libssl-3.dll."""
+    import sys
+    construire = charger_construire()
+    dossiers = [Path(sys.base_prefix) / "DLLs", Path(sys.base_prefix)]
+    wmi = next((d / "_wmi.pyd" for d in dossiers if (d / "_wmi.pyd").is_file()), None)
+    ssl = next((d / "_ssl.pyd" for d in dossiers if (d / "_ssl.pyd").is_file()), None)
+    if wmi is None or ssl is None:
+        pytest.skip("pas de Python de python.org pour Windows ici")
+    assert "ole32.dll" in [n.lower() for n in construire.importations_pe(wmi)["differees"]]
+    assert "libssl-3.dll" in [n.lower() for n in construire.importations_pe(ssl)["importations"]]
+
+
+def petit_dossier(racine):
+    """Dossier installable miniature : python\\ (python314.dll, vcruntime140.dll)
+    et un module compilé de paquet dans site-packages."""
+    crt = "api-ms-win-crt-runtime-l1-1-0.dll"
+    fabriquer_pe(racine / "python" / "python.exe", ["python314.dll", "KERNEL32.dll", crt])
+    fabriquer_pe(racine / "python" / "python314.dll", ["KERNEL32.dll", "VCRUNTIME140.dll", crt])
+    fabriquer_pe(racine / "python" / "vcruntime140.dll", ["KERNEL32.dll", crt])
+    module = racine / "python" / "Lib" / "site-packages" / "paquet" / "_module.cp314-win_amd64.pyd"
+    fabriquer_pe(module, ["python314.dll", "VCRUNTIME140.dll", "KERNEL32.dll", crt], ["MSVCP140.dll"])
+    return module
+
+
+def test_une_dll_manquante_fait_echouer_la_construction(tmp_path):
+    construire = charger_construire()
+    module = petit_dossier(tmp_path)
+    problemes = construire.dll_manquantes(tmp_path)
+    assert len(problemes) == 1
+    assert "_module.cp314-win_amd64.pyd importe en différé MSVCP140.dll" in problemes[0]
+    with pytest.raises(SystemExit, match="MSVCP140.dll"):
+        construire.verifier_dll(tmp_path)
+    # Ailleurs dans le dossier (dans un autre paquet) : Windows ne la trouverait pas.
+    fabriquer_pe(tmp_path / "python" / "Lib" / "site-packages" / "autre" / "msvcp140.dll", ["KERNEL32.dll"])
+    assert len(construire.dll_manquantes(tmp_path)) == 1
+    # À côté du module, ou dans python\ (dossier de python.exe) : trouvée.
+    fabriquer_pe(module.parent / "msvcp140.dll", ["KERNEL32.dll", "VCRUNTIME140.dll"])
+    assert construire.dll_manquantes(tmp_path) == []
+    construire.verifier_dll(tmp_path)
+    (module.parent / "msvcp140.dll").unlink()
+    fabriquer_pe(tmp_path / "python" / "msvcp140.dll", ["KERNEL32.dll"])
+    assert construire.dll_manquantes(tmp_path) == []
+
+
+def test_une_dll_32_bits_ou_illisible_fait_echouer(tmp_path):
+    construire = charger_construire()
+    petit_dossier(tmp_path)
+    fabriquer_pe(tmp_path / "python" / "vieux.dll", ["KERNEL32.dll"], machine=0x14C)
+    (tmp_path / "python" / "abime.pyd").write_bytes(b"MZ" + bytes(100))
+    problemes = "\n".join(construire.dll_manquantes(tmp_path))
+    assert "vieux.dll : pas un fichier Windows 64 bits" in problemes
+    assert "abime.pyd : illisible" in problemes
+
+
+def test_les_dll_de_visual_cpp_ne_sont_pas_des_dll_de_windows():
+    construire = charger_construire()
+    assert construire.DLL_WINDOWS and all(n == n.lower() and n.endswith(".dll") for n in construire.DLL_WINDOWS)
+    for nom in construire.DLL_WINDOWS:
+        assert not nom.startswith(("msvcp", "vcruntime", "concrt", "vcomp", "vccorlib", "mfc", "ucrtbased")), nom
+    assert construire.JEUX_D_API == ("api-ms-win-",)
+
+
 # ── Installateur Inno Setup (colomb.iss) ─────────────────────────────────────
 
 def sections_iss():

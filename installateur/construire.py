@@ -21,8 +21,11 @@ pip crée pour les commandes des paquets sont retirés. Le code de Colomb reste
 en fichiers .py lisibles (compilés en plus en .pyc vérifiés par empreinte).
 
 La construction échoue si une empreinte ne correspond pas, si un composant
-n'a pas de texte de licence ou a une licence hors de LICENCES_AUTORISEES, ou
-si le Colomb construit ne démarre pas. Composants contrôlés : chaque paquet
+n'a pas de texte de licence ou a une licence hors de LICENCES_AUTORISEES, si
+une DLL demandée par un .pyd, .dll ou .exe (importations normales ou
+différées) ne serait pas trouvée sur un PC neuf (ni dans le dossier, ni parmi
+les DLL de Windows 10 de base, DLL_WINDOWS), ou si le Colomb construit ne
+démarre pas. Composants contrôlés : chaque paquet
 Python installé (licence et textes lus dans ses métadonnées), chaque composant
 de Python (inventaire SPDX publié par python.org) et chaque DLL de son paquet,
 les bibliothèques et polices des pages.
@@ -156,6 +159,26 @@ COMPOSANTS_PAGES = (("Chart.js", "MIT", "frontend/vendor/chart.js/LICENSE.md"),
 REPERES_PAGES = {"MIT": "permission is hereby granted", "OFL-1.1": "sil open font license"}
 FICHIER_LICENCE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.I)
 
+# DLL de Windows 10 de base (System32 d'une installation neuve) que les
+# fichiers .pyd, .dll et .exe du dossier ont le droit de demander sans les
+# livrer : celles qu'ils demandent aujourd'hui, chacune vérifiée comme
+# composant du système (« Microsoft® Windows® Operating System » ; propsys.dll,
+# système de propriétés de Windows, est marquée « Windows® Search »). Une
+# nouvelle DLL demandée fait échouer la construction jusqu'à ce qu'on l'ait
+# vérifiée et ajoutée ici, ou livrée dans le dossier.
+# Les DLL de Visual C++ (msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll,
+# concrt140.dll, vcomp140.dll…) n'en font PAS partie : elles viennent du
+# « redistribuable Visual C++ », absent d'un PC neuf, et doivent être dans le
+# dossier (vcruntime140.dll et vcruntime140_1.dll sont livrées par python.org).
+# Les noms api-ms-win-* (jeux d'API, dont le CRT universel ucrtbase.dll, inclus
+# dans Windows 10) sont résolus par Windows lui-même.
+DLL_WINDOWS = {
+    "advapi32.dll", "bcrypt.dll", "bcryptprimitives.dll", "crypt32.dll", "gdi32.dll", "iphlpapi.dll",
+    "kernel32.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "propsys.dll", "psapi.dll", "rpcrt4.dll",
+    "user32.dll", "version.dll", "winmm.dll", "ws2_32.dll",
+}
+JEUX_D_API = ("api-ms-win-",)
+
 
 def etape(texte: str) -> None:
     print(f"• {texte}", flush=True)
@@ -163,6 +186,113 @@ def etape(texte: str) -> None:
 
 def empreinte(fichier: Path) -> str:
     return hashlib.sha256(Path(fichier).read_bytes()).hexdigest()
+
+
+# ── DLL demandées par les fichiers compilés ──────────────────────────────────
+
+def importations_pe(fichier: Path) -> dict:
+    """Lit un fichier PE (.exe, .dll, .pyd) : architecture, DLL de sa table
+    d'importation et de sa table d'importation différée (chargées au premier
+    appel, mais tout aussi nécessaires)."""
+    donnees = Path(fichier).read_bytes()
+
+    def u16(position):
+        return int.from_bytes(donnees[position:position + 2], "little")
+
+    def u32(position):
+        return int.from_bytes(donnees[position:position + 4], "little")
+
+    if donnees[:2] != b"MZ" or donnees[u32(0x3C):u32(0x3C) + 4] != b"PE\0\0":
+        raise ValueError(f"pas un fichier PE : {fichier}")
+    entete = u32(0x3C) + 4
+    machine, nb_sections, taille_optionnel = u16(entete), u16(entete + 2), u16(entete + 16)
+    optionnel = entete + 20
+    pe32plus = u16(optionnel) == 0x20B
+    base = (int.from_bytes(donnees[optionnel + 24:optionnel + 32], "little") if pe32plus
+            else u32(optionnel + 28))
+    nb_repertoires = u32(optionnel + (108 if pe32plus else 92))
+    repertoires = optionnel + (112 if pe32plus else 96)
+    sections = [(u32(s + 12), max(u32(s + 8), u32(s + 16)), u32(s + 20))
+                for s in range(optionnel + taille_optionnel, optionnel + taille_optionnel + 40 * nb_sections, 40)]
+
+    def position(rva):
+        for adresse, taille, brut in sections:
+            if adresse <= rva < adresse + taille:
+                return rva - adresse + brut
+        raise ValueError(f"adresse 0x{rva:x} hors des sections : {fichier}")
+
+    def nom(rva):
+        debut = position(rva)
+        return donnees[debut:donnees.index(b"\0", debut)].decode("ascii")
+
+    def repertoire(index):
+        return u32(repertoires + 8 * index) if index < nb_repertoires else 0
+
+    normales, differees = [], []
+    if rva := repertoire(1):                      # IMAGE_DIRECTORY_ENTRY_IMPORT
+        descripteur = position(rva)
+        while any(donnees[descripteur:descripteur + 20]):
+            normales.append(nom(u32(descripteur + 12)))
+            descripteur += 20
+    if rva := repertoire(13):                     # IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT
+        descripteur = position(rva)
+        while u32(descripteur + 4):
+            attributs, adresse = u32(descripteur), u32(descripteur + 4)
+            differees.append(nom(adresse if attributs & 1 else adresse - base))
+            descripteur += 32
+    return {"machine": machine, "importations": normales, "differees": differees}
+
+
+def dll_manquantes(dossier: Path) -> list:
+    """Pour chaque .pyd, .dll et .exe du dossier installable, chaque DLL
+    demandée (importations normales et différées) doit être trouvable par
+    Windows sur un PC neuf : dans le dossier du fichier, dans python\\ (dossier
+    de python.exe et pythonw.exe, où Windows cherche aussi), ou parmi les DLL
+    de Windows 10 de base. Python charge ses modules compilés en limitant la
+    recherche à ces endroits (LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR et
+    _DEFAULT_DIRS) : le PATH n'est pas consulté, et une DLL présente par
+    hasard dans System32 (redistribuable Visual C++) ne compte pas.
+    Renvoie les problèmes, un par ligne ; liste vide si tout est trouvé."""
+    dossier = Path(dossier)
+    programme = dossier / "python"
+    presentes = {}
+    for fichier in dossier.rglob("*"):
+        if fichier.suffix.lower() in (".pyd", ".dll", ".exe") and fichier.is_file():
+            presentes.setdefault(fichier.parent, set()).add(fichier.name.lower())
+    problemes = []
+    for repertoire_, noms in sorted(presentes.items()):
+        for nom_fichier in sorted(noms):
+            fichier = next(f for f in repertoire_.iterdir() if f.name.lower() == nom_fichier)
+            relatif = fichier.relative_to(dossier)
+            try:
+                lu = importations_pe(fichier)
+            except (ValueError, IndexError) as erreur:
+                problemes.append(f"{relatif} : illisible ({erreur})")
+                continue
+            if lu["machine"] != 0x8664:
+                problemes.append(f"{relatif} : pas un fichier Windows 64 bits (machine 0x{lu['machine']:x})")
+            for genre, demandees in (("importe", lu["importations"]), ("importe en différé", lu["differees"])):
+                for demandee in demandees:
+                    cle = demandee.lower()
+                    if (cle in noms or cle in presentes.get(programme, set()) or cle in DLL_WINDOWS
+                            or cle.startswith(JEUX_D_API)):
+                        continue
+                    problemes.append(f"{relatif} {genre} {demandee} : absente du dossier "
+                                     f"(ni à côté du fichier, ni dans python\\) et pas une DLL de Windows 10")
+    return problemes
+
+
+def verifier_dll(dossier: Path) -> None:
+    etape("Vérification : DLL demandées par les fichiers .pyd, .dll et .exe")
+    problemes = dll_manquantes(dossier)
+    if problemes:
+        raise SystemExit(
+            "Des DLL manqueraient sur un PC neuf (Colomb ne démarrerait pas, ou un module ne se chargerait pas) :\n  "
+            + "\n  ".join(problemes)
+            + "\nLivrez la DLL dans le dossier (source officielle, empreinte, licence), ou, si c'est une DLL "
+              "de Windows 10 de base (pas de Visual C++), ajoutez-la à DLL_WINDOWS après vérification.")
+    nombre = sum(1 for f in Path(dossier).rglob("*") if f.suffix.lower() in (".pyd", ".dll", ".exe"))
+    etape(f"  {nombre} fichiers : chaque DLL demandée est dans le dossier ou fait partie de Windows 10")
 
 
 def telecharger(url: str, nom: str, attendue: str) -> Path:
@@ -402,6 +532,7 @@ def verifier(dossier: Path) -> None:
     (jamais ceux d'un Python de l'utilisateur), puis démarre le Colomb
     construit (pythonw.exe, sans fenêtre, données dans un dossier temporaire),
     vérifie qu'il répond avec la bonne version et l'arrête par « Quitter Colomb »."""
+    verifier_dll(dossier)
     etape("Vérification : modules chargés par le Python du dossier")
     racine = str(dossier.resolve()).lower() + os.sep
     with tempfile.TemporaryDirectory() as local:
