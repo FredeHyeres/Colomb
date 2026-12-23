@@ -14,6 +14,7 @@ import reglages
 import restauration
 import version_base
 from database import engine, Base
+from pages_a_jour import PagesAJourMiddleware
 from protection_locale import OrigineLocaleMiddleware
 from routers import (
     lignees_router,
@@ -125,9 +126,13 @@ app.add_middleware(
 # - refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1 ou localhost
 #   (réponse 400). Une page web ouverte dans le navigateur ne peut ainsi pas
 #   atteindre Colomb en se faisant passer pour un autre nom de domaine
-#   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
+#   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier ;
+# - pages, scripts et photos : « Cache-Control: no-cache » (pages_a_jour.py),
+#   jamais d'anciennes pages après une mise à jour ni d'anciennes photos après
+#   une restauration.
 if reglages.settings.mode_bureau:
     from routers.sauvegarde import GardeRestauration, router as sauvegarde_router
+    app.add_middleware(PagesAJourMiddleware)
     app.add_middleware(GardeRestauration)
     app.add_middleware(OrigineLocaleMiddleware, hotes=reglages.HOTES_BUREAU)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.HOTES_BUREAU)
