@@ -1,0 +1,230 @@
+# Tests et installateur Windows de Colomb.
+#
+# Pull request vers main, envoi sur main : suite Docker/PostgreSQL (Linux),
+# suite du mode bureau (Windows), construction du dossier et de
+# l'installateur, tests avec le Python embarqué, essai de l'installateur sur
+# la machine Windows neuve de GitHub. L'installateur d'essai est gardé
+# 7 jours en téléchargement, sous un nom qui contient « essai » et le début du
+# commit.
+#
+# Étiquette vX.Y.Z : refus si elle ne correspond pas à backend/VERSION, si son
+# commit n'est pas dans main ou si la version GitHub existe déjà ; mêmes
+# tests ; puis version GitHub en BROUILLON avec l'installateur, son empreinte
+# et une attestation de provenance. Le mainteneur la relit et la publie.
+#
+# Sécurité : lecture seule partout, sauf la tâche « brouillon » ; actions
+# externes de GitHub seulement, figées par leur empreinte de commit ; aucun
+# secret ; Python et Inno Setup de leur source officielle, empreinte vérifiée
+# (.github/actions/outils-windows). Voir installateur/LISEZMOI.md.
+name: Tests et installateur
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull request : une nouvelle exécution annule la précédente. Branche main et
+  # étiquettes : jamais d'annulation (un groupe par exécution).
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('execution-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Commit testé et construit : pour une pull request, celui de la branche
+  # (pas le commit de fusion que GitHub fabrique), pour qu'on le retrouve.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  etiquette:
+    name: Contrôle de l'étiquette
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # historique complet : sinon « commit dans main » échouerait à tort
+          persist-credentials: false
+      - name: Étiquette, version, commit dans main, version GitHub absente
+        run: bash installateur/brouillon.sh verifier "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  docker:
+    name: Suite Docker/PostgreSQL (Linux)
+    needs: etiquette
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - name: Image de Colomb (backend/dockerfile, comme en production)
+        run: docker build --pull --tag colomb-essai backend
+      - name: PostgreSQL 16 jetable (mot de passe tiré au hasard, masqué)
+        run: |
+          mot_de_passe="$(openssl rand -hex 24)"
+          echo "::add-mask::$mot_de_passe"
+          echo "MOT_DE_PASSE=$mot_de_passe" >> "$GITHUB_ENV"
+          docker network create colomb-essai
+          docker run --detach --name base --network colomb-essai \
+            --env POSTGRES_USER=colomb --env POSTGRES_PASSWORD="$mot_de_passe" \
+            --env POSTGRES_DB=colombophilie_test --env POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C" \
+            postgres:16
+          for i in $(seq 90); do
+            docker exec base pg_isready --quiet --host 127.0.0.1 --username colomb && break
+            sleep 2
+          done
+          docker exec base pg_isready --host 127.0.0.1 --username colomb
+          docker exec base createdb --host 127.0.0.1 --username colomb colomb_pytest
+      - name: Suite de tests dans l'image
+        run: |
+          docker run --rm --network colomb-essai \
+            --env POSTGRES_USER=colomb --env POSTGRES_PASSWORD="$MOT_DE_PASSE" \
+            --env POSTGRES_DB=colombophilie_test --env POSTGRES_HOST=base --env POSTGRES_PORT=5432 \
+            --env COLOMB_TEST_PG_URL="postgresql+asyncpg://colomb:${MOT_DE_PASSE}@base:5432/colomb_pytest" \
+            colomb-essai python -m pytest -q -p no:cacheprovider
+
+  bureau:
+    name: Suite du mode bureau (Windows)
+    needs: etiquette
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Git sans conversion des fins de ligne
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: ./.github/actions/outils-windows
+      - name: Environnement .venv (comme le README)
+        run: |
+          & $env:PYTHON_COLOMB -m venv .venv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python -m pip install --disable-pip-version-check --quiet -r backend\requirements.txt
+      - name: Suite de tests
+        working-directory: backend
+        run: ..\.venv\Scripts\python -m pytest -q -p no:cacheprovider
+        env:
+          PYTHONIOENCODING: utf-8
+
+  installateur:
+    name: Installateur (construction, Python embarqué, essai)
+    needs: etiquette
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    outputs:
+      nom: ${{ steps.nom.outputs.nom }}
+    steps:
+      - name: Git sans conversion des fins de ligne
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: ./.github/actions/outils-windows
+        with:
+          inno-setup: "true"
+      - name: Dossier, installateur, tests avec le Python embarqué
+        run: '& $env:PYTHON_COLOMB -X utf8 installateur\construire.py --identique-au-depot --installateur --essai'
+      - name: Essai de l'installateur (installation, mise à jour et désinstallation, Colomb ouvert)
+        run: '& $env:PYTHON_COLOMB -X utf8 installateur\essayer_installateur.py'
+      - name: Nom du téléchargement
+        id: nom
+        run: |
+          $version = (Get-Content backend\VERSION -Raw).Trim()
+          if ($env:GITHUB_REF -like 'refs/tags/*') { $nom = "Colomb-Setup-$version" }
+          else { $nom = "Colomb-Setup-$version-essai-$($env:COMMIT.Substring(0, 7))" }
+          New-Item -ItemType Directory -Force livraison | Out-Null
+          Copy-Item "dist\Colomb-Setup-$version.exe" "livraison\$nom.exe"
+          $empreinte = (Get-FileHash -Algorithm SHA256 "livraison\$nom.exe").Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\livraison\$nom.exe.sha256", "$empreinte  $nom.exe`n")
+          "nom=$nom" >> $env:GITHUB_OUTPUT
+          Write-Output "$nom.exe : SHA-256 $empreinte"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.nom.outputs.nom }}
+          path: livraison/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Journaux de l'essai (seulement en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journaux-essai-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .outils/essais installateur/journaux/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  brouillon-a-blanc:
+    name: Brouillon à blanc (rien n'est envoyé)
+    # La tâche « etiquette », sautée hors étiquette, ne doit pas faire sauter
+    # celle-ci : résultats des trois tâches de tests vérifiés un par un.
+    if: >-
+      ${{ github.event_name == 'pull_request' && !cancelled()
+      && needs.docker.result == 'success' && needs.bureau.result == 'success'
+      && needs.installateur.result == 'success' }}
+    needs: [docker, bureau, installateur]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.installateur.outputs.nom }}
+          path: livraison
+      - name: Contrôles, notes et commande, sans rien créer
+        run: bash installateur/brouillon.sh a-blanc livraison
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  brouillon:
+    name: Version GitHub en brouillon
+    if: >-
+      ${{ startsWith(github.ref, 'refs/tags/') && !cancelled()
+      && needs.etiquette.result == 'success' && needs.docker.result == 'success'
+      && needs.bureau.result == 'success' && needs.installateur.result == 'success' }}
+    needs: [etiquette, docker, bureau, installateur]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Seule tâche qui écrit : la version en brouillon (contents) et
+    # l'attestation de provenance (id-token, attestations, artifact-metadata).
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # historique complet : « commit dans main » revérifié
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.installateur.outputs.nom }}
+          path: livraison
+      - name: Empreinte revérifiée
+        working-directory: livraison
+        run: sha256sum --check --strict -- *.sha256
+      - name: Attestation de provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: livraison/Colomb-Setup-*.exe
+      - name: Version GitHub en brouillon
+        run: bash installateur/brouillon.sh creer "$GITHUB_REF_NAME" livraison
+        env:
+          GH_TOKEN: ${{ github.token }}

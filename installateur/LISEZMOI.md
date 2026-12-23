@@ -161,3 +161,76 @@ Colomb ouvert, désinstallation Colomb ouvert. Il refuse de démarrer si votre
 Colomb est ouvert ou déjà installé, ne lance jamais les raccourcis, relève
 chaque fichier de `%LOCALAPPDATA%\Colomb\` avant l'essai (sans rien y écrire)
 et échoue si un seul a changé après.
+
+## Fabrication par GitHub Actions
+
+Le fichier `.github/workflows/colomb.yml` refait tout cela sur les machines de
+GitHub (`ubuntu-26.04`, `windows-2025`), à chaque pull request vers `main`
+et à chaque envoi sur `main` :
+
+1. **Suite Docker/PostgreSQL** (Linux) : image construite avec
+   `backend/dockerfile`, PostgreSQL 16 jetable (mot de passe tiré au hasard,
+   masqué), toute la suite dans l'image ;
+2. **Suite du mode bureau** (Windows) : `.venv` comme dans le README,
+   toute la suite ;
+3. **Installateur** (Windows) : `construire.py --identique-au-depot
+   --installateur --essai`, puis `essayer_installateur.py` sur la machine
+   neuve de GitHub (aucune donnée de Colomb n'y existe).
+
+L'installateur obtenu est gardé **7 jours** dans l'onglet « Actions » de
+GitHub (page de l'exécution, « Artifacts »), sous le nom
+`Colomb-Setup-<version>-essai-<début du commit>` : le fichier `.exe` qu'il
+contient porte le même nom, avec son `.sha256`. Ce n'est jamais une version
+publiée. Pour une pull request, le commit est celui de la branche, pas le
+commit de fusion que GitHub fabrique ; une tâche « brouillon à blanc »
+prépare aussi les notes de version et montre la commande de publication,
+sans rien envoyer.
+
+### Publier une version
+
+Quand `main` contient la version voulue (`backend\VERSION`, par exemple
+4.1.0), dans l'invite de commandes, depuis le dépôt à jour sur `main` :
+
+```bat
+git tag -a v4.1.0 -m "Colomb 4.1.0"
+git push origin v4.1.0
+```
+
+GitHub refuse alors de publier si l'étiquette n'est pas `v` + le contenu de
+`backend\VERSION`, si son commit n'est pas dans `main` ou si une version
+GitHub (publiée ou brouillon) existe déjà pour elle (`installateur/brouillon.sh`,
+historique complet). Sinon il relance tous les tests, puis crée une version
+GitHub **en brouillon** avec `Colomb-Setup-<version>.exe`, son `.sha256`, des
+notes à compléter et une attestation de provenance. Rien n'est publié : relire
+le brouillon (onglet « Releases »), compléter les notes, puis « Publish
+release ». Aucune étiquette n'est créée, déplacée ou supprimée par GitHub
+Actions, et les versions existantes ne sont pas modifiées.
+
+Vérifier un installateur téléchargé : `certutil -hashfile
+Colomb-Setup-4.1.0.exe SHA256` (empreinte des notes), et sa provenance avec
+GitHub CLI : `gh attestation verify Colomb-Setup-4.1.0.exe -R
+FredeHyeres/Colomb`.
+
+### Sécurité
+
+- Droits en lecture seule partout ; seule la tâche « brouillon » peut créer
+  une version (et signer l'attestation). Pas de `pull_request_target` : une
+  pull request venue d'un autre compte n'a ni droit d'écriture ni secret.
+  Aucun secret n'est utilisé.
+- Actions externes : celles de GitHub seulement (`checkout`,
+  `upload-artifact`, `download-artifact`, `attest`), figées par leur empreinte
+  de commit (un test le vérifie). L'extraction ne garde pas le jeton.
+- Python : paquet zip officiel de python.org (empreinte publiée par python.org
+  dans `index-windows.json`, signature de la Python Software Foundation
+  vérifiée), extrait sans installation. Inno Setup : lien de jrsoftware.org,
+  empreinte ci-dessus, signature « Pyrsys B.V. » vérifiée, mode portable
+  (`.github/actions/outils-windows/action.yml`).
+- Fins de ligne : Git pour Windows convertirait les fichiers en CRLF à
+  l'extraction ; les machines Windows extraient sans conversion
+  (`core.autocrlf false`) et `--identique-au-depot` refuse de construire si un
+  seul fichier livré, testé ou comparé par empreinte diffère du dépôt.
+- Le dossier livré ne contient aucun chemin de la machine qui construit
+  (vérifié à chaque construction) : les `.pyc` enregistrent des chemins
+  relatifs (`backend\main.py`).
+- Annulation automatique d'une exécution dépassée : seulement pour les pull
+  requests, jamais pour `main` ni pour une étiquette.
