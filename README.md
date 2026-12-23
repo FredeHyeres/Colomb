@@ -147,6 +147,9 @@ Sans fenêtre noire : `.venv\Scripts\pythonw.exe backend\colomb_bureau.py`
 (c'est ainsi que l'installateur le lancera). Les erreurs de démarrage
 s'affichent alors dans une boîte de dialogue, dans la langue de Colomb (ou de
 Windows), avec le chemin du journal.
+Une icône près de l'horloge indique que Colomb tourne : clic pour l'ouvrir
+dans le navigateur, clic droit pour « Ouvrir Colomb », « Dossier des
+journaux » et « Quitter Colomb ».
 
 Un seul Colomb par dossier de données : un deuxième lancement, même pendant le
 démarrage du premier, ouvre simplement le navigateur sur le premier.

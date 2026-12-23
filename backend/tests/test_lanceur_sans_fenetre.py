@@ -216,3 +216,98 @@ def test_langue_de_colomb_pour_une_base_trop_recente(tmp_path):
     assert "langue en)" in journal
     assert "Colomb cannot be opened.\nColomb's database is at version 99" in journal
     assert "Traceback (most recent call last)" in journal          # trace : journal seulement
+
+
+# ── Icône près de l'horloge et fin de session ────────────────────────────────
+
+def fenetre_de_colomb(pid, delai=10):
+    """Fenêtre cachée de l'icône (zone_notification.py) du processus pid."""
+    import ctypes
+    from ctypes import wintypes
+    import zone_notification
+    user32 = ctypes.WinDLL("user32")
+    trouvees = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def chaque(hwnd, _):
+        classe = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, classe, 64)
+        processus = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(processus))
+        if classe.value == zone_notification.CLASSE and processus.value == pid:
+            trouvees.append(hwnd)
+        return True
+
+    limite = time.monotonic() + delai
+    while time.monotonic() < limite:
+        trouvees.clear()
+        user32.EnumWindows(chaque, 0)
+        if trouvees:
+            return trouvees[0]
+        time.sleep(0.1)
+    return None
+
+
+def envoyer(hwnd, message, wparam, delai_ms=15000):
+    """SendMessageTimeout : comme Windows à la fin d'une session."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32")
+    user32.SendMessageTimeoutW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                                           wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t))
+    resultat = ctypes.c_size_t()
+    ok = user32.SendMessageTimeoutW(hwnd, message, wparam, 0, 0x0002, delai_ms, ctypes.byref(resultat))
+    assert ok, "pas de réponse de la fenêtre de Colomb"
+    return resultat.value
+
+
+@sans_fenetre
+def test_quitter_par_l_icone(tmp_path):
+    import ctypes
+    import zone_notification
+    local = tmp_path / "local"
+    port = port_libre()
+    processus = lancer_sans_fenetre(local, port, langue="nl")
+    try:
+        attendre_colomb(port, processus)
+        en_cours = attendre_pret(local)
+        hwnd = fenetre_de_colomb(en_cours["pid"])
+        assert hwnd, "fenêtre de l'icône introuvable"
+        ctypes.WinDLL("user32").PostMessageW(hwnd, zone_notification.WM_COMMAND, zone_notification.ID_QUITTER, 0)
+        assert processus.wait(timeout=30) == 0
+    finally:
+        tuer(processus)
+    journal = lire_journal(local)
+    assert "« Quitter Colomb » (icône)" in journal and "Colomb is gesloten." in journal
+    # Affichée sur un vrai bureau ; sans barre des tâches, Colomb tourne quand même.
+    assert "Icône affichée près de l'horloge" in journal or "Icône impossible à afficher" in journal
+    assert fenetre_de_colomb(en_cours["pid"], delai=1) is None
+    assert not (local / "Colomb" / "colomb-en-cours.json").exists()
+
+
+@sans_fenetre
+def test_fin_de_session_windows_arret_propre(tmp_path):
+    import zone_notification
+    local = tmp_path / "local"
+    creer_donnees(local / "Colomb", pigeons=2, photos=1)
+    port = port_libre()
+    processus = lancer_sans_fenetre(local, port)
+    try:
+        attendre_colomb(port, processus)
+        en_cours = attendre_pret(local)
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/api/pigeons/", timeout=10).read()
+        hwnd = fenetre_de_colomb(en_cours["pid"])
+        assert hwnd
+        assert envoyer(hwnd, zone_notification.WM_QUERYENDSESSION, 0) == 1     # ne s'y oppose pas
+        debut = time.monotonic()
+        envoyer(hwnd, zone_notification.WM_ENDSESSION, 1)
+        # Rendu la main une fois Colomb arrêté (Windows peut couper ensuite).
+        assert time.monotonic() - debut < 5
+        assert processus.wait(timeout=10) == 0
+    finally:
+        tuer(processus)
+    journal = lire_journal(local)
+    assert "Fin de la session Windows : arrêt de Colomb" in journal and "Colomb est fermé." in journal
+    # Arrêt propre : journal SQLite reporté dans colomb.db, plus de fichier -wal.
+    assert not (local / "Colomb" / "colomb.db-wal").exists()
+    assert not (local / "Colomb" / "colomb-en-cours.json").exists()

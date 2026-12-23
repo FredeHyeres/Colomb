@@ -70,6 +70,10 @@ TEXTES = {
             "l'onglet du navigateur ne ferme pas Colomb.\n"),
         "copie_conservee": "(copie de sécurité conservée : {copie})",
         "journal": "Détails dans le journal :\n{fichier}",
+        "icone_infobulle": "Colomb est ouvert",
+        "icone_ouvrir": "Ouvrir Colomb",
+        "icone_journaux": "Dossier des journaux",
+        "icone_quitter": "Quitter Colomb",
     },
     "nl": {
         "impossible": "Colomb kan niet worden geopend.",
@@ -138,6 +142,10 @@ TEXTES = {
             "Colomb niet.\n"),
         "copie_conservee": "(veiligheidskopie bewaard: {copie})",
         "journal": "Details in het logboek:\n{fichier}",
+        "icone_infobulle": "Colomb is geopend",
+        "icone_ouvrir": "Colomb openen",
+        "icone_journaux": "Map met logboeken",
+        "icone_quitter": "Colomb afsluiten",
     },
     "en": {
         "impossible": "Colomb cannot be opened.",
@@ -203,6 +211,10 @@ TEXTES = {
             "« Quit Colomb » in Colomb's menu.\nClosing only the browser tab does not close Colomb.\n"),
         "copie_conservee": "(safety copy kept: {copie})",
         "journal": "Details in the log:\n{fichier}",
+        "icone_infobulle": "Colomb is open",
+        "icone_ouvrir": "Open Colomb",
+        "icone_journaux": "Log folder",
+        "icone_quitter": "Quit Colomb",
     },
 }
 

@@ -13,9 +13,13 @@ Lancement :
   erreurs s'affichent dans une boîte de dialogue Windows, dans la langue de
   Colomb (ou de Windows), avec le chemin du journal (messages_bureau.py).
 
-Fermeture : « Quitter Colomb » dans le menu des pages, ou fermer la fenêtre
-de Colomb, ou Ctrl+C dans cette fenêtre. Fermeture de la session Windows ou
-arrêt de l'ordinateur : même arrêt. Colomb s'arrête proprement (connexions
+Sans fenêtre, une icône près de l'horloge (zone_notification.py) : clic pour
+ouvrir Colomb, clic droit pour « Ouvrir Colomb », « Dossier des journaux » et
+« Quitter Colomb ».
+
+Fermeture : « Quitter Colomb » dans le menu des pages (ou de l'icône), ou
+fermer la fenêtre de Colomb, ou Ctrl+C dans cette fenêtre. Fermeture de la
+session Windows ou arrêt de l'ordinateur : même arrêt. Colomb s'arrête proprement (connexions
 fermées, journal SQLite reporté dans colomb.db). Fermer l'onglet du
 navigateur ne ferme pas Colomb.
 
@@ -342,6 +346,51 @@ def surveiller_fermeture_windows(serveur, termine: threading.Event):
     _GESTIONNAIRES.append(gestionnaire)
 
 
+def net_a_l_ecran() -> None:
+    """Sans fenêtre : boîtes de dialogue et icône nettes sur un écran agrandi
+    (125 %, 150 %…) au lieu d'être étirées par Windows."""
+    if sys.platform != "win32" or AVEC_FENETRE:
+        return
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)      # PROCESS_PER_MONITOR_DPI_AWARE
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+
+
+def icone_zone_notification(serveur, port: int, termine: threading.Event):
+    """Sans fenêtre : icône près de l'horloge, et arrêt propre à la fin de la
+    session Windows. None avec une fenêtre (Colomb.bat) ou hors Windows."""
+    if sys.platform != "win32" or AVEC_FENETRE:
+        return None
+    import reglages
+    import zone_notification
+
+    def quitter():
+        log.info("« Quitter Colomb » (icône)")
+        serveur.should_exit = True
+
+    def fin_de_session():
+        serveur.should_exit = True
+        termine.wait(4.5)            # Windows peut couper le processus dès le retour
+
+    def ouvrir_journaux():
+        if journal.dossier() is not None:
+            os.startfile(journal.dossier())
+
+    frontend = reglages.dossier_frontend(reglages.settings)
+    icone = zone_notification.IconeColomb(
+        textes={cle: t(f"icone_{cle}") for cle in ("infobulle", "ouvrir", "journaux", "quitter")},
+        icone=frontend / "images" / "colomb.ico" if frontend else None,
+        ouvrir=lambda: webbrowser.open(adresse(port)), ouvrir_journaux=ouvrir_journaux,
+        quitter=quitter, fin_de_session=fin_de_session)
+    icone.demarrer()
+    return icone
+
+
 def main(argv=None) -> int:
     options = argparse.ArgumentParser(description="Lance Colomb en mode bureau.")
     options.add_argument("--port", type=int, default=int(os.environ.get("COLOMB_PORT", PORT_PAR_DEFAUT)))
@@ -349,6 +398,7 @@ def main(argv=None) -> int:
                          help="ne pas ouvrir le navigateur (tests, démarrage automatique)")
     args = options.parse_args(argv)
     port = args.port
+    net_a_l_ecran()
 
     import reglages
     from version_colomb import VERSION
@@ -424,6 +474,7 @@ def _lancer(args, port: int, dossier: Path) -> int:
     pret, termine = threading.Event(), threading.Event()
     if sys.platform == "win32" and AVEC_FENETRE:
         surveiller_fermeture_windows(serveur, termine)
+    icone = icone_zone_notification(serveur, port, termine)
     threading.Thread(target=ouvrir_quand_pret, daemon=True,
                      args=(serveur, port, navigateur, pret, dossier)).start()
     try:
@@ -436,8 +487,10 @@ def _lancer(args, port: int, dossier: Path) -> int:
             return CODE_PORT_PRIS
         raise
     finally:
-        termine.set()
         effacer_en_cours(dossier)
+        termine.set()                    # avant l'icône : sa fin de session attend ce signal
+        if icone is not None:
+            icone.arreter()
 
     if not serveur.started:
         dire(t("non_demarre") if AVEC_FENETRE else t("non_demarre_installe"), logging.ERROR)
