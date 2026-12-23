@@ -1,6 +1,7 @@
 """Dossier installable (installateur/) : mêmes versions partout, tout figé
 avec empreintes, rien de ce qui ne sert qu'à Docker ou aux tests chez
-l'utilisateur.
+l'utilisateur. La construction elle-même : installateur/construire.py
+(--essai lance toute la suite avec le Python embarqué).
 """
 import re
 from pathlib import Path
@@ -50,3 +51,25 @@ def test_tout_est_fige_avec_empreintes():
     assert not set(bureau) & JAMAIS_CHEZ_L_UTILISATEUR
     assert {"pytest", "httpx2"} <= set(essai)
 
+
+def test_meme_python_partout():
+    construire = (INSTALLATEUR / "construire.py").read_text(encoding="utf-8")
+    version = re.search(r'^PYTHON_VERSION = "(\d+\.\d+\.\d+)"$', construire, re.M)[1]
+    assert re.search(r'^PYTHON_SHA256 = "[0-9a-f]{64}"$', construire, re.M)
+    dockerfile = next(BACKEND.glob("[Dd]ockerfile")).read_text(encoding="utf-8")
+    assert f"FROM python:{version}-slim" in dockerfile
+    assert f"Python {version}" in (BACKEND / "requirements.txt").read_text(encoding="utf-8")
+    mineure = ".".join(version.split(".")[:2])
+    assert f'"--python-version", "{mineure}"' in construire
+    assert f'"--python-version", "{mineure}"' in (INSTALLATEUR / "figer.py").read_text(encoding="utf-8")
+    assert f"py -{mineure} -m venv .venv" in (DEPOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_rien_de_docker_ni_des_tests_dans_le_dossier():
+    construire = (INSTALLATEUR / "construire.py").read_text(encoding="utf-8")
+    for exclu in ("backend/tests/", "backend/alembic/", "backend/uploads/", "backend/requirements.txt", "backend/.env"):
+        assert f'"{exclu}"' in construire
+    # Chemins du Python embarqué : les siens seulement, sans « import site »
+    # (qui ajouterait les paquets « pip install --user » de l'utilisateur).
+    assert '"python314.zip\\n.\\n..\\\\backend\\nLib\\\\site-packages\\n"' in construire
+    assert "import site" not in construire.split("python314._pth")[1].split("\n")[0]
