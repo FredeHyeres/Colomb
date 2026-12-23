@@ -2,6 +2,8 @@
 // Entrée « À propos » du menu (index.html et sport/index.html) : version,
 // licence (GNU AGPL v3 ou ultérieure), absence de garantie, lien vers le
 // code source et composants inclus avec leur licence.
+// Affiche aussi la version sous le menu (#version-colomb), lue dans /health :
+// le numéro n'est écrit qu'à un endroit, backend/VERSION.
 // Utilise la fenêtre modale commune aux deux pages (#modal-overlay).
 (function () {
   const COPYRIGHT = 'Copyright (C) 2025-2026 Fred Tourneur';
@@ -55,7 +57,15 @@
     element('apropos-fermer').addEventListener('click', fermer);
   }
 
+  async function afficherVersion() {
+    const zone = element('version-colomb');
+    if (!zone) return;
+    const version = await versionColomb();
+    if (version) zone.textContent = `v${version}`;
+  }
+
   function initialiser() {
+    afficherVersion();
     const entree = element('nav-apropos');
     if (!entree) return;
     entree.addEventListener('click', (e) => {

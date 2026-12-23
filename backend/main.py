@@ -87,7 +87,7 @@ async def lifespan(app: FastAPI):
     # reporté dans colomb.db et les fichiers -wal et -shm disparaissent).
     await engine.dispose()
 
-APP_VERSION = "4.0.0"
+from version_colomb import VERSION as APP_VERSION  # fichier backend/VERSION
 
 app = FastAPI(
     title="Colombophilie API",
