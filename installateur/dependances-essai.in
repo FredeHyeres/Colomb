@@ -1,0 +1,5 @@
+# En plus, seulement pour faire tourner les tests avec le Python embarqué
+# (copie d'essai du dossier, jamais installée chez l'utilisateur).
+# Mêmes versions que backend/requirements.txt.
+pytest==9.2.0
+httpx2==2.18.1
