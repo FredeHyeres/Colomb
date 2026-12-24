@@ -14,6 +14,10 @@
 #   brouillon.sh a-blanc <dossier>
 #       (pull requests) les mêmes étapes sans rien envoyer : contrôles
 #       affichés, notes préparées, commande montrée.
+#
+# Notes de la version : notes-de-version/X.Y.Z.md, écrites à la main
+# (obligatoires, aussi à blanc) ; le brouillon les reprend, sans leur titre,
+# suivies du bloc technique (installateur, empreinte, provenance, SmartScreen).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -79,12 +83,23 @@ installateur() {
     echo "${trouves[0]}"
 }
 
+# Notes écrites à la main pour cette version : obligatoires.
+fichier_notes() {
+    local fichier
+    fichier="notes-de-version/$(version).md"
+    [[ -s $fichier ]] || refuser "Notes de version absentes ou vides : $fichier (à écrire avant l'étiquette)."
+    echo "$fichier"
+}
+
 notes() {
-    local exe=$1 nom empreinte
+    local exe=$1 fichier=$2 nom empreinte
     nom=$(basename "$exe")
     empreinte=$(cut -d' ' -f1 < "$exe.sha256")
+    # Le titre « # … » du fichier : la version GitHub a déjà le sien.
+    sed -e '1{/^# /d;}' -e 's/\r$//' "$fichier" | sed -e '/./,$!d'
     cat << NOTES
-Version $(version) — brouillon préparé par GitHub Actions, à compléter avant publication.
+
+---
 
 ## 💻 Installateur Windows
 
@@ -104,21 +119,24 @@ case ${1:-} in
         etiquette=${2:?étiquette attendue}
         dossier=${3:?dossier attendu}
         verifier "$etiquette"
+        source_notes=$(fichier_notes)
         exe=$(installateur "$dossier" "Colomb-Setup-$(version).exe")
-        fichier_notes=$(mktemp)
-        notes "$exe" > "$fichier_notes"
+        notes_brouillon=$(mktemp)
+        notes "$exe" "$source_notes" > "$notes_brouillon"
         gh release create "$etiquette" --repo "$(depot)" --draft --verify-tag \
-            --title "Version $(version)" --notes-file "$fichier_notes" "$exe" "$exe.sha256"
+            --title "Version $(version)" --notes-file "$notes_brouillon" "$exe" "$exe.sha256"
         echo "✓ brouillon de la version $etiquette créé : à relire et publier sur GitHub"
         ;;
     a-blanc)
         dossier=${2:?dossier attendu}
         etiquette="v$(version)"
         verifier "$etiquette" a-blanc
+        source_notes=$(fichier_notes)
+        echo "✓ notes de version : $source_notes"
         exe=$(installateur "$dossier" "Colomb-Setup-$(version)*.exe")
         echo "✓ installateur et empreinte : $(basename "$exe")"
         echo "--- notes qui seraient préparées ---"
-        notes "$exe"
+        notes "$exe" "$source_notes"
         echo "--- (à blanc) rien n'est envoyé ; pour une étiquette, la commande serait :"
         echo "gh release create $etiquette --repo $(depot) --draft --verify-tag --title \"Version $(version)\"" \
              "--notes-file <notes> Colomb-Setup-$(version).exe Colomb-Setup-$(version).exe.sha256"

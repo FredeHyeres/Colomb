@@ -217,7 +217,9 @@ sans rien envoyer.
 ### Publier une version
 
 Quand `main` contient la version voulue (`backend\VERSION`, par exemple
-4.1.0), dans l'invite de commandes, depuis le dépôt à jour sur `main` :
+4.1.0) et ses notes, écrites à la main dans `notes-de-version\4.1.0.md`
+(en français simple, avec un résumé en néerlandais et en anglais), dans
+l'invite de commandes, depuis le dépôt à jour sur `main` :
 
 ```bat
 git tag -a v4.1.0 -m "Colomb 4.1.0"
@@ -227,11 +229,13 @@ git push origin v4.1.0
 GitHub refuse alors de publier si l'étiquette n'est pas `v` + le contenu de
 `backend\VERSION`, si son commit n'est pas dans `main` ou si une version
 GitHub (publiée ou brouillon) existe déjà pour elle (`installateur/brouillon.sh`,
-historique complet). Sinon il relance tous les tests, puis crée une version
-GitHub **en brouillon** avec `Colomb-Setup-<version>.exe`, son `.sha256`, des
-notes à compléter et une attestation de provenance. Rien n'est publié : relire
-le brouillon (onglet « Releases »), compléter les notes, puis « Publish
-release ». Aucune étiquette n'est créée, déplacée ou supprimée par GitHub
+historique complet), ou si les notes de la version manquent (refusé aussi par
+le brouillon à blanc des pull requests). Sinon il relance tous les tests, puis
+crée une version GitHub **en brouillon** avec `Colomb-Setup-<version>.exe`, son
+`.sha256` et une attestation de provenance ; ses notes sont celles du fichier
+(sans son titre), suivies d'un bloc technique ajouté automatiquement
+(installateur, empreinte, provenance, SmartScreen). Rien n'est publié : relire
+le brouillon (onglet « Releases »), puis « Publish release ». Aucune étiquette n'est créée, déplacée ou supprimée par GitHub
 Actions, et les versions existantes ne sont pas modifiées.
 
 Vérifier un installateur téléchargé : `certutil -hashfile

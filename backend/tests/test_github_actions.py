@@ -150,11 +150,15 @@ def bash():
     return None
 
 
+NOTES_ESSAI = "# Colomb 1.2.3 — notes de version\n\nNouveauté d'essai : les pigeons volent.\n"
+
+
 @pytest.fixture
 def depot_essai(tmp_path):
-    """Petit dépôt git : backend/VERSION 1.2.3, un commit dans main
-    (refs/remotes/origin/main), un commit hors de main ; un faux « gh » qui
-    liste les versions GitHub de VERSIONS_GITHUB."""
+    """Petit dépôt git : backend/VERSION 1.2.3 et ses notes de version, un
+    commit dans main (refs/remotes/origin/main), un commit hors de main ; un
+    faux « gh » qui liste les versions GitHub de VERSIONS_GITHUB et garde les
+    notes d'un « gh release create » dans NOTES_RECUES."""
     executable = bash()
     if not executable or not shutil.which("git"):
         pytest.skip("bash ou git absent")
@@ -163,6 +167,8 @@ def depot_essai(tmp_path):
     (depot / "installateur").mkdir()
     shutil.copy2(BROUILLON, depot / "installateur" / "brouillon.sh")
     (depot / "backend" / "VERSION").write_text("1.2.3\n", encoding="utf-8")
+    (depot / "notes-de-version").mkdir()
+    (depot / "notes-de-version" / "1.2.3.md").write_text(NOTES_ESSAI, encoding="utf-8", newline="\n")
 
     def git(*args):
         return subprocess.run(["git", "-c", "user.name=Essai", "-c", "user.email=essai@example.invalid",
@@ -175,11 +181,18 @@ def depot_essai(tmp_path):
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     faux = tmp_path / "faux"
     faux.mkdir()
-    (faux / "gh").write_text('#!/usr/bin/env bash\nprintf "%s\\n" $VERSIONS_GITHUB\n', encoding="utf-8", newline="\n")
+    (faux / "gh").write_text(
+        '#!/usr/bin/env bash\n'
+        'if [[ $1 == release && $2 == create ]]; then\n'
+        '    while [[ $# -gt 0 ]]; do [[ $1 == --notes-file ]] && cp "$2" "$NOTES_RECUES"; shift; done\n'
+        '    exit 0\n'
+        'fi\n'
+        'printf "%s\\n" $VERSIONS_GITHUB\n', encoding="utf-8", newline="\n")
     (faux / "gh").chmod(0o755)
 
     def lancer(*args, versions="", dans=depot):
         env = dict(os.environ, VERSIONS_GITHUB=versions, GITHUB_REPOSITORY="essai/colomb",
+                   NOTES_RECUES=str(tmp_path / "notes-recues.md"),
                    PATH=str(faux) + os.pathsep + os.environ.get("PATH", ""))
         return subprocess.run([executable, "installateur/brouillon.sh", *args], cwd=dans, env=env,
                               capture_output=True, text=True, encoding="utf-8")
@@ -243,7 +256,64 @@ def test_brouillon_a_blanc_verifie_l_installateur_et_prepare_les_notes(depot_ess
     assert resultat.returncode == 0, resultat.stderr
     assert empreinte in resultat.stdout and "gh attestation verify" in resultat.stdout
     assert "rien n'est envoyé" in resultat.stdout
+    # Notes écrites à la main reprises, sans leur titre, avant le bloc technique.
+    assert "Nouveauté d'essai : les pigeons volent." in resultat.stdout
+    assert "# Colomb 1.2.3 — notes de version" not in resultat.stdout
+    assert resultat.stdout.index("les pigeons volent") < resultat.stdout.index("## 💻 Installateur Windows")
     # Empreinte fausse : refus.
     (livraison / (exe.name + ".sha256")).write_bytes(f"{'0' * 64}  {exe.name}\n".encode())
     resultat = lancer("a-blanc", "livraison")
     assert resultat.returncode != 0 and "incorrecte" in resultat.stderr
+
+
+def installateur_essai(depot, nom):
+    import hashlib
+    livraison = depot / "livraison"
+    livraison.mkdir(exist_ok=True)
+    exe = livraison / nom
+    exe.write_bytes(b"MZ essai")
+    (livraison / (nom + ".sha256")).write_bytes(f"{hashlib.sha256(b'MZ essai').hexdigest()}  {nom}\n".encode())
+    return exe
+
+
+def test_brouillon_reprend_les_notes_de_version(depot_essai, tmp_path):
+    depot, _, lancer = depot_essai
+    installateur_essai(depot, "Colomb-Setup-1.2.3.exe")
+    resultat = lancer("creer", "v1.2.3", "livraison")
+    assert resultat.returncode == 0, resultat.stderr
+    recues = (tmp_path / "notes-recues.md").read_text(encoding="utf-8")
+    assert recues.startswith("Nouveauté d'essai : les pigeons volent.\n")
+    assert "## 💻 Installateur Windows" in recues and "Colomb-Setup-1.2.3.exe" in recues
+
+
+@pytest.mark.parametrize("contenu", [None, ""])
+def test_brouillon_refuse_sans_notes_de_version(depot_essai, tmp_path, contenu):
+    depot, git, lancer = depot_essai
+    notes = depot / "notes-de-version" / "1.2.3.md"
+    if contenu is None:
+        notes.unlink()
+    else:
+        notes.write_text(contenu, encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "sans notes")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    installateur_essai(depot, "Colomb-Setup-1.2.3.exe")
+    for args in (("creer", "v1.2.3", "livraison"), ("a-blanc", "livraison")):
+        resultat = lancer(*args)
+        assert resultat.returncode != 0, args
+        assert "Notes de version absentes ou vides : notes-de-version/1.2.3.md" in resultat.stderr, resultat.stderr
+    assert not (tmp_path / "notes-recues.md").exists()       # rien n'a été envoyé
+
+
+def test_notes_de_la_version_du_depot():
+    """Les notes de la version de backend/VERSION existent, en français avec un
+    résumé en néerlandais et en anglais, et disent la licence et le passage
+    depuis Docker."""
+    version = (BACKEND / "VERSION").read_text(encoding="utf-8").strip()
+    notes = DEPOT / "notes-de-version" / f"{version}.md"
+    assert notes.is_file(), notes
+    texte = notes.read_text(encoding="utf-8")
+    assert texte.startswith(f"# Colomb {version} — notes de version\n")
+    for attendu in ("## Samenvatting (Nederlands)", "## Summary (English)", "GNU AGPL",
+                    "Vous utilisez déjà Colomb avec Docker", "contact@colombier-et-basse-cour.fr"):
+        assert attendu in texte, attendu
