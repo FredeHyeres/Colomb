@@ -88,14 +88,50 @@ def attendre_colomb(port, processus, delai=60):
 
 def attendre_pret(local, delai=30):
     """Colomb répond, puis le lanceur note colomb-en-cours.json (et « prêt »
-    dans le journal) : attendre ce fichier avant de l'arrêter."""
+    dans le journal) : attendre ce fichier avant de l'arrêter.
+
+    Le lanceur l'écrit à côté puis le renomme (os.replace). Sous Windows, le
+    fichier apparaît sous son nom alors que le renommage le tient encore
+    ouvert : une lecture à cet instant est refusée (PermissionError, errno 13),
+    comme le fait aussi lire_en_cours() du lanceur. Ce refus passager est donc
+    réessayé ; le fichier doit toujours être lisible avant la fin du délai."""
     fichier = Path(local) / "Colomb" / "colomb-en-cours.json"
     limite = time.monotonic() + delai
+    refus = None
     while time.monotonic() < limite:
         if fichier.is_file():
-            return json.loads(fichier.read_text(encoding="utf-8"))
+            try:
+                return json.loads(fichier.read_text(encoding="utf-8"))
+            except PermissionError as erreur:     # renommage en train de se terminer
+                refus = erreur
         time.sleep(0.1)
+    if refus:
+        pytest.fail(f"colomb-en-cours.json est resté illisible : {refus}")
     pytest.fail("colomb-en-cours.json n'a pas été écrit")
+
+
+def test_attendre_pret_reessaie_une_lecture_refusee_pendant_le_renommage(tmp_path, monkeypatch):
+    """Course vue chez GitHub : le fichier existe, mais sa première lecture
+    est refusée. attendre_pret réessaie et rend son contenu ; un refus qui
+    dure jusqu'à la fin du délai fait toujours échouer."""
+    fichier = tmp_path / "Colomb" / "colomb-en-cours.json"
+    fichier.parent.mkdir()
+    fichier.write_text('{"port": 8770}', encoding="utf-8")
+    lire = Path.read_text
+    refus_restants = [2]
+
+    def lecture_refusee(chemin, *args, **kwargs):
+        if chemin == fichier and refus_restants[0]:
+            refus_restants[0] -= 1
+            raise PermissionError(13, "Permission denied", str(chemin))
+        return lire(chemin, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", lecture_refusee)
+    assert attendre_pret(tmp_path) == {"port": 8770}
+    assert refus_restants == [0]
+    refus_restants[0] = 10 ** 6
+    with pytest.raises(pytest.fail.Exception, match="resté illisible"):
+        attendre_pret(tmp_path, delai=0.5)
 
 
 def arreter(processus):
