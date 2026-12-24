@@ -24,8 +24,8 @@ sans connexion Internet : tout reste sur l'ordinateur.
    [page de la dernière version](https://github.com/FredeHyeres/Colomb/releases/latest)
    (rubrique « Assets »).
 2. **Ouvrir** le fichier. Windows peut afficher « Windows a protégé votre
-   ordinateur » (SmartScreen) : l'installateur n'est pas signé par un éditeur
-   payant. Cliquer sur **Informations complémentaires**, puis
+   ordinateur » (SmartScreen) : l'installateur n'a pas encore de signature
+   numérique. Cliquer sur **Informations complémentaires**, puis
    **Exécuter quand même**. Pour vérifier le fichier, la page de la version
    donne son empreinte SHA-256 et une attestation de provenance (fabriqué par
    GitHub Actions à partir du code de ce dépôt).
