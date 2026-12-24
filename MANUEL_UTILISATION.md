@@ -67,7 +67,7 @@ Colomb s'utilise dans le navigateur de deux façons : **installé sous Windows**
 
 Colomb fonctionne sous Windows 10 et 11 (64 bits). L'installation ne demande pas de droits d'administrateur : Colomb est installé pour l'utilisateur Windows qui l'installe.
 
-1. Télécharger le fichier `Colomb-Setup-<version>.exe` sur la page des versions de Colomb : <https://github.com/FredeHyeres/Colomb/releases/latest> (rubrique « Assets »).
+1. Télécharger le fichier `Colomb-Setup-<version>.exe` sur la page des versions de Colomb : <https://github.com/FredeHyeres/Colomb/releases> (la plus récente est en haut, rubrique « Assets »).
 2. Ouvrir le fichier téléchargé. Windows peut afficher l'avertissement **« Windows a protégé votre ordinateur »** (SmartScreen), parce que l'installateur n'est pas signé par un éditeur payant : cliquer sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 3. Choisir la langue de l'installation (français, néerlandais ou anglais) : Colomb s'ouvrira ensuite dans cette langue.
 4. La page « Licence » présente la GNU AGPL : rien à accepter, il suffit de continuer.
