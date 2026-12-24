@@ -355,6 +355,29 @@ def test_installateur_quitte_tout_colomb_du_programme_par_son_icone():
     assert "Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) = 1" in code
 
 
+def bloc(code, debut):
+    """Fonction ou procédure du [Code], de son en-tête à son « end; »."""
+    corps = code[code.index(debut):]
+    return corps[:corps.index("\nend;") + 5]
+
+
+def test_desinstallation_tient_son_journal():
+    sections = sections_iss()
+    code = "\n".join(sections["code"])
+    assert re.search(r"^UninstallLogging=yes$", "\n".join(sections["setup"]), re.M)
+    # Tout passe par Noter : journal d'Inno Setup et, à la désinstallation, le sien.
+    noter = bloc(code, "procedure Noter")
+    assert "Log(Texte);" in noter and "if IsUninstaller then" in noter
+    assert "SaveStringsToUTF8FileWithoutBOM(JournalDesinstallation, Ligne, True)" in noter
+    assert re.findall(r"\bLog\(", code) == ["Log("]
+    nom = re.search(r"ExpandConstant\('\{%TEMP\}\\([^']+)'\)", bloc(code, "function JournalDesinstallation"))[1]
+    assert f'"{nom}"' in (INSTALLATEUR / "essayer_installateur.py").read_text(encoding="utf-8")
+    # Fichiers restés : dans le journal.
+    fin = bloc(code, "procedure CurUninstallStepChanged")
+    assert "Restes := ElementsDuDossier(ExpandConstant('{app}'));" in fin
+    assert "Noter('Désinstallation incomplète : des fichiers du programme restent dans '" in fin
+
+
 def test_installateur_trois_langues_et_identifiant():
     sections = sections_iss()
     langues = [re.search(r'Name:\s*"(\w+)"', l)[1] for l in sections["languages"]]

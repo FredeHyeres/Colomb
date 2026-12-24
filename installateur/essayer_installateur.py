@@ -15,9 +15,12 @@ apostrophe : « Programmes d'essai été », « Données d'essai à part ») :
    périmé retiré, relancé, données intactes ; un autre Colomb du programme,
    ouvert sur un autre dossier de données (que colomb-en-cours.json ne
    désigne donc pas), arrêté par la fenêtre de son icône ;
+4b. mise à jour, un seul Colomb ouvert, que colomb-en-cours.json ne désigne
+   plus (fichier effacé) : arrêté par la fenêtre de son icône, puis relancé ;
 5. désinstallation, Colomb ouvert, et cet autre Colomb aussi : tous deux
    arrêtés, dossier du programme supprimé en entier (aucun fichier bloqué),
-   raccourcis et entrée retirés, données conservées.
+   raccourcis et entrée retirés, données conservées ; le désinstalleur tient
+   son propre journal.
 
 Protection des vraies données (%LOCALAPPDATA%\\Colomb) :
 - installateur, désinstalleur et Colomb reçoivent COLOMB_DATA_DIR (dossier
@@ -60,6 +63,8 @@ PROGRAMME = ESSAIS / "Programmes d'essai été" / "Colomb"
 DONNEES = ESSAIS / "Données d'essai à part"
 AUTRES_DONNEES = ESSAIS / "Autres données d'essai"
 JOURNAUX = ESSAIS / "journaux"
+# Journal que le désinstalleur tient lui-même (colomb.iss, Noter).
+JOURNAL_DESINSTALLATION = Path(os.environ.get("TEMP", "")) / "Colomb - journal de désinstallation.txt"
 APP_ID = "{0E927C2B-21F7-4275-BB24-0A2E12B7C5D0}"
 CLE = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}_is1"
 RETIRES = ("seed.py", "seed_sport.py", "seed_nutrition.py", "seed_nutrition_v2.py", "verify_seed.py",
@@ -206,6 +211,7 @@ def preconditions(reel: Path) -> None:
         verifier(entree_installee(racine, vue) is None, f"Colomb n'est pas déjà installé ({nom})")
     for raccourci in RACCOURCIS:
         verifier(not raccourci.exists(), f"pas de raccourci existant : {raccourci}")
+    verifier(JOURNAL_DESINSTALLATION.parent.is_dir(), "dossier temporaire de Windows (TEMP)")
     for dossier in (ESSAIS, PROGRAMME, DONNEES, AUTRES_DONNEES):
         verifier(not a_l_interieur(dossier, reel) and not a_l_interieur(reel, dossier),
                  f"dossier d'essai hors de vos données : {dossier}")
@@ -271,30 +277,44 @@ def ecrire_en_cours(pid: int, port: int) -> None:
                                                   encoding="utf-8")
 
 
+def suivre_colomb(pid: int, donnees: Path) -> dict:
+    """Colomb ouvert sur donnees : son pid et la taille actuelle de son journal."""
+    return {"pid": pid, "donnees": donnees, "journal": (donnees / "journaux" / "colomb.log").stat().st_size}
+
+
 def lancer_autre_colomb(env: dict) -> dict:
     """Colomb du programme ouvert sur un autre dossier de données (et un autre
     port), comme lancé par un raccourci avec d'autres réglages : il bloque les
     fichiers du programme, mais colomb-en-cours.json du dossier d'essai ne le
-    désigne pas. Renvoie son pid et la taille de son journal."""
+    désigne pas."""
     assert AUTRES_DONNEES.parent == ESSAIS
     autre_env = {**env, "COLOMB_DATA_DIR": str(AUTRES_DONNEES), "COLOMB_PORT": str(port_libre())}
     subprocess.Popen([str(PROGRAMME / "python" / "pythonw.exe"), str(PROGRAMME / "backend" / "colomb_bureau.py"),
                       "--sans-navigateur"], cwd=PROGRAMME, env=autre_env)
-    en_cours = attendre_colomb(dossier=AUTRES_DONNEES)
-    return {"pid": en_cours["pid"], "journal": (AUTRES_DONNEES / "journaux" / "colomb.log").stat().st_size}
+    return suivre_colomb(attendre_colomb(dossier=AUTRES_DONNEES)["pid"], AUTRES_DONNEES)
 
 
-def verifier_autre_colomb_arrete(autre: dict, journal: str) -> None:
-    """Arrêté par la commande « Quitter Colomb » de la fenêtre de son icône
-    (son propre journal le note), sans arrêt forcé."""
-    pid = autre["pid"]
-    verifier(attendre_fin(pid, 5), "l'autre Colomb du programme (autre dossier de données) est arrêté")
-    suite = (AUTRES_DONNEES / "journaux" / "colomb.log").read_bytes()[autre["journal"]:].decode("utf-8", "replace")
-    verifier(f"Autre Colomb du programme ouvert : processus {pid}" in journal
+def verifier_arrete_par_icone(colomb: dict, journal: str, qui: str) -> None:
+    """Colomb que colomb-en-cours.json du dossier de données de l'installateur
+    ne désigne pas : trouvé parmi les processus du programme, arrêté par la
+    commande « Quitter Colomb » de la fenêtre de son icône (son propre journal
+    le note), sans arrêt forcé."""
+    pid = colomb["pid"]
+    verifier(attendre_fin(pid, 5), f"{qui} est arrêté")
+    suite = (colomb["donnees"] / "journaux" / "colomb.log").read_bytes()[colomb["journal"]:].decode("utf-8", "replace")
+    verifier(f"Colomb lancé depuis le dossier du programme : processus {pid}" in journal
              and any("Quitter Colomb" in ligne and f"(processus {pid})" in ligne for ligne in journal.splitlines())
              and "« Quitter Colomb » (icône)" in suite and "Fin du lanceur (code 0)" in suite
              and "forcé" not in journal,
              "par « Quitter Colomb » (fenêtre de son icône), sans arrêt forcé")
+
+
+def lire_suite(fichier: Path, debut: int) -> str:
+    """Ce qui a été ajouté au fichier après debut octets."""
+    try:
+        return fichier.read_bytes()[debut:].decode("utf-8", "replace")
+    except OSError:
+        return ""
 
 
 def compter_pigeons() -> int:
@@ -316,6 +336,23 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
     def installer(nom_journal, *options):
         return subprocess.run([str(installateur), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
                                f"/LOG={JOURNAUX / nom_journal}", *options], env=env, timeout=900).returncode
+
+    def desinstaller(programme: Path, nom_journal=None) -> str:
+        """Désinstallation silencieuse, attendue jusqu'à sa dernière ligne (le
+        désinstalleur continue depuis une copie dans Temp). Renvoie ce qu'il a
+        ajouté à son propre journal."""
+        debut = JOURNAL_DESINSTALLATION.stat().st_size if JOURNAL_DESINSTALLATION.exists() else 0
+        subprocess.run([str(programme / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+                        *([f"/LOG={JOURNAUX / nom_journal}"] if nom_journal else [])], env=env, timeout=300)
+        limite = time.monotonic() + 180
+        while time.monotonic() < limite:
+            propre = lire_suite(JOURNAL_DESINSTALLATION, debut)
+            if entree_installee() is None and ("Désinstallation incomplète" in propre
+                                               or "Dossier du programme entièrement supprimé" in propre):
+                break
+            time.sleep(0.5)
+        time.sleep(3)                               # fin du désinstalleur, après sa dernière ligne
+        return lire_suite(JOURNAL_DESINSTALLATION, debut)
     port = int(env["COLOMB_PORT"])
     pythonw = PROGRAMME / "python" / "pythonw.exe"
 
@@ -402,7 +439,7 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
     journal = lire_journal("4-mise-a-jour.log")
     verifier("Colomb ouvert : processus" in journal and "ponse 202" in journal and "Colomb s'est arr" in journal
              and "forcé" not in journal, "arrêté par « Quitter » (réponse 202), sans arrêt forcé")
-    verifier_autre_colomb_arrete(autre, journal)
+    verifier_arrete_par_icone(autre, journal, "l'autre Colomb du programme (autre dossier de données)")
     relance = attendre_colomb(sauf_pid=colomb.pid)
     verifier(Path(relance["programme"]) == pythonw and relance["port"] == port, "Colomb relancé, même port")
     verifier(not perime.exists(), "fichier périmé de l'ancienne version retiré")
@@ -411,19 +448,30 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
     verifier(len(api(port, "GET", "/api/pigeons/")[1]) == 1, "données intactes (1 pigeon)")
     verifier(all(r.exists() for r in RACCOURCIS), "raccourcis conservés")
 
+    print("4b. Mise à jour, un seul Colomb ouvert, que colomb-en-cours.json ne désigne plus", flush=True)
+    seul = suivre_colomb(relance["pid"], DONNEES)
+    assert DONNEES.parent == ESSAIS
+    (DONNEES / "colomb-en-cours.json").unlink()          # dossier d'essai seulement
+    verifier(installer("4b-sans-colomb-en-cours.log") == 0, "code de sortie 0")
+    journal = lire_journal("4b-sans-colomb-en-cours.log")
+    verifier("Colomb ouvert : processus" not in journal, "aucun Colomb désigné par colomb-en-cours.json")
+    verifier_arrete_par_icone(seul, journal, "Colomb")
+    relance = attendre_colomb(sauf_pid=seul["pid"])
+    verifier(Path(relance["programme"]) == pythonw and relance["port"] == port, "Colomb relancé, même port")
+    verifier(len(api(port, "GET", "/api/pigeons/")[1]) == 1, "données intactes (1 pigeon)")
+
     print("5. Désinstallation, Colomb ouvert (et un autre Colomb du programme)", flush=True)
     autre = lancer_autre_colomb(env)
-    subprocess.run([str(PROGRAMME / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
-                    f"/LOG={JOURNAUX / '5-desinstallation.log'}"], env=env, timeout=300)
-    limite = time.monotonic() + 180                 # le désinstalleur continue depuis une copie dans Temp
-    while (PROGRAMME.exists() or entree_installee() is not None) and time.monotonic() < limite:
-        time.sleep(0.5)
+    propre = desinstaller(PROGRAMME, "5-desinstallation.log")
     verifier(attendre_fin(relance["pid"], 5), "Colomb arrêté")
     journal = lire_journal("5-desinstallation.log")
     verifier("Colomb ouvert : processus" in journal and "ponse 202" in journal and "Colomb s'est arr" in journal
              and "forcé" not in journal, "arrêté par « Quitter » (réponse 202), sans arrêt forcé")
-    verifier_autre_colomb_arrete(autre, journal)
+    verifier_arrete_par_icone(autre, journal, "l'autre Colomb du programme (autre dossier de données)")
     verifier(not PROGRAMME.exists(), "dossier du programme supprimé en entier (aucun fichier bloqué)")
+    verifier(f"Désinstallation de Colomb {version}" in propre and "Colomb ouvert : processus" in propre
+             and "Dossier du programme entièrement supprimé" in propre and "Dossier du programme entièrement supprimé"
+             in journal, "le désinstalleur tient son propre journal (et le dit dans celui d'Inno Setup)")
     verifier(entree_installee() is None, "entrée « Applications installées » retirée")
     verifier(not any(r.exists() for r in RACCOURCIS), "raccourcis retirés")
     verifier((DONNEES / "colomb.db").is_file() and (DONNEES / "config.json").is_file()
@@ -458,6 +506,7 @@ def main(argv=None) -> int:
         shutil.rmtree(ESSAIS)
     JOURNAUX.mkdir(parents=True)
     env = environnement(port_libre(), reel)
+    debut_journal = JOURNAL_DESINSTALLATION.stat().st_size if JOURNAL_DESINSTALLATION.is_file() else 0
     reussi = False
     try:
         essayer(args.installateur, version, env)
@@ -471,6 +520,8 @@ def main(argv=None) -> int:
         for dossier, nom in ((DONNEES, "colomb-donnees-d-essai.log"), (AUTRES_DONNEES, "colomb-autres-donnees.log")):
             if (dossier / "journaux" / "colomb.log").is_file():
                 shutil.copyfile(dossier / "journaux" / "colomb.log", JOURNAUX / nom)
+        (JOURNAUX / "journal-propre-du-desinstalleur.txt").write_text(
+            lire_suite(JOURNAL_DESINSTALLATION, debut_journal), encoding="utf-8")   # cet essai seulement
         if entree_installee() is not None and (PROGRAMME / "unins000.exe").is_file():
             print("Nettoyage : désinstallation de l'installation d'essai", flush=True)
             subprocess.run([str(PROGRAMME / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],

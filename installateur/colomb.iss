@@ -16,6 +16,8 @@
 ;   lancé depuis le dossier du programme, par la fenêtre de son icône ; de
 ;   force après 30 s s'il vient du programme ; relancé après une mise à jour ;
 ; - anciens fichiers du programme supprimés avant la copie (aucun module périmé) ;
+; - la désinstallation garde toujours son journal (Colomb arrêtés, fichiers
+;   restés) ;
 ; - une version plus ancienne que celle installée est refusée.
 
 #ifndef Version
@@ -60,6 +62,9 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 SetupLogging=yes
+; Journal d'Inno Setup aussi pour une désinstallation lancée depuis
+; « Applications installées » ; lancée autrement, le [Code] tient le sien.
+UninstallLogging=yes
 
 [Languages]
 ; Traductions officielles d'Inno Setup. Le premier est celui d'une version de
@@ -155,6 +160,28 @@ const
 var
   ColombEtaitOuvert: Boolean;
 
+// Journal : celui d'Inno Setup (SetupLogging, UninstallLogging ou /LOG) et,
+// pour la désinstallation, toujours aussi le sien, même lancée directement
+// par unins000.exe, sans journal d'Inno Setup : complété à chaque
+// désinstallation, dans le dossier temporaire de Windows.
+function JournalDesinstallation: String;
+begin
+  Result := ExpandConstant('{%TEMP}\Colomb - journal de désinstallation.txt');
+end;
+
+procedure Noter(const Texte: String);
+var
+  Ligne: TArrayOfString;
+begin
+  Log(Texte);
+  if IsUninstaller then
+  begin
+    SetArrayLength(Ligne, 1);
+    Ligne[0] := GetDateTimeString('yyyy/mm/dd hh:nn:ss', '-', ':') + '   ' + Texte;
+    SaveStringsToUTF8FileWithoutBOM(JournalDesinstallation, Ligne, True);
+  end;
+end;
+
 // Entrée de Colomb dans « Applications installées » (par utilisateur).
 function CleDesinstallation: String;
 begin
@@ -238,7 +265,7 @@ begin
     Nom := Lowercase(ExtractFileName(Programme));
     Result := (Nom = 'pythonw.exe') or (Nom = 'python.exe');
   except
-    Log('Colomb : liste des processus indisponible : ' + GetExceptionMessage);
+    Noter('Colomb : liste des processus indisponible : ' + GetExceptionMessage);
   end;
 end;
 
@@ -256,7 +283,7 @@ begin
       Processus.Terminate(0);
     end;
   except
-    Log('Colomb : arrêt forcé impossible : ' + GetExceptionMessage);
+    Noter('Colomb : arrêt forcé impossible : ' + GetExceptionMessage);
   end;
 end;
 
@@ -296,7 +323,7 @@ begin
       end;
     end;
   except
-    Log('Colomb : liste des processus indisponible : ' + GetExceptionMessage);
+    Noter('Colomb : liste des processus indisponible : ' + GetExceptionMessage);
   end;
 end;
 
@@ -336,10 +363,10 @@ begin
     Requete.Open('POST', Adresse + '/api/bureau/quitter', False);
     Requete.SetRequestHeader('Origin', Adresse);
     Requete.Send('');
-    Log('Colomb : demande d''arrêt, réponse ' + IntToStr(Requete.Status));
+    Noter('Colomb : demande d''arrêt, réponse ' + IntToStr(Requete.Status));
     Result := (Requete.Status = 202);
   except
-    Log('Colomb : demande d''arrêt impossible : ' + GetExceptionMessage);
+    Noter('Colomb : demande d''arrêt impossible : ' + GetExceptionMessage);
   end;
 end;
 
@@ -381,17 +408,17 @@ begin
     if (not Demande) and DemanderArretParFenetre(Pid) then
     begin
       Demande := True;
-      Log('Colomb : « Quitter Colomb » demandé par la fenêtre de son icône (processus ' + IntToStr(Pid) + ')');
+      Noter('Colomb : « Quitter Colomb » demandé par la fenêtre de son icône (processus ' + IntToStr(Pid) + ')');
     end;
     Sleep(250);
   end;
   if not Demande then
-    Log('Colomb : aucune fenêtre d''icône pour le processus ' + IntToStr(Pid));
+    Noter('Colomb : aucune fenêtre d''icône pour le processus ' + IntToStr(Pid));
 end;
 
 function ArreterDeForce(Pid: Integer): Boolean;
 begin
-  Log('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
+  Noter('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
   TerminerProcessus(Pid);
   Result := AttendreFin(Pid, 10);
 end;
@@ -424,7 +451,7 @@ begin
     Port := NombreJson(Texte, 'port');
     if not ProcessusColomb(Pid, Programme) then
     begin
-      Log('Colomb n''est pas ouvert sur le dossier de données (' + FICHIER_EN_COURS + ' périmé)');
+      Noter('Colomb n''est pas ouvert sur le dossier de données (' + FICHIER_EN_COURS + ' périmé)');
       Pid := 0;
     end;
   end;
@@ -439,13 +466,13 @@ begin
   end;
   if Pid > 0 then
   begin
-    Log('Colomb ouvert : processus ' + IntToStr(Pid) + ', port ' + IntToStr(Port) + ', ' + Programme);
+    Noter('Colomb ouvert : processus ' + IntToStr(Pid) + ', port ' + IntToStr(Port) + ', ' + Programme);
     ColombEtaitOuvert := True;
     if (Port > 0) and DemanderArret(Port) and AttendreFin(Pid, 30) then
-      Log('Colomb s''est arrêté')
+      Noter('Colomb s''est arrêté')
     else if Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) <> 1 then
     begin
-      Log('Processus ' + IntToStr(Pid) + ' hors du dossier du programme : laissé tel quel');
+      Noter('Processus ' + IntToStr(Pid) + ' hors du dossier du programme : laissé tel quel');
       ColombEtaitOuvert := False;
     end
     else if not ArreterDeForce(Pid) then
@@ -455,17 +482,17 @@ begin
   Autres := ProcessusDuProgramme(Dossier, Pid);
   for I := 0 to GetArrayLength(Autres) - 1 do
   begin
-    Log('Autre Colomb du programme ouvert : processus ' + IntToStr(Autres[I]));
+    Noter('Colomb lancé depuis le dossier du programme : processus ' + IntToStr(Autres[I]));
     ColombEtaitOuvert := True;
     if ArreterParFenetre(Autres[I]) then
-      Log('Colomb s''est arrêté')
+      Noter('Colomb s''est arrêté')
     else if not ArreterDeForce(Autres[I]) then
       Result := False;
   end;
   if not Result then
   begin
     Message := CustomMessage('ColombNeSArretePas');
-    Log('Colomb est resté ouvert');
+    Noter('Colomb est resté ouvert');
   end;
 end;
 
@@ -512,7 +539,7 @@ begin
   if RegQueryStringValue(HKCU, CleDesinstallation, 'DisplayVersion', Installee)
      and (ComparerVersions(Installee, '{#Version}') > 0) then
   begin
-    Log('Version installée plus récente : ' + Installee);
+    Noter('Version installée plus récente : ' + Installee);
     SuppressibleMsgBox(FmtMessage(CustomMessage('VersionPlusRecente'), [Installee, '{#Version}']),
                        mbError, MB_OK, IDOK);
     Result := False;
@@ -537,7 +564,7 @@ begin
   if not DossierAccepte(ExpandConstant('{app}')) then
   begin
     Result := CustomMessage('DossierRefuse');
-    Log('Dossier refusé : ' + ExpandConstant('{app}'));
+    Noter('Dossier refusé : ' + ExpandConstant('{app}'));
     Exit;
   end;
   if not ArreterColomb(ExpandConstant('{app}'), not WizardSilent, Message) then
@@ -554,24 +581,63 @@ begin
     SaveStringToFile(ExpandConstant('{app}\langue-installation.txt'), ActiveLanguage, False);
     if ColombEtaitOuvert then
     begin
-      Log('Colomb était ouvert : relance');
+      Noter('Colomb était ouvert : relance');
       if not Exec(ExpandConstant('{app}\python\pythonw.exe'),
                   '"' + ExpandConstant('{app}\backend\colomb_bureau.py') + '" --sans-navigateur',
                   ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code) then
-        Log('Relance impossible : ' + SysErrorMessage(Code));
+        Noter('Relance impossible : ' + SysErrorMessage(Code));
+    end;
+  end;
+end;
+
+// Éléments à la racine du dossier, séparés par des virgules ; vide si le
+// dossier est vide ou n'existe pas.
+function ElementsDuDossier(const Dossier: String): String;
+var
+  Recherche: TFindRec;
+begin
+  Result := '';
+  if FindFirst(AddBackslash(Dossier) + '*', Recherche) then
+  begin
+    try
+      repeat
+        if (Recherche.Name <> '.') and (Recherche.Name <> '..') then
+        begin
+          if Result <> '' then
+            Result := Result + ', ';
+          Result := Result + Recherche.Name;
+        end;
+      until not FindNext(Recherche);
+    finally
+      FindClose(Recherche);
     end;
   end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Message: String;
+  Message, Restes: String;
 begin
   // Après la confirmation, avant la suppression des fichiers. Un Colomb de
   // ce dossier qui ne s'arrête pas est forcé ; un Colomb lancé d'ailleurs ne
   // bloque aucun fichier du programme : la désinstallation continue.
   if CurUninstallStep = usUninstall then
+  begin
+    Noter('Désinstallation de Colomb {#Version} : programme ' + ExpandConstant('{app}') + ', données '
+          + DossierDonnees + ', journal d''Inno Setup : ' + ExpandConstant('{log}'));
     ArreterColomb(ExpandConstant('{app}'), False, Message);
-  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
-    MsgBox(FmtMessage(CustomMessage('DonneesConservees'), [DossierDonnees]), mbInformation, MB_OK);
+  end;
+  // Fichiers supprimés (unins000.* compris) : le dossier est vide ou n'existe
+  // plus, sauf s'il reste des fichiers qui n'ont pas pu l'être.
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Restes := ElementsDuDossier(ExpandConstant('{app}'));
+    if Restes <> '' then
+      Noter('Désinstallation incomplète : des fichiers du programme restent dans ' + ExpandConstant('{app}')
+            + ' (' + Restes + ')')
+    else
+      Noter('Dossier du programme entièrement supprimé');
+    if not UninstallSilent then
+      MsgBox(FmtMessage(CustomMessage('DonneesConservees'), [DossierDonnees]), mbInformation, MB_OK);
+  end;
 end;

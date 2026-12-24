@@ -146,6 +146,10 @@ celle de `backend\VERSION`.
   les raccourcis et l'entrée d'« Applications installées ». **Les données sont
   toujours conservées** : ni l'installateur ni le désinstalleur n'ont de code
   qui les supprime.
+- **Journal de la désinstallation** : celui d'Inno Setup quand elle est lancée
+  depuis « Applications installées » (`UninstallLogging`), et toujours le sien,
+  complété à chaque désinstallation : `%TEMP%\Colomb - journal de
+  désinstallation.txt` (Colomb trouvés et arrêtés, fichiers restés).
 - L'identifiant `AppId` de `colomb.iss` ne doit jamais changer : c'est lui qui
   fait d'une nouvelle installation une mise à jour.
 
@@ -161,10 +165,11 @@ installe dans `.outils\essais installateur\Programmes d'essai été\Colomb\`
 néerlandais, Colomb qui ne répond pas (arrêt forcé ou laissé tel quel),
 premier lancement, refus d'une version plus ancienne, mise à jour
 Colomb ouvert, désinstallation Colomb ouvert (avec, chaque fois, un autre
-Colomb du programme ouvert sur un autre dossier de données). Il refuse de démarrer si votre
-Colomb est ouvert ou déjà installé, ne lance jamais les raccourcis, relève
-chaque fichier de `%LOCALAPPDATA%\Colomb\` avant l'essai (sans rien y écrire)
-et échoue si un seul a changé après.
+Colomb du programme ouvert sur un autre dossier de données), mise à jour
+avec un seul Colomb ouvert que `colomb-en-cours.json` ne désigne plus. Il
+refuse de démarrer si votre Colomb est ouvert ou déjà installé, ne lance
+jamais les raccourcis, relève chaque fichier de `%LOCALAPPDATA%\Colomb\`
+avant l'essai (sans rien y écrire) et échoue si un seul a changé après.
 
 ## Fabrication par GitHub Actions
 
