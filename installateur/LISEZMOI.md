@@ -160,7 +160,8 @@ installe dans `.outils\essais installateur\Programmes d'essai été\Colomb\`
 (`COLOMB_DATA_DIR`) et un autre port, puis enchaîne : installation en
 néerlandais, Colomb qui ne répond pas (arrêt forcé ou laissé tel quel),
 premier lancement, refus d'une version plus ancienne, mise à jour
-Colomb ouvert, désinstallation Colomb ouvert. Il refuse de démarrer si votre
+Colomb ouvert, désinstallation Colomb ouvert (avec, chaque fois, un autre
+Colomb du programme ouvert sur un autre dossier de données). Il refuse de démarrer si votre
 Colomb est ouvert ou déjà installé, ne lance jamais les raccourcis, relève
 chaque fichier de `%LOCALAPPDATA%\Colomb\` avant l'essai (sans rien y écrire)
 et échoue si un seul a changé après.
