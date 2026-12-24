@@ -5,6 +5,8 @@ version.
   les pages de docs/ ;
 - page GitHub : bouton principal vers la dernière version publiée, installation
   Windows avant Docker, aucune affirmation « seul logiciel » ;
+- pas d'« intelligence artificielle » dans les présentations (page GitHub,
+  accroche du README, manuel) : les conseils viennent de règles écrites d'avance ;
 - aucun chemin d'un dossier personnel Windows dans la documentation : seuls
   celui des machines de GitHub (runneradmin) et l'exemple C:\\Users\\<nom>
   sont cités ;
@@ -61,3 +63,18 @@ def test_page_github_windows_d_abord_et_sans_affirmation_inverifiable():
         assert page.index(windows) < page.index(docker)
     # Plus de « seul logiciel » (impossible à prouver).
     assert not re.search(r"seul logiciel|de enige gratis|the only free", page, re.IGNORECASE)
+
+
+@pytest.mark.skipif(not (DOCS / "index.html").is_file(), reason="docs/ absent (conteneur, dossier installé)")
+def test_presentations_sans_intelligence_artificielle():
+    """Les conseils de Colomb viennent de règles écrites d'avance : la page
+    GitHub et l'accroche du README ne parlent pas d'IA (le logo, lui, est
+    bien « créé avec une intelligence artificielle »)."""
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"\bI\.?A\b|\bAI\b|AI-|intelligen|XAI", page), "mention d'IA sur la page GitHub"
+    readme = (RACINE / "README.md").read_text(encoding="utf-8")
+    accroche = next(ligne for ligne in readme.splitlines() if ligne.startswith("> "))
+    assert not re.search(r"intelligence artificielle|\bIA\b", accroche), accroche
+    manuel = (RACINE / "MANUEL_UTILISATION.md").read_text(encoding="utf-8")
+    assert "recommandations par intelligence artificielle" not in manuel
+    assert "par intelligence artificielle" not in manuel

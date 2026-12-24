@@ -53,7 +53,7 @@ Version 4.1 — Décembre 2026
 Colomb est une application web de gestion d'élevage de pigeons voyageurs. Elle se compose de deux espaces distincts accessibles depuis la barre de navigation latérale :
 
 - **Colomb — Gestion d'élevage** (`/`) : suivi des pigeons, lignées, pedigrees et consanguinité, performances, santé, couples et profil éleveur.
-- **Colomb Sport** (`/sport/`) : entraînements, nutrition, analyses statistiques et recommandations par intelligence artificielle.
+- **Colomb Sport** (`/sport/`) : entraînements, nutrition, analyses statistiques et conseils expliqués, calculés à partir de règles colombophiles écrites d'avance.
 
 Les deux espaces communiquent avec le même serveur backend. Le lien **🏃 Sport & IA** en bas de la barre de navigation de l'espace élevage permet de basculer vers le module sport.
 
@@ -754,7 +754,11 @@ Tableau de bord analytique avec 4 graphiques calculés à partir des séances en
 <a id="s-ia"></a>
 ### 11.6 Recommandations IA
 
-Analyse individuelle d'un pigeon par intelligence artificielle.
+Analyse individuelle d'un pigeon, avec des conseils expliqués.
+
+> [!TIP]
+> **D'où viennent les conseils**
+> L'écran s'appelle « Recommandations IA », mais Colomb n'utilise pas d'intelligence artificielle : les conseils viennent de règles colombophiles écrites d'avance (seuils et pondérations), appliquées aux séances du pigeon. Chaque conseil indique ce qui l'a déclenché.
 
 **Utilisation :**
 
@@ -762,12 +766,11 @@ Analyse individuelle d'un pigeon par intelligence artificielle.
 2. Cliquer sur **Charger l'analyse** pour afficher les recommandations existantes
 3. Cliquer sur **⚡ Analyser maintenant** pour lancer une nouvelle analyse complète
 
-L'analyse IA prend en compte :
+L'analyse prend en compte :
 
-- L'historique des séances et performances du pigeon
-- La condition sportive (récupération, charge d'entraînement)
-- Le profil génétique (lignée)
-- La catégorie d'âge
+- Les séances d'entraînement du pigeon sur les 30 derniers jours (récupération, condition, régularité, distances)
+- L'évolution de sa récupération sur les 7 derniers jours
+- Sa catégorie d'âge (yearling ou adulte)
 
 Les recommandations s'affichent sous forme de fiches colorées indiquant le domaine (entraînement, nutrition, santé…), le niveau de priorité et un commentaire explicatif.
 

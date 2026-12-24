@@ -5,7 +5,7 @@
 
 </div>
 
-> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et intelligence artificielle. S'installe sous **Windows** en quelques clics, ou avec **Docker** pour les utilisateurs avancés.
+> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et conseils expliqués. S'installe sous **Windows** en quelques clics, ou avec **Docker** pour les utilisateurs avancés.
 
 ![Python](https://img.shields.io/badge/Python-FastAPI-blue?logo=python)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql)

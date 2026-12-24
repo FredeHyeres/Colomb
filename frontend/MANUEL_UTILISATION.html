@@ -342,7 +342,7 @@
 
   <ul>
     <li><strong>Colomb — Gestion d'élevage</strong> (<code>/</code>) : suivi des pigeons, lignées, pedigrees et consanguinité, performances, santé, couples et profil éleveur.</li>
-    <li><strong>Colomb Sport</strong> (<code>/sport/</code>) : entraînements, nutrition, analyses statistiques et recommandations par intelligence artificielle.</li>
+    <li><strong>Colomb Sport</strong> (<code>/sport/</code>) : entraînements, nutrition, analyses statistiques et conseils expliqués, calculés à partir de règles colombophiles écrites d'avance.</li>
   </ul>
 
   <p>Les deux espaces communiquent avec le même serveur backend. Le lien <strong>🏃 Sport &amp; IA</strong> en bas de la barre de navigation de l'espace élevage permet de basculer vers le module sport.</p>
@@ -1143,7 +1143,9 @@
 
   <h3>11.6 Recommandations IA</h3>
 
-  <p>Analyse individuelle d'un pigeon par intelligence artificielle.</p>
+  <p>Analyse individuelle d'un pigeon, avec des conseils expliqués.</p>
+
+  <div class="info-box tip"><strong>D'où viennent les conseils</strong>L'écran s'appelle « Recommandations IA », mais Colomb n'utilise pas d'intelligence artificielle : les conseils viennent de règles colombophiles écrites d'avance (seuils et pondérations), appliquées aux séances du pigeon. Chaque conseil indique ce qui l'a déclenché.</div>
 
   <p><strong>Utilisation :</strong></p>
 
@@ -1153,13 +1155,12 @@
     <li>Cliquer sur <strong>⚡ Analyser maintenant</strong> pour lancer une nouvelle analyse complète</li>
   </ol>
 
-  <p>L'analyse IA prend en compte :</p>
+  <p>L'analyse prend en compte :</p>
 
   <ul>
-    <li>L'historique des séances et performances du pigeon</li>
-    <li>La condition sportive (récupération, charge d'entraînement)</li>
-    <li>Le profil génétique (lignée)</li>
-    <li>La catégorie d'âge</li>
+    <li>Les séances d'entraînement du pigeon sur les 30 derniers jours (récupération, condition, régularité, distances)</li>
+    <li>L'évolution de sa récupération sur les 7 derniers jours</li>
+    <li>Sa catégorie d'âge (yearling ou adulte)</li>
   </ul>
 
   <p>Les recommandations s'affichent sous forme de fiches colorées indiquant le domaine (entraînement, nutrition, santé…), le niveau de priorité et un commentaire explicatif.</p>
