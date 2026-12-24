@@ -1,7 +1,7 @@
 # 🕊️ Manuel d'utilisation — Colomb
 
 **Application de gestion d'élevage colombophile**\
-Version 4.0 — Décembre 2026
+Version 4.1 — Décembre 2026
 
 **Développeur :** F. Tourneur — [contact@colombier-et-basse-cour.fr](mailto:contact@colombier-et-basse-cour.fr)
 
@@ -17,6 +17,11 @@ Version 4.0 — Décembre 2026
 
 1. [Présentation générale](#presentation)
 2. [Démarrage](#demarrage)
+    - [Installer Colomb sous Windows](#installer)
+    - [Ouvrir et quitter Colomb](#ouvrir)
+    - [Premier lancement](#premier-lancement)
+    - [Mettre à jour, désinstaller](#mettre-a-jour)
+    - [Avec Docker (utilisateurs avancés)](#docker)
 3. [Tableau de bord](#dashboard)
 4. [Pigeons](#pigeons)
 5. [Lignées](#lignees)
@@ -25,7 +30,8 @@ Version 4.0 — Décembre 2026
 8. [Couples & Reproduction](#couples)
     - [Consanguinité et matrice d'accouplement](#consanguinite)
 9. [Mon Élevage](#eleveur)
-10. [Module Sport & IA](#sport)
+10. [Sauvegarde et restauration](#sauvegarde)
+11. [Module Sport & IA](#sport)
     - [Dashboard Sport](#s-dashboard)
     - [Séances d'entraînement](#s-seances)
     - [Historique pigeon](#s-historique)
@@ -34,8 +40,8 @@ Version 4.0 — Décembre 2026
     - [Recommandations IA](#s-ia)
     - [Condition sportive](#s-condition)
     - [Monitoring colonie](#s-colonie)
-11. [Conventions et règles métier](#conventions)
-12. [Messages d'erreur fréquents](#erreurs)
+12. [Conventions et règles métier](#conventions)
+13. [Messages d'erreur fréquents](#erreurs)
 
 [Mentions légales](#licence)
 
@@ -51,14 +57,88 @@ Colomb est une application web de gestion d'élevage de pigeons voyageurs. Elle 
 
 Les deux espaces communiquent avec le même serveur backend. Le lien **🏃 Sport & IA** en bas de la barre de navigation de l'espace élevage permet de basculer vers le module sport.
 
+Colomb s'utilise dans le navigateur de deux façons : **installé sous Windows** (le cas le plus simple : tout reste sur l'ordinateur, sans connexion Internet), ou **avec Docker**, sur un ordinateur ou un serveur (utilisateurs avancés). Les écrans sont les mêmes ; seuls le démarrage et la sauvegarde diffèrent (voir [§ 2](#demarrage) et [§ 10](#sauvegarde)).
+
 <a id="demarrage"></a>
 ## 2. Démarrage
 
-L'application nécessite que le serveur backend soit démarré avant toute utilisation. Au premier chargement, le tableau de bord tente de contacter l'API jusqu'à **5 fois** (une tentative par seconde). Si l'API reste inaccessible, le message *"Impossible de contacter l'API"* s'affiche avec un bouton **Réessayer**.
+<a id="installer"></a>
+### 2.1 Installer Colomb sous Windows
+
+Colomb fonctionne sous Windows 10 et 11 (64 bits). L'installation ne demande pas de droits d'administrateur : Colomb est installé pour l'utilisateur Windows qui l'installe.
+
+1. Télécharger le fichier `Colomb-Setup-<version>.exe` sur la page des versions de Colomb : <https://github.com/FredeHyeres/Colomb/releases/latest> (rubrique « Assets »).
+2. Ouvrir le fichier téléchargé. Windows peut afficher l'avertissement **« Windows a protégé votre ordinateur »** (SmartScreen), parce que l'installateur n'est pas signé par un éditeur payant : cliquer sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+3. Choisir la langue de l'installation (français, néerlandais ou anglais) : Colomb s'ouvrira ensuite dans cette langue.
+4. La page « Licence » présente la GNU AGPL : rien à accepter, il suffit de continuer.
+5. L'option **Créer une icône sur le Bureau** est cochée : la décocher si on n'en veut pas (le raccourci du menu Démarrer est toujours créé).
+6. À la fin, laisser cochée **Lancer Colomb** pour l'ouvrir tout de suite.
+
+<a id="ouvrir"></a>
+### 2.2 Ouvrir et quitter Colomb
+
+**Ouvrir Colomb :** raccourci **Colomb** du menu Démarrer ou du Bureau. Colomb démarre, puis le navigateur s'ouvre sur `http://127.0.0.1:8770/`. Cette adresse ne fonctionne que sur cet ordinateur ; aucune connexion Internet n'est nécessaire. Si Colomb est déjà ouvert, le raccourci affiche simplement Colomb dans le navigateur.
+
+**Icône près de l'horloge :** tant que Colomb tourne, son icône est affichée près de l'horloge de Windows (parfois dans les icônes cachées, sous la flèche **^**). Son infobulle indique « Colomb est ouvert ».
+
+- clic : ouvre Colomb dans le navigateur ;
+- clic droit : **Ouvrir Colomb**, **Dossier des journaux** (fichiers utiles en cas de problème), **Quitter Colomb**.
+
+**Quitter Colomb :** **🚪 Quitter Colomb**, en bas du menu (espace élevage et module Sport), puis **Quitter** pour confirmer ; ou **Quitter Colomb** dans le menu de l'icône. La page indique ensuite « Colomb est fermé » : l'onglet peut être fermé.
 
 > [!TIP]
-> **Adresse par défaut**
-> Frontend : `http://localhost` (port 80) — API : `http://localhost:8001`
+> Fermer seulement l'onglet du navigateur ne ferme pas Colomb : il continue de tourner, et l'icône près de l'horloge reste affichée. Éteindre l'ordinateur ou fermer la session Windows arrête Colomb proprement.
+
+<a id="premier-lancement"></a>
+### 2.3 Premier lancement
+
+Au premier lancement, un assistant prépare Colomb :
+
+1. **Choisissez votre langue** : Français, Nederlands ou English (la langue de l'installation est proposée).
+2. **Profil de l'éleveur** : *Nom de l'éleveur* (obligatoire), prénom, nom du colombier, ville, pays, fédération colombophile, email de contact. Ces informations se complètent ensuite dans [Mon Élevage](#eleveur).
+3. **Récapitulatif** : vérifier, puis **Lancer Colomb**.
+
+Le catalogue nutrition de base (ingrédients, suppléments, mélanges et plans) est chargé dans la langue choisie.
+
+> [!TIP]
+> **Vous avez déjà utilisé Colomb ?**
+> Sur un nouvel ordinateur, le lien **Restaurer une sauvegarde**, sous le choix de la langue, reprend toutes les données d'une sauvegarde (pigeons, photos, réglages) au lieu de remplir le profil. Voir [§ 10](#sauvegarde).
+
+<a id="mettre-a-jour"></a>
+### 2.4 Mettre à jour, désinstaller
+
+**Savoir s'il existe une nouvelle version :** **ℹ️ À propos** (en bas du menu) affiche la version de Colomb ; **Vérifier les mises à jour** ouvre la page des versions de Colomb dans le navigateur, pour la comparer. Colomb ne se connecte jamais tout seul à Internet.
+
+**Mettre à jour :** télécharger le nouvel installateur et l'ouvrir, comme pour une installation. Inutile de quitter Colomb : l'installateur le ferme, remplace le programme, puis le relance. Les données sont conservées. Un installateur plus ancien que la version installée est refusé. Par précaution, [télécharger une sauvegarde](#sauvegarde) avant une mise à jour.
+
+**Désinstaller :** Paramètres de Windows > **Applications** > **Applications installées** > **Colomb** > **Désinstaller**. Colomb est arrêté s'il est ouvert, puis le programme, les raccourcis et l'entrée de Colomb sont retirés.
+
+> [!WARNING]
+> **Vos données restent sur l'ordinateur**
+> La désinstallation ne supprime jamais les données : pigeons, photos, réglages, copies automatiques et journaux restent dans le dossier `%LOCALAPPDATA%\Colomb` (le message de fin le rappelle). Une réinstallation les retrouve. Pour les effacer définitivement, après avoir gardé une sauvegarde si besoin : désinstaller Colomb, taper `%LOCALAPPDATA%` dans la barre d'adresse de l'Explorateur de fichiers, puis supprimer le dossier **Colomb**.
+
+**Où sont les données :** dans `%LOCALAPPDATA%\Colomb` (par exemple `C:\Users\<nom>\AppData\Local\Colomb`) :
+
+| Élément | Emplacement |
+|---|---|
+| Base de données | `colomb.db` |
+| Photos | `uploads\` |
+| Langue choisie | `config.json` |
+| Copies automatiques et copies d'avant restauration | `sauvegardes\` |
+| Journaux | `journaux\` |
+
+Le programme lui-même est installé dans `%LOCALAPPDATA%\Programs\Colomb`.
+
+<a id="docker"></a>
+### 2.5 Avec Docker (utilisateurs avancés)
+
+Avec Docker, Colomb tourne dans des conteneurs (application, serveur web, base PostgreSQL) lancés par `docker compose up` depuis le dossier du code (voir le README). Il s'ouvre alors dans le navigateur à l'adresse `http://localhost:8080` ; l'API est sur `http://localhost:8001`.
+
+Au premier chargement, le tableau de bord tente de contacter l'API jusqu'à **5 fois** (une tentative par seconde). Si l'API reste inaccessible, le message *"Impossible de contacter l'API"* s'affiche avec un bouton **Réessayer**.
+
+> [!TIP]
+> **Ce qui diffère sous Docker**
+> Pas d'icône près de l'horloge ni de **Quitter Colomb** : Colomb s'arrête avec Docker (`docker compose stop`). La carte **Sauvegarde** de Mon Élevage n'existe pas : la sauvegarde se fait sur la base PostgreSQL, avec les outils de Docker.
 
 <a id="dashboard"></a>
 ## 3. Tableau de bord
@@ -119,6 +199,11 @@ Le bouton **✕ Réinitialiser** efface tous les filtres actifs.
 
 Un compteur sous les filtres indique le nombre de pigeons affichés sur le total.
 
+### Importer et exporter (CSV)
+
+- **⬇️ Exporter CSV** : enregistre la liste des pigeons dans un fichier CSV (séparateur `;`), lisible par un tableur : matricule, année de naissance, sexe, couleur du plumage, statut, lignée, case colombier, notes.
+- **⬆️ Importer CSV** : ajoute des pigeons depuis un fichier CSV (séparateur `;`) aux colonnes `matricule ; annee_naissance ; sexe ; couleur_plumage ; statut ; colombier_case ; notes` (sexe : `male` / `femelle` ; statut : `actif`, `reproducteur`, `concours`, `retraite`, `perdu`, `decede` ou `ancetre`). Les lignes dont le matricule existe déjà, ou dont l'année ou le sexe n'est pas valable, sont ignorées et listées. L'import ne reprend ni la lignée, ni le père et la mère, ni les photos.
+
 ### Statuts disponibles
 
 | Statut | Usage |
@@ -170,6 +255,7 @@ Boutons en bas de fiche :
 - **Fermer** : ferme la fenêtre
 - **🖨️ Imprimer** : génère un PDF de la fiche (voir [Exports PDF](#conventions))
 - **🌳 Pedigree** : ouvre l'arbre généalogique
+- **📋 Historique** : liste dans l'ordre chronologique les performances et les événements santé du pigeon
 - **✏️ Modifier** : ouvre le formulaire de modification
 
 ### Photo d'un pigeon
@@ -255,6 +341,10 @@ Cliquer sur **+ Ajouter une performance**. Champs :
 
 Bouton 🗑️ sur chaque ligne, confirmation requise.
 
+### Importer et exporter (CSV)
+
+**⬇️ Exporter CSV** enregistre les performances dans un fichier CSV (séparateur `;`). **⬆️ Importer CSV** en ajoute depuis un fichier aux colonnes `date ; pigeon_matricule ; nom_concours ; distance_km ; classement ; nb_pigeons_engages ; vitesse_m_min ; notes` ; le pigeon doit déjà exister.
+
 <a id="sante"></a>
 ## 7. Santé
 
@@ -294,6 +384,8 @@ Cliquer sur **+ Ajouter un événement**. Champs :
 ### Supprimer un événement
 
 Bouton 🗑️ sur chaque ligne, confirmation requise.
+
+**⬇️ Exporter CSV** enregistre les événements santé dans un fichier CSV (séparateur `;`).
 
 <a id="couples"></a>
 ## 8. Couples & Reproduction
@@ -404,45 +496,96 @@ Profil de l'éleveur. Ces informations sont utilisées dans l'en-tête des PDF e
 
 ### Informations disponibles
 
-**Identité :**
-
-- Prénom et nom
-- Association
-- Numéro d'éleveur
-
-**Colombier :**
-
-- Adresse
-- Téléphone
-- Email
+| Rubrique | Champs |
+|---|---|
+| 👤 Identité | Prénom, Nom |
+| 🏠 Colombier | Nom du colombier, Adresse, Code postal, Ville |
+| 📞 Contact | Téléphone, Email, Site web |
+| 🏆 Colombophilie | Association, N° Licence, Année de début, Spécialité |
+| 📝 Notes | Texte libre |
 
 **Photo du colombier :** cliquer sur **📷 Changer la photo** pour charger une image.
 
 **Aperçu en-tête PDF :** un aperçu de la carte de visite qui apparaîtra dans les exports PDF est affiché en temps réel à gauche.
 
-Les modifications sont enregistrées via le bouton **💾 Enregistrer**.
+Les modifications sont enregistrées via le bouton **💾 Sauvegarder**.
+
+Colomb installé sous Windows : la même page contient la carte **💾 Sauvegarde** (voir [§ 10](#sauvegarde)).
+
+<a id="sauvegarde"></a>
+## 10. Sauvegarde et restauration
+
+Colomb installé sous Windows garde toutes les données sur l'ordinateur. Une panne, un vol ou une erreur peut les faire perdre : seule une sauvegarde rangée **hors de l'ordinateur** les protège.
+
+> [!WARNING]
+> **Faites une sauvegarde et copiez-la sur une clé USB**
+> Régulièrement (par exemple après chaque saisie importante, et avant une mise à jour de Colomb), téléchargez une sauvegarde puis copiez le fichier sur une clé USB, à ranger ailleurs que l'ordinateur. Les copies automatiques de Colomb restent sur le même disque : elles ne protègent pas d'une panne ou d'un vol.
+
+Tout se passe dans **Mon Élevage**, carte **💾 Sauvegarde** (Colomb installé seulement ; pas sous Docker).
+
+### Télécharger une sauvegarde
+
+1. Cliquer sur **Télécharger une sauvegarde**.
+2. Colomb prépare un seul fichier `.zip` qui contient tout : base de données (pigeons, couples, concours, santé, nutrition, profil), photos et réglages. Le message *« Sauvegarde prête »* indique son nom (`Colomb-sauvegarde-AAAA-MM-JJ-HHMM.zip`), sa taille, le nombre de pigeons et de photos.
+3. Le navigateur enregistre le fichier dans le dossier **Téléchargements** : le copier ensuite sur une clé USB.
+
+> [!CAUTION]
+> **Ce fichier contient vos coordonnées**
+> La sauvegarde contient les coordonnées de l'éleveur (nom, adresse, téléphone, e-mail) et n'est pas chiffrée : la ranger en lieu sûr et ne pas la partager.
+
+### Restaurer une sauvegarde
+
+1. Cliquer sur **Restaurer une sauvegarde…** et choisir le fichier `.zip`.
+2. Colomb vérifie le fichier (sauvegarde de Colomb, contenu intact, place sur le disque). Une sauvegarde d'une version précédente de Colomb est mise à jour pour cette version ; une sauvegarde d'une version plus récente est refusée (installer d'abord la dernière version de Colomb).
+3. La fenêtre **Restaurer cette sauvegarde ?** indique la date de la sauvegarde, sa version de Colomb, son nombre de pigeons et de photos, et rappelle qu'elle **remplacera toutes les données actuelles** : pigeons, photos et réglages.
+4. **Restaurer** pour confirmer, ou **Annuler** (rien n'est modifié).
+
+Avant de remplacer quoi que ce soit, Colomb fait une copie de sécurité des données actuelles, dans `sauvegardes\avant-restauration-AAAAMMJJ-HHMMSS`. À la fin, le message *« Restauration terminée »* indique ce dossier, puis la page se recharge. En cas d'échec, les données d'avant sont remises en place.
+
+**Sur un nouvel ordinateur :** installer Colomb, puis, au premier lancement, cliquer sur **Restaurer une sauvegarde** sous le choix de la langue (voir [§ 2.3](#premier-lancement)).
+
+### Copies automatiques
+
+Chaque jour, au démarrage, Colomb copie la base de données ; les 7 dernières copies sont gardées. Colomb en fait aussi une avant de mettre à jour la base pour une nouvelle version. Le tableau **Copies automatiques** donne pour chacune sa date, son type (*Copie du jour*, *Avant mise à jour de Colomb*, *Avant remise à zéro*) et son nombre de pigeons.
+
+- **Restaurer** remet la base de données de cette copie, après la même vérification et la même confirmation qu'une sauvegarde. Les photos et les réglages actuels sont conservés (les copies automatiques ne contiennent pas les photos).
+- Si la copie du jour échoue (disque plein, par exemple), Colomb fonctionne quand même et l'indique.
+
+### Copies d'avant restauration
+
+Le tableau **Copies d'avant restauration** liste les données gardées avant chaque restauration : date, nombre de pigeons, taille.
+
+- **Revenir à ces données** remet la base, les photos et les réglages de cette copie (avec la même confirmation ; la copie reste disponible).
+- **Supprimer** efface la copie, après confirmation : elle ne pourra pas être récupérée.
+
+Ces copies ne sont jamais effacées automatiquement. Le dossier des copies est indiqué sous les tableaux.
+
+> [!TIP]
+> **Coupure pendant une restauration**
+> Si Colomb est arrêté brutalement pendant une restauration (coupure de courant, par exemple), il remet au démarrage suivant les données d'avant la restauration, puis le signale.
 
 <!-- rubrique : Sport & IA -->
 
 <a id="sport"></a>
-## 10. Module Sport & IA
+## 11. Module Sport & IA
 
 Accessible via le lien **🏃 Sport & IA** en bas de la navigation de l'espace élevage, ou directement à l'adresse `/sport/`.
 
 La navigation du module Sport est dans la barre latérale gauche (menu hamburger sur mobile). Le lien **← Retour Élevage** revient à l'espace principal.
 
 <a id="s-dashboard"></a>
-### 10.1 Dashboard Sport
+### 11.1 Dashboard Sport
 
-Page d'accueil du module Sport. Affiche une synthèse des indicateurs clés :
+Page d'accueil du module Sport. En haut, quatre indicateurs : **pigeons actifs**, **séances ce mois**, **récupération moyenne** et **alertes IA actives**. En dessous :
 
-- Nombre total de séances enregistrées
-- Récupération globale moyenne (calculée sur toutes les séances)
-- Nombre de concours
-- Autres métriques agrégées
+- **🤖 Alertes IA actives** : recommandations en cours pour la colonie (lien **Voir tout**)
+- **🏥 Santé intégrée** : événements médicaux récents (lien vers le module santé)
+- **📝 Pigeons en attente de feedback** : résultats de concours à saisir
+- **🏃 Dernières séances** : date, type, distance, météo, nombre de pigeons
+- **🌾 Plan nutritionnel** : plan actif aujourd'hui (lien **Gérer les plans**)
 
-<a id="s-seances" data-sommaire="10.2 Séances"></a>
-### 10.2 Séances d'entraînement
+<a id="s-seances" data-sommaire="11.2 Séances"></a>
+### 11.2 Séances d'entraînement
 
 Gestion des séances d'entraînement (loft, lancers, concours).
 
@@ -473,14 +616,14 @@ Cliquer sur **+ Nouvelle séance**. Le formulaire permet de renseigner le type, 
 Cliquer sur une séance pour consulter les résultats détaillés par pigeon.
 
 <a id="s-historique"></a>
-### 10.3 Historique pigeon
+### 11.3 Historique pigeon
 
 Vue chronologique des performances d'un pigeon spécifique.
 
 Sélectionner un pigeon dans la liste déroulante puis cliquer sur **Charger l'historique**. L'affichage présente l'évolution de la récupération, des vitesses et des classements dans le temps.
 
 <a id="s-nutrition"></a>
-### 10.4 Nutrition
+### 11.4 Nutrition
 
 Module de gestion alimentaire. Organisé en **6 onglets** :
 
@@ -597,7 +740,7 @@ Vue hebdomadaire du planning alimentaire de la colonie.
 Chaque cellule du calendrier affiche, pour le jour concerné, les mélanges du plan sous forme de liste multiligne : nom du mélange + pourcentage.
 
 <a id="s-analytics"></a>
-### 10.5 Analytics
+### 11.5 Analytics
 
 Tableau de bord analytique avec 4 graphiques calculés à partir des séances enregistrées :
 
@@ -606,10 +749,10 @@ Tableau de bord analytique avec 4 graphiques calculés à partir des séances en
 3. **Température vs Récupération** : nuage de points corrélant les conditions météo à la récupération
 4. **Régularité** : régularité d'entraînement des 5 pigeons les plus actifs
 
-**KPI en haut de page :** total des séances, récupération globale moyenne, nombre de concours.
+**KPI en haut de page :** total des séances, récupération globale moyenne, concours disputés, séances par semaine (moyenne).
 
 <a id="s-ia"></a>
-### 10.6 Recommandations IA
+### 11.6 Recommandations IA
 
 Analyse individuelle d'un pigeon par intelligence artificielle.
 
@@ -629,7 +772,7 @@ L'analyse IA prend en compte :
 Les recommandations s'affichent sous forme de fiches colorées indiquant le domaine (entraînement, nutrition, santé…), le niveau de priorité et un commentaire explicatif.
 
 <a id="s-condition"></a>
-### 10.7 Condition sportive
+### 11.7 Condition sportive
 
 Analyse détaillée de la condition sportive d'un pigeon spécifique.
 
@@ -643,7 +786,7 @@ L'affichage comprend :
 - Intégration des événements santé récents
 
 <a id="s-colonie"></a>
-### 10.8 Monitoring colonie
+### 11.8 Monitoring colonie
 
 Vue d'ensemble de toute la colonie (hors pigeons décédés).
 
@@ -653,8 +796,8 @@ Affiche une carte individuelle par pigeon avec son dernier snapshot sportif. Les
 
 <!-- rubrique : Référence -->
 
-<a id="conventions" data-sommaire="11. Conventions métier"></a>
-## 11. Conventions et règles métier
+<a id="conventions" data-sommaire="12. Conventions métier"></a>
+## 12. Conventions et règles métier
 
 ### Matricules
 
@@ -699,12 +842,12 @@ Les statuts *Perdu* et *Décédé* ont des effets dans plusieurs modules :
 
 Les exports PDF (fiche pigeon, pedigree) utilisent l'en-tête configurée dans **Mon Élevage**. Si aucun profil éleveur n'est renseigné, l'en-tête est vide.
 
-<a id="erreurs" data-sommaire="12. Messages d'erreur"></a>
-## 12. Messages d'erreur fréquents
+<a id="erreurs" data-sommaire="13. Messages d'erreur"></a>
+## 13. Messages d'erreur fréquents
 
 | Message | Cause | Solution |
 |---|---|---|
-| *"Impossible de contacter l'API"* | Le serveur backend n'est pas démarré | Démarrer le serveur et cliquer sur **Réessayer** |
+| *"Impossible de contacter l'API"* | Colomb a été quitté ou, sous Docker, le serveur backend n'est pas démarré | Relancer Colomb (raccourci) ou démarrer le serveur, puis cliquer sur **Réessayer** |
 | *"Le matricule est obligatoire"* | Champ Matricule vide | Renseigner un matricule |
 | *"Ce pigeon possède des affectations nutritionnelles actives"* | Tentative de suppression d'un pigeon avec des affectations | Marquer le pigeon comme **Perdu** à la place |
 | *"Le père doit être un mâle"* | Sélection d'une femelle dans le champ Père | Choisir un pigeon de sexe mâle |

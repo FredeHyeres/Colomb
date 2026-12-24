@@ -41,6 +41,12 @@ def test_html_fabrique_depuis_le_markdown(cible):
     assert lire(chemin) == attendu, f"{cible} n'est pas à jour : lancer « python fabriquer_manuel.py »"
 
 
+def test_version_du_manuel_celle_de_colomb():
+    version = (RACINE / "backend" / "VERSION").read_text(encoding="utf-8").strip()
+    majeure_mineure = ".".join(version.split(".")[:2])
+    assert re.search(rf"^Version {re.escape(majeure_mineure)} — ", lire(SOURCE), re.M), majeure_mineure
+
+
 def test_le_generateur_refuse_une_source_incoherente():
     module = fabrique()
     source = lire(SOURCE)
