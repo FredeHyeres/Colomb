@@ -361,7 +361,42 @@ def bloc(code, debut):
     return corps[:corps.index("\nend;") + 5]
 
 
-def test_desinstallation_tient_son_journal():
+def test_installateur_accepte_les_restes_de_colomb_dans_le_dossier_par_defaut():
+    """Après une désinstallation incomplète (fichiers bloqués par un antivirus,
+    arrêt brutal), le dossier par défaut peut ne contenir que des restes de
+    Colomb : la réinstallation y est acceptée si chaque élément de sa racine
+    est l'un de ceux que l'installation y met, ceux que [InstallDelete]
+    remplace, plus le désinstalleur unins000.*, et ceux que l'essai trouve dans
+    le dossier installé. Un lien ou une jonction est refusé ; ailleurs, la règle
+    reste : vide, ou contient Colomb."""
+    sections = sections_iss()
+    code = "\n".join(sections["code"])
+    element = bloc(code, "function ElementDeColomb")
+    lignes = [l for l in element.splitlines() if "Result := (Nom = " in l]
+    dossiers, fichiers = (set(re.findall(r"Nom = '([^']+)'", l)) for l in lignes)
+    assert "(Copy(Nom, 1, 9) = 'unins000.')" in lignes[1] and "FILE_ATTRIBUTE_REPARSE_POINT" in element
+    remplaces = {re.search(r'Name:\s*"\{app\}\\([^"]+)"', l)[1].lower(): re.match(r"Type:\s*(\w+)", l)[1]
+                 for l in sections["installdelete"]}
+    assert {n for n, genre in remplaces.items() if genre == "filesandordirs"} == dossiers
+    assert {n for n, genre in remplaces.items() if genre == "files"} == fichiers
+    essai = (INSTALLATEUR / "essayer_installateur.py").read_text(encoding="utf-8")
+    installes = ast.literal_eval(re.search(r"^ELEMENTS_INSTALLES = (\[.*?\])$", essai, re.M | re.S)[1])
+    assert {n.lower() for n in installes} == dossiers | fichiers | {"unins000.dat", "unins000.exe"}
+    # Restes : seulement dans le dossier par défaut, qui n'est ni un lien ni une jonction.
+    assert re.search(r"^DefaultDirName=\{autopf\}\\Colomb$", "\n".join(sections["setup"]), re.M)
+    assert "ExpandConstant('{autopf}\\Colomb')" in bloc(code, "function DossierParDefaut")
+    assert "FILE_ATTRIBUTE_REPARSE_POINT" in bloc(code, "function EstLien")
+    accepte = bloc(code, "function DossierAccepte")
+    assert "Restes := DossierParDefaut(Dossier);" in accepte and "if Restes and EstLien(Dossier) then" in accepte
+    assert "if Restes and ElementDeColomb(Recherche) then" in accepte
+    # Vérifié à la page du dossier et avant l'installation ; en installation
+    # silencieuse, le refus n'attend pas de réponse à une boîte de dialogue.
+    suivant = bloc(code, "function NextButtonClick")
+    assert "SuppressibleMsgBox(CustomMessage('DossierRefuse')" in suivant and "Noter('Dossier refusé : '" in suivant
+    assert "DossierAccepte(ExpandConstant('{app}'))" in bloc(code, "function PrepareToInstall")
+
+
+def test_desinstallation_tient_son_journal_et_dit_s_il_reste_des_fichiers():
     sections = sections_iss()
     code = "\n".join(sections["code"])
     assert re.search(r"^UninstallLogging=yes$", "\n".join(sections["setup"]), re.M)
@@ -372,10 +407,112 @@ def test_desinstallation_tient_son_journal():
     assert re.findall(r"\bLog\(", code) == ["Log("]
     nom = re.search(r"ExpandConstant\('\{%TEMP\}\\([^']+)'\)", bloc(code, "function JournalDesinstallation"))[1]
     assert f'"{nom}"' in (INSTALLATEUR / "essayer_installateur.py").read_text(encoding="utf-8")
-    # Fichiers restés : dans le journal.
+    # Fichiers restés : dans le journal et dans le message final.
     fin = bloc(code, "procedure CurUninstallStepChanged")
     assert "Restes := ElementsDuDossier(ExpandConstant('{app}'));" in fin
     assert "Noter('Désinstallation incomplète : des fichiers du programme restent dans '" in fin
+    assert "CustomMessage('DesinstallationIncomplete')" in fin and "CustomMessage('DonneesConservees')" in fin
+    # Seules boîtes qu'une désinstallation ou installation silencieuse ne
+    # supprime pas : les deux messages finaux, hors mode silencieux.
+    assert code.count("MsgBox(") - code.count("SuppressibleMsgBox(") == 2 == fin.count("MsgBox(")
+    assert "if not UninstallSilent then" in fin
+
+
+def test_dossier_accepte_par_un_mini_installateur(tmp_path):
+    """DossierAccepte de colomb.iss, compilé seul dans un mini-installateur qui
+    n'installe rien (le dossier par défaut lui est donné en paramètre), sur
+    des dossiers d'essai. Windows et Inno Setup (comme construire.py le
+    trouve) seulement."""
+    import os
+    import subprocess
+    import sys
+    iscc = Path(os.environ.get("COLOMB_ISCC") or charger_construire().INNO_SETUP)
+    if sys.platform != "win32" or not iscc.is_file():
+        pytest.skip(f"Windows et Inno Setup ({iscc}) nécessaires")
+    iss = (INSTALLATEUR / "colomb.iss").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    code = iss[iss.index("\n[Code]\n") + 8:]
+    code = code[:code.index("// Nombre entier d'un JSON simple")]
+    assert code.count("ExpandConstant('{autopf}\\Colomb')") == 1
+    code = code.replace("ExpandConstant('{autopf}\\Colomb')", "ExpandConstant('{param:Defaut}')")
+    (tmp_path / "mini.iss").write_text(f"""#define AppIdGuid "00000000-0000-0000-0000-000000000000"
+[Setup]
+AppName=Essai DossierAccepte
+AppVersion=0
+DefaultDirName={{tmp}}\\rien
+CreateAppDir=no
+Uninstallable=no
+PrivilegesRequired=lowest
+OutputDir={tmp_path}
+OutputBaseFilename=mini
+[Code]
+{code}
+function InitializeSetup: Boolean;
+begin
+  if DossierAccepte(ExpandConstant('{{param:Dossier}}')) then
+    Log('RESULTAT ACCEPTE')
+  else
+    Log('RESULTAT REFUSE');
+  Result := False;
+end;
+""", encoding="utf-8-sig")
+    subprocess.run([str(iscc), "/Q", str(tmp_path / "mini.iss")], check=True, timeout=300)
+
+    def fichier(chemin):
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_text("x", encoding="utf-8")
+
+    def jonction(lien, cible):
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(lien), str(cible)], check=True, capture_output=True)
+        jonctions.append(lien)
+
+    def accepte(dossier, defaut):
+        journal = tmp_path / f"cas-{len(resultats)}.log"
+        subprocess.run([str(tmp_path / "mini.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", f"/LOG={journal}",
+                        f"/Dossier={dossier}", f"/Defaut={defaut}"], timeout=120)
+        texte = journal.read_text(encoding="utf-8", errors="replace")
+        resultats.append(texte)
+        assert ("RESULTAT ACCEPTE" in texte) != ("RESULTAT REFUSE" in texte)
+        return "RESULTAT ACCEPTE" in texte
+
+    cas, resultats, jonctions = tmp_path / "cas", [], []
+    try:
+        restes = cas / "restes"
+        for nom in ("python/python314.zip", "python/Lib/a.pyd", "backend/a.pyc", "frontend/index.html",
+                    "LICENCES/a.txt", "LICENSE", "langue-installation.txt", "unins000.dat", "unins000.exe"):
+            fichier(restes / nom)
+        majuscules = cas / "majuscules"
+        fichier(majuscules / "PYTHON" / "a.dll")
+        fichier(majuscules / "Unins000.EXE")
+        assert accepte(restes, restes), "restes de Colomb dans le dossier par défaut"
+        assert accepte(f"{restes}\\", restes), "même dossier, avec une barre finale"
+        assert accepte(majuscules, majuscules), "noms en majuscules"
+        assert "seulement des restes de Colomb : accepté" in resultats[0]
+        assert not accepte(restes, cas / "autre"), "restes dans un dossier choisi ailleurs : règle inchangée"
+        for nom, inconnu in (("fichier", "Mes notes.txt"), ("dossier", "Documents/a.txt"), ("faux", "python")):
+            dossier = cas / f"inconnu-{nom}"
+            fichier(dossier / "unins000.dat")
+            fichier(dossier / inconnu)           # « faux » : un fichier nommé python, pas un dossier
+            assert not accepte(dossier, dossier), f"élément inconnu ({nom}) : refusé"
+        cible = cas / "cible"
+        fichier(cible / "python" / "a.dll")
+        jonction(cas / "jonction", cible)
+        assert not accepte(cas / "jonction", cas / "jonction"), "dossier par défaut en jonction : refusé"
+        assert "c'est un lien ou une jonction" in resultats[-1]
+        sous_jonction = cas / "sous-jonction"
+        fichier(sous_jonction / "unins000.dat")
+        jonction(sous_jonction / "python", cible / "python")
+        assert not accepte(sous_jonction, sous_jonction), "« python » en jonction : refusé"
+        (cas / "vide").mkdir()
+        assert accepte(cas / "vide", cas / "autre") and accepte(cas / "absent", cas / "autre"), "vide ou absent"
+        installe = cas / "installe"
+        fichier(installe / "backend" / "colomb_bureau.py")
+        fichier(installe / "Mes notes.txt")
+        assert accepte(installe, cas / "autre"), "dossier où Colomb est installé"
+        assert sorted(f.name for f in cible.rglob("*")) == ["a.dll", "python"], "cible des jonctions intacte"
+    finally:
+        for lien in reversed(jonctions):
+            if lien.is_junction():
+                os.rmdir(lien)                 # la jonction seulement
 
 
 def test_installateur_trois_langues_et_identifiant():

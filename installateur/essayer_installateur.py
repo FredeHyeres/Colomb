@@ -20,7 +20,18 @@ apostrophe : « Programmes d'essai été », « Données d'essai à part ») :
 5. désinstallation, Colomb ouvert, et cet autre Colomb aussi : tous deux
    arrêtés, dossier du programme supprimé en entier (aucun fichier bloqué),
    raccourcis et entrée retirés, données conservées ; le désinstalleur tient
-   son propre journal.
+   son propre journal ;
+6. dossier par défaut de l'installateur (%LOCALAPPDATA%\\Programs\\Colomb) :
+   a. désinstallation avec un seul Colomb ouvert, sur un autre dossier de
+      données que celui du désinstalleur (arrêté par son icône), et un fichier
+      bloqué comme par un antivirus : désinstallation incomplète notée ;
+   b. restes de Colomb et un fichier inconnu : réinstallation refusée, rien
+      touché ;
+   c. restes de Colomb seulement : réinstallation acceptée, Colomb fonctionne ;
+   d. désinstallation sans /LOG : son propre journal est tenu ;
+   e. dossier par défaut qui est une jonction : refusé, sa cible intacte ;
+7. dossier choisi ailleurs, avec des restes de Colomb : refusé (règle
+   inchangée).
 
 Protection des vraies données (%LOCALAPPDATA%\\Colomb) :
 - installateur, désinstalleur et Colomb reçoivent COLOMB_DATA_DIR (dossier
@@ -36,7 +47,9 @@ Protection des vraies données (%LOCALAPPDATA%\\Colomb) :
   comparé après, sans rien y écrire : la moindre différence fait échouer
   l'essai ;
 - refus de démarrer si votre Colomb est ouvert, si Colomb est déjà installé
-  (entrée ou raccourcis), ou si le dossier d'essai est dans le vrai dossier.
+  (entrée ou raccourcis), si le dossier par défaut de l'installateur existe
+  (étape 6 : essai sur une machine neuve, chez GitHub), ou si le dossier
+  d'essai est dans le vrai dossier.
 """
 import argparse
 import ctypes
@@ -63,6 +76,11 @@ PROGRAMME = ESSAIS / "Programmes d'essai été" / "Colomb"
 DONNEES = ESSAIS / "Données d'essai à part"
 AUTRES_DONNEES = ESSAIS / "Autres données d'essai"
 JOURNAUX = ESSAIS / "journaux"
+CIBLE_JONCTION = ESSAIS / "Cible de la jonction"
+# Racine du dossier installé : ce que l'installateur reconnaît comme restes de
+# Colomb (ElementDeColomb de colomb.iss).
+ELEMENTS_INSTALLES = ["LICENCES", "LICENSE", "backend", "frontend", "langue-installation.txt", "python",
+                      "unins000.dat", "unins000.exe"]
 # Journal que le désinstalleur tient lui-même (colomb.iss, Noter).
 JOURNAL_DESINSTALLATION = Path(os.environ.get("TEMP", "")) / "Colomb - journal de désinstallation.txt"
 APP_ID = "{0E927C2B-21F7-4275-BB24-0A2E12B7C5D0}"
@@ -89,13 +107,13 @@ def verifier(condition, message):
 
 # ── Windows ──────────────────────────────────────────────────────────────────
 
-def dossier_connu(guid: str) -> Path:
+def dossier_connu(guid: str, drapeaux: int = 0) -> Path:
     class GUID(ctypes.Structure):
         _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
     u = uuid.UUID(guid)
     g = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
     chemin = ctypes.c_wchar_p()
-    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(chemin)) != 0:
+    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), drapeaux, None, ctypes.byref(chemin)) != 0:
         raise OSError(f"dossier Windows introuvable : {guid}")
     try:
         return Path(chemin.value)
@@ -106,6 +124,10 @@ def dossier_connu(guid: str) -> Path:
 BUREAU = dossier_connu("B4BFCC3A-DB2C-424C-B029-7FE99A87C641")
 PROGRAMMES_MENU = dossier_connu("A77F5D77-2E2B-44C3-A6A2-ABA601054A51")
 RACCOURCIS = (PROGRAMMES_MENU / "Colomb.lnk", BUREAU / "Colomb.lnk")
+# Dossier par défaut de l'installateur ({autopf}\Colomb, installation par
+# utilisateur) : %LOCALAPPDATA%\Programs\Colomb (KF_FLAG_DONT_VERIFY : il
+# peut ne pas exister).
+DEFAUT = dossier_connu("5CD7AEE2-2219-4A67-B85D-6C9CE15660CB", 0x4000) / "Colomb"
 
 
 def processus_vivant(pid) -> bool:
@@ -211,6 +233,7 @@ def preconditions(reel: Path) -> None:
         verifier(entree_installee(racine, vue) is None, f"Colomb n'est pas déjà installé ({nom})")
     for raccourci in RACCOURCIS:
         verifier(not raccourci.exists(), f"pas de raccourci existant : {raccourci}")
+    verifier(not os.path.lexists(DEFAUT), f"le dossier par défaut de l'installateur n'existe pas : {DEFAUT}")
     verifier(JOURNAL_DESINSTALLATION.parent.is_dir(), "dossier temporaire de Windows (TEMP)")
     for dossier in (ESSAIS, PROGRAMME, DONNEES, AUTRES_DONNEES):
         verifier(not a_l_interieur(dossier, reel) and not a_l_interieur(reel, dossier),
@@ -282,15 +305,15 @@ def suivre_colomb(pid: int, donnees: Path) -> dict:
     return {"pid": pid, "donnees": donnees, "journal": (donnees / "journaux" / "colomb.log").stat().st_size}
 
 
-def lancer_autre_colomb(env: dict) -> dict:
+def lancer_autre_colomb(env: dict, programme: Path = PROGRAMME) -> dict:
     """Colomb du programme ouvert sur un autre dossier de données (et un autre
     port), comme lancé par un raccourci avec d'autres réglages : il bloque les
     fichiers du programme, mais colomb-en-cours.json du dossier d'essai ne le
     désigne pas."""
     assert AUTRES_DONNEES.parent == ESSAIS
     autre_env = {**env, "COLOMB_DATA_DIR": str(AUTRES_DONNEES), "COLOMB_PORT": str(port_libre())}
-    subprocess.Popen([str(PROGRAMME / "python" / "pythonw.exe"), str(PROGRAMME / "backend" / "colomb_bureau.py"),
-                      "--sans-navigateur"], cwd=PROGRAMME, env=autre_env)
+    subprocess.Popen([str(programme / "python" / "pythonw.exe"), str(programme / "backend" / "colomb_bureau.py"),
+                      "--sans-navigateur"], cwd=programme, env=autre_env)
     return suivre_colomb(attendre_colomb(dossier=AUTRES_DONNEES)["pid"], AUTRES_DONNEES)
 
 
@@ -307,6 +330,16 @@ def verifier_arrete_par_icone(colomb: dict, journal: str, qui: str) -> None:
              and "« Quitter Colomb » (icône)" in suite and "Fin du lanceur (code 0)" in suite
              and "forcé" not in journal,
              "par « Quitter Colomb » (fenêtre de son icône), sans arrêt forcé")
+
+
+def racine(dossier: Path) -> list:
+    return sorted(element.name for element in dossier.iterdir())
+
+
+def releve(dossier: Path) -> dict:
+    """Chemin relatif → SHA-256 de chaque fichier du dossier."""
+    return {str(f.relative_to(dossier)): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in sorted(dossier.rglob("*")) if f.is_file()}
 
 
 def lire_suite(fichier: Path, debut: int) -> str:
@@ -363,6 +396,9 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
         verifier((PROGRAMME / fichier).is_file(), f"installé : {fichier}")
     verifier(not any((PROGRAMME / "backend" / f).exists() for f in RETIRES), "scripts ponctuels absents")
     verifier((PROGRAMME / "langue-installation.txt").read_text(encoding="utf-8") == "nl", "langue notée : nl")
+    verifier(racine(PROGRAMME) == ELEMENTS_INSTALLES,
+             f"à la racine du programme, exactement ce que l'installateur reconnaît comme restes de Colomb : "
+             f"{', '.join(ELEMENTS_INSTALLES)}")
     entree = entree_installee()
     verifier(entree is not None and entree["DisplayVersion"] == version and entree["Publisher"] == "Fred Tourneur"
              and entree["DisplayName"] == "Colomb" and Path(entree["InstallLocation"]) == PROGRAMME,
@@ -478,12 +514,89 @@ def essayer(installateur: Path, version: str, env: dict) -> None:
              and compter_pigeons() == 1, "données conservées (base, réglages, 1 pigeon)")
     verifier((AUTRES_DONNEES / "colomb.db").is_file(), "l'autre dossier de données est conservé")
 
+    print(f"6. Dossier par défaut de l'installateur : {DEFAUT}", flush=True)
+    verifier(installer("6-installation-dossier-par-defaut.log") == 0, "installation sans /DIR : code de sortie 0")
+    entree = entree_installee()
+    verifier(entree is not None and Path(entree["InstallLocation"]) == DEFAUT, "installé dans le dossier par défaut")
+    verifier(racine(DEFAUT) == ELEMENTS_INSTALLES, "à la racine, exactement les éléments installés par Colomb")
+
+    print("6a. Désinstallation : un seul Colomb ouvert, sur un autre dossier de données que celui du désinstalleur ;"
+          " un fichier bloqué", flush=True)
+    verifier(lire_en_cours() is None, "rien dans colomb-en-cours.json du dossier de données du désinstalleur")
+    autre = lancer_autre_colomb(env, DEFAUT)
+    with open(DEFAUT / "python" / "python314.zip", "rb"):     # comme un antivirus : ni suppression ni déplacement
+        propre = desinstaller(DEFAUT, "6a-desinstallation-incomplete.log")
+    journal = lire_journal("6a-desinstallation-incomplete.log")
+    verifier_arrete_par_icone(autre, journal, "le seul Colomb ouvert (autre dossier de données)")
+    verifier(entree_installee() is None, "entrée « Applications installées » retirée")
+    verifier(list(releve(DEFAUT)) == ["python\\python314.zip"],
+             "il ne reste que le fichier bloqué (aucun fichier retenu par Colomb)")
+    incomplete = "Désinstallation incomplète : des fichiers du programme restent dans "
+    verifier(any(incomplete in ligne and ligne.endswith("(python)") for ligne in journal.splitlines())
+             and incomplete in propre and "entièrement supprimé" not in journal,
+             "désinstallation incomplète notée (journal d'Inno Setup et le sien)")
+
+    print("6b. Restes de Colomb et un fichier inconnu : réinstallation refusée", flush=True)
+    inconnu = DEFAUT / "Mes notes.txt"
+    inconnu.write_text("à garder\n", encoding="utf-8")
+    avant = releve(DEFAUT)
+    verifier(installer("6b-fichier-inconnu.log") != 0, "installation refusée (code de sortie non nul)")
+    journal = lire_journal("6b-fichier-inconnu.log")
+    verifier("Dossier refusé" in journal and "restes de Colomb : accepté" not in journal, "refus noté")
+    verifier(releve(DEFAUT) == avant and entree_installee() is None, "rien touché dans le dossier, rien installé")
+    inconnu.unlink()
+
+    print("6c. Restes de Colomb seulement : réinstallation acceptée", flush=True)
+    verifier(installer("6c-reinstallation.log") == 0, "code de sortie 0")
+    journal = lire_journal("6c-reinstallation.log")
+    verifier("Dossier par défaut avec seulement des restes de Colomb : accepté" in journal, "restes reconnus")
+    entree = entree_installee()
+    verifier(entree is not None and Path(entree["InstallLocation"]) == DEFAUT and entree["DisplayVersion"] == version
+             and racine(DEFAUT) == ELEMENTS_INSTALLES, f"Colomb {version} réinstallé dans le dossier par défaut")
+    reinstalle = subprocess.Popen([str(DEFAUT / "python" / "pythonw.exe"), str(DEFAUT / "backend" / "colomb_bureau.py"),
+                                   "--sans-navigateur"], cwd=DEFAUT, env=env)
+    en_cours = attendre_colomb()
+    verifier(en_cours["pid"] == reinstalle.pid and api(port, "GET", "/health")[1]["version"] == version
+             and len(api(port, "GET", "/api/pigeons/")[1]) == 1, "Colomb réinstallé fonctionne, données intactes")
+    verifier(api(port, "POST", "/api/bureau/quitter")[0] == 202 and attendre_fin(reinstalle.pid), "fermé par « Quitter »")
+
+    print("6d. Désinstallation sans /LOG : son propre journal", flush=True)
+    propre = desinstaller(DEFAUT)
+    verifier(not os.path.lexists(DEFAUT) and entree_installee() is None, "dossier supprimé en entier, entrée retirée")
+    verifier("Désinstallation de Colomb" in propre and "Dossier du programme entièrement supprimé" in propre,
+             "noté dans son propre journal")
+
+    print("6e. Dossier par défaut qui est une jonction : refusé", flush=True)
+    (CIBLE_JONCTION / "python").mkdir(parents=True)
+    (CIBLE_JONCTION / "python" / "python314.zip").write_text("cible de la jonction\n", encoding="utf-8")
+    DEFAUT.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(DEFAUT), str(CIBLE_JONCTION)], check=True, capture_output=True)
+    try:
+        verifier(DEFAUT.is_junction(), "jonction créée vers un dossier d'essai")
+        avant = releve(CIBLE_JONCTION)
+        verifier(installer("6e-jonction.log") != 0, "installation refusée (code de sortie non nul)")
+        verifier("c'est un lien ou une jonction" in lire_journal("6e-jonction.log"), "refus noté : lien ou jonction")
+        verifier(releve(CIBLE_JONCTION) == avant and entree_installee() is None, "cible intacte, rien installé")
+    finally:
+        if DEFAUT.is_junction():
+            os.rmdir(DEFAUT)                                # la jonction seulement, pas sa cible
+
+    print("7. Dossier choisi ailleurs, avec des restes de Colomb : refusé (règle inchangée)", flush=True)
+    (PROGRAMME / "python").mkdir(parents=True)
+    (PROGRAMME / "python" / "python314.zip").write_text("reste\n", encoding="utf-8")
+    avant = releve(PROGRAMME)
+    verifier(installer("7-restes-ailleurs.log", f"/DIR={PROGRAMME}") != 0, "installation refusée (code de sortie non nul)")
+    verifier("Dossier refusé" in lire_journal("7-restes-ailleurs.log") and releve(PROGRAMME) == avant
+             and entree_installee() is None, "refus noté, rien touché, rien installé")
+
 
 def nettoyer_processus() -> None:
-    """Seulement nos Colomb d'essai : un pythonw.exe du dossier d'essai."""
+    """Seulement nos Colomb d'essai : un pythonw.exe du dossier d'essai ou du
+    dossier par défaut (absent avant l'essai), ouvert sur un dossier d'essai."""
     for dossier in (DONNEES, AUTRES_DONNEES):
         pid = (lire_en_cours(dossier) or {}).get("pid")
-        if processus_vivant(pid) and a_l_interieur(Path(programme_du_processus(pid) or "C:/"), ESSAIS):
+        programme = Path(programme_du_processus(pid) or "C:/") if processus_vivant(pid) else None
+        if programme and (a_l_interieur(programme, ESSAIS) or a_l_interieur(programme, DEFAUT)):
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
 
 
@@ -522,11 +635,18 @@ def main(argv=None) -> int:
                 shutil.copyfile(dossier / "journaux" / "colomb.log", JOURNAUX / nom)
         (JOURNAUX / "journal-propre-du-desinstalleur.txt").write_text(
             lire_suite(JOURNAL_DESINSTALLATION, debut_journal), encoding="utf-8")   # cet essai seulement
-        if entree_installee() is not None and (PROGRAMME / "unins000.exe").is_file():
+        entree = entree_installee()
+        lieu = Path(entree["InstallLocation"]) if entree else None
+        if lieu in (PROGRAMME, DEFAUT) and (lieu / "unins000.exe").is_file():
             print("Nettoyage : désinstallation de l'installation d'essai", flush=True)
-            subprocess.run([str(PROGRAMME / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+            subprocess.run([str(lieu / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
                            env=env, timeout=300)
             time.sleep(10)
+        # Dossier par défaut : absent avant l'essai (vérifié), donc créé par lui.
+        if DEFAUT.is_junction():
+            os.rmdir(DEFAUT)                                # la jonction seulement
+        elif DEFAUT.is_dir():
+            shutil.rmtree(DEFAUT, ignore_errors=True)
         noyau.CloseHandle(verrou)
         apres = instantane(reel)
         if apres == avant:

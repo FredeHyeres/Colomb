@@ -16,8 +16,9 @@
 ;   lancé depuis le dossier du programme, par la fenêtre de son icône ; de
 ;   force après 30 s s'il vient du programme ; relancé après une mise à jour ;
 ; - anciens fichiers du programme supprimés avant la copie (aucun module périmé) ;
-; - la désinstallation garde toujours son journal (Colomb arrêtés, fichiers
-;   restés) ;
+; - réinstallation possible dans le dossier par défaut après une désinstallation
+;   incomplète (restes de Colomb seulement) ; la désinstallation dit s'il reste
+;   des fichiers du programme, et garde toujours son journal ;
 ; - une version plus ancienne que celle installée est refusée.
 
 #ifndef Version
@@ -112,6 +113,9 @@ nl.DossierRefuse=Deze map bevat al andere bestanden. Kies een lege map, of de ma
 en.DonneesConservees=Colomb has been uninstalled. Your data (pigeons, photos, backups) is kept in:%n%1%n%nIf you reinstall Colomb, it will find it again. To delete it permanently, delete this folder.
 fr.DonneesConservees=Colomb a été désinstallé. Vos données (pigeons, photos, sauvegardes) sont conservées dans :%n%1%n%nSi vous réinstallez Colomb, il les retrouvera. Pour les supprimer définitivement, effacez ce dossier.
 nl.DonneesConservees=Colomb is verwijderd. Uw gegevens (duiven, foto's, back-ups) blijven bewaard in:%n%1%n%nAls u Colomb opnieuw installeert, vindt het ze terug. Om ze definitief te verwijderen, wist u deze map.
+en.DesinstallationIncomplete=Colomb has been uninstalled, but some program files could not be deleted (another program, an antivirus for example, may have been using them):%n%1%n%nYou can delete this program folder later, for example after restarting the computer.%n%nYour data (pigeons, photos, backups) is kept in:%n%2
+fr.DesinstallationIncomplete=Colomb a été désinstallé, mais des fichiers du programme n'ont pas pu être supprimés (un autre programme, un antivirus par exemple, les utilisait peut-être) :%n%1%n%nVous pourrez effacer ce dossier du programme plus tard, par exemple après avoir redémarré l'ordinateur.%n%nVos données (pigeons, photos, sauvegardes) sont conservées dans :%n%2
+nl.DesinstallationIncomplete=Colomb is verwijderd, maar sommige programmabestanden konden niet worden gewist (een ander programma, bijvoorbeeld een antivirusprogramma, gebruikte ze misschien):%n%1%n%nU kunt deze programmamap later wissen, bijvoorbeeld nadat u de computer opnieuw hebt opgestart.%n%nUw gegevens (duiven, foto's, back-ups) blijven bewaard in:%n%2
 
 [Tasks]
 ; Coché par défaut.
@@ -196,29 +200,90 @@ begin
     Result := ExpandConstant('{localappdata}\Colomb');
 end;
 
-// Le dossier choisi est vide, absent, ou contient déjà Colomb : rien d'autre
-// ne peut y être supprimé par [InstallDelete] ou [UninstallDelete].
+// Dossier proposé par l'installateur.
+function DossierParDefaut(const Dossier: String): Boolean;
+begin
+  Result := Lowercase(RemoveBackslashUnlessRoot(Dossier)) = Lowercase(ExpandConstant('{autopf}\Colomb'));
+end;
+
+// Lien symbolique ou jonction (point d'analyse) : le chemin mène ailleurs.
+// True aussi s'il ne peut pas être examiné.
+function EstLien(const Chemin: String): Boolean;
+var
+  Recherche: TFindRec;
+begin
+  Result := True;
+  if FindFirst(RemoveBackslashUnlessRoot(Chemin), Recherche) then
+  begin
+    Result := (Recherche.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0;
+    FindClose(Recherche);
+  end;
+end;
+
+// Élément que l'installation de Colomb met à la racine de son dossier
+// ([Files], langue-installation.txt, désinstalleur) : python, backend,
+// frontend, LICENCES, LICENSE, langue-installation.txt, unins000.*. Jamais un
+// lien ou une jonction.
+function ElementDeColomb(const Recherche: TFindRec): Boolean;
+var
+  Nom: String;
+begin
+  Nom := Lowercase(Recherche.Name);
+  if (Recherche.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+    Result := False
+  else if (Recherche.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+    Result := (Nom = 'python') or (Nom = 'backend') or (Nom = 'frontend') or (Nom = 'licences')
+  else
+    Result := (Nom = 'license') or (Nom = 'langue-installation.txt') or (Copy(Nom, 1, 9) = 'unins000.');
+end;
+
+// Le dossier choisi peut recevoir Colomb, car rien d'autre que Colomb ne peut
+// y être supprimé par [InstallDelete] ou [UninstallDelete] : il est absent ou
+// vide, ou il contient Colomb, ou, seulement pour le dossier par défaut, il ne
+// contient que des restes de Colomb (désinstallation incomplète : fichiers
+// bloqués par un antivirus, arrêt brutal). Un seul autre élément : refusé.
+// Le dossier par défaut est refusé s'il est un lien ou une jonction : il
+// mènerait ailleurs, et une jonction que Windows interdit de traverser
+// (RedirectionGuard) paraîtrait vide. Ailleurs, la règle reste celle d'avant :
+// vide, ou contient Colomb.
 function DossierAccepte(const Dossier: String): Boolean;
 var
   Recherche: TFindRec;
-  Autre: Boolean;
+  Restes, Autre, DesRestes: Boolean;
 begin
   Result := True;
-  if (not DirExists(Dossier)) or FileExists(AddBackslash(Dossier) + 'backend\colomb_bureau.py') then
+  if not DirExists(Dossier) then
+    Exit;
+  Restes := DossierParDefaut(Dossier);
+  if Restes and EstLien(Dossier) then
+  begin
+    Noter('Dossier par défaut refusé : c''est un lien ou une jonction (' + Dossier + ')');
+    Result := False;
+    Exit;
+  end;
+  if FileExists(AddBackslash(Dossier) + 'backend\colomb_bureau.py') then
     Exit;
   Autre := False;
+  DesRestes := False;
   if FindFirst(AddBackslash(Dossier) + '*', Recherche) then
   begin
     try
       repeat
         if (Recherche.Name <> '.') and (Recherche.Name <> '..') then
-          Autre := True;
+        begin
+          if Restes and ElementDeColomb(Recherche) then
+            DesRestes := True
+          else
+            Autre := True;
+        end;
       until Autre or not FindNext(Recherche);
     finally
       FindClose(Recherche);
     end;
   end;
   Result := not Autre;
+  if Result and DesRestes then
+    Noter('Dossier par défaut avec seulement des restes de Colomb : accepté (' + Dossier + ')');
 end;
 
 // Nombre entier d'un JSON simple : "cle": 123
@@ -549,9 +614,12 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  // Appelée aussi en installation silencieuse : la boîte ne doit pas la
+  // bloquer (/SUPPRESSMSGBOXES), et le refus est noté.
   if (CurPageID = wpSelectDir) and not DossierAccepte(WizardDirValue) then
   begin
-    MsgBox(CustomMessage('DossierRefuse'), mbError, MB_OK);
+    Noter('Dossier refusé : ' + WizardDirValue);
+    SuppressibleMsgBox(CustomMessage('DossierRefuse'), mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;
@@ -638,6 +706,12 @@ begin
     else
       Noter('Dossier du programme entièrement supprimé');
     if not UninstallSilent then
-      MsgBox(FmtMessage(CustomMessage('DonneesConservees'), [DossierDonnees]), mbInformation, MB_OK);
+    begin
+      if Restes <> '' then
+        MsgBox(FmtMessage(CustomMessage('DesinstallationIncomplete'), [ExpandConstant('{app}'), DossierDonnees]),
+               mbError, MB_OK)
+      else
+        MsgBox(FmtMessage(CustomMessage('DonneesConservees'), [DossierDonnees]), mbInformation, MB_OK);
+    end;
   end;
 end;

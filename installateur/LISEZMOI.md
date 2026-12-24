@@ -145,11 +145,21 @@ celle de `backend\VERSION`.
 - **Désinstallation** : arrête Colomb de la même façon, retire le programme,
   les raccourcis et l'entrée d'« Applications installées ». **Les données sont
   toujours conservées** : ni l'installateur ni le désinstalleur n'ont de code
-  qui les supprime.
+  qui les supprime. Si des fichiers du programme n'ont pas pu être supprimés
+  (bloqués par un antivirus, par exemple), le message final le dit et donne
+  le dossier, au lieu d'annoncer seulement que Colomb est désinstallé.
 - **Journal de la désinstallation** : celui d'Inno Setup quand elle est lancée
   depuis « Applications installées » (`UninstallLogging`), et toujours le sien,
   complété à chaque désinstallation : `%TEMP%\Colomb - journal de
   désinstallation.txt` (Colomb trouvés et arrêtés, fichiers restés).
+- **Dossier d'installation** : vide, absent, ou celui où Colomb est déjà
+  installé ; sinon refusé, pour que les suppressions de l'installateur ne
+  touchent jamais à d'autres fichiers. Une exception, pour réinstaller après
+  une désinstallation incomplète : le dossier par défaut
+  (`%LOCALAPPDATA%\Programs\Colomb`) est accepté s'il ne contient que des
+  restes de Colomb (`python`, `backend`, `frontend`, `LICENCES`, `LICENSE`,
+  `langue-installation.txt`, `unins000.*`) ; un seul autre élément, ou un
+  dossier qui est un lien ou une jonction, et il est refusé.
 - L'identifiant `AppId` de `colomb.iss` ne doit jamais changer : c'est lui qui
   fait d'une nouvelle installation une mise à jour.
 
@@ -166,8 +176,14 @@ néerlandais, Colomb qui ne répond pas (arrêt forcé ou laissé tel quel),
 premier lancement, refus d'une version plus ancienne, mise à jour
 Colomb ouvert, désinstallation Colomb ouvert (avec, chaque fois, un autre
 Colomb du programme ouvert sur un autre dossier de données), mise à jour
-avec un seul Colomb ouvert que `colomb-en-cours.json` ne désigne plus. Il
-refuse de démarrer si votre Colomb est ouvert ou déjà installé, ne lance
+avec un seul Colomb ouvert que `colomb-en-cours.json` ne désigne plus. Puis,
+dans le dossier par défaut : désinstallation avec un seul Colomb ouvert sur
+un autre dossier de données et un fichier bloqué (désinstallation
+incomplète), réinstallation refusée s'il reste un fichier inconnu, acceptée
+avec les seuls restes de Colomb, dossier par défaut en jonction refusé ; et
+un dossier choisi ailleurs avec des restes, refusé. Il refuse de démarrer si
+votre Colomb est ouvert ou déjà installé, ou si le dossier par défaut existe
+(il ne tourne donc que sur une machine neuve, comme chez GitHub), ne lance
 jamais les raccourcis, relève chaque fichier de `%LOCALAPPDATA%\Colomb\`
 avant l'essai (sans rien y écrire) et échoue si un seul a changé après.
 
