@@ -197,7 +197,10 @@ et à chaque envoi sur `main` :
    `backend/dockerfile`, PostgreSQL 16 jetable (mot de passe tiré au hasard,
    masqué), toute la suite dans l'image ;
 2. **Suite du mode bureau** (Windows) : `.venv` comme dans le README,
-   toute la suite ;
+   toute la suite ; Inno Setup y est installé pour le test qui compile un
+   mini-installateur (`DossierAccepte` sur des dossiers et jonctions d'essai),
+   qui échoue au lieu d'être sauté si Inno Setup manque
+   (`COLOMB_ISCC_OBLIGATOIRE=1`) ;
 3. **Installateur** (Windows) : `construire.py --identique-au-depot
    --installateur --essai`, puis `essayer_installateur.py` sur la machine
    neuve de GitHub (aucune donnée de Colomb n'y existe).

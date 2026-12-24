@@ -106,6 +106,8 @@ jobs:
           ref: ${{ env.COMMIT }}
           persist-credentials: false
       - uses: ./.github/actions/outils-windows
+        with:
+          inno-setup: "true"   # pour le test qui compile un mini-installateur
       - name: Environnement .venv (comme le README)
         run: |
           & $env:PYTHON_COLOMB -m venv .venv
@@ -116,6 +118,9 @@ jobs:
         run: ..\.venv\Scripts\python -m pytest -q -p no:cacheprovider
         env:
           PYTHONIOENCODING: utf-8
+          # Inno Setup est installé ci-dessus : le test du mini-installateur
+          # doit tourner, il échoue au lieu d'être sauté.
+          COLOMB_ISCC_OBLIGATOIRE: "1"
 
   installateur:
     name: Installateur (construction, Python embarqué, essai)

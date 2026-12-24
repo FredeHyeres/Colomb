@@ -109,6 +109,17 @@ def test_installateurs_d_essai_reconnaissables_et_gardes_7_jours():
     assert workflow["env"]["COMMIT"] == "${{ github.event.pull_request.head.sha || github.sha }}"
 
 
+def test_mini_installateur_essaye_dans_la_suite_du_mode_bureau():
+    """Le test qui compile un mini-installateur (test_installateur.py) n'est
+    pas sauté chez GitHub : Inno Setup installé, et son absence est une erreur."""
+    tache = lire(WORKFLOW)["jobs"]["bureau"]
+    outils = next(e for e in tache["steps"] if e.get("uses") == "./.github/actions/outils-windows")
+    assert outils["with"]["inno-setup"] == "true"
+    suite = next(e for e in tache["steps"] if "pytest" in e.get("run", ""))
+    assert suite["env"]["COLOMB_ISCC_OBLIGATOIRE"] == "1"
+    assert "COLOMB_ISCC_OBLIGATOIRE" in (BACKEND / "tests" / "test_installateur.py").read_text(encoding="utf-8")
+
+
 def test_outils_meme_version_que_la_construction():
     import importlib.util
     spec = importlib.util.spec_from_file_location("construire", DEPOT / "installateur" / "construire.py")

@@ -422,12 +422,17 @@ def test_dossier_accepte_par_un_mini_installateur(tmp_path):
     """DossierAccepte de colomb.iss, compilé seul dans un mini-installateur qui
     n'installe rien (le dossier par défaut lui est donné en paramètre), sur
     des dossiers d'essai. Windows et Inno Setup (comme construire.py le
-    trouve) seulement."""
+    trouve) seulement ; chez GitHub, dans la suite du mode bureau, qui
+    installe Inno Setup (COLOMB_ISCC_OBLIGATOIRE)."""
     import os
     import subprocess
     import sys
     iscc = Path(os.environ.get("COLOMB_ISCC") or charger_construire().INNO_SETUP)
     if sys.platform != "win32" or not iscc.is_file():
+        # Suite du mode bureau chez GitHub : Inno Setup y est installé, le
+        # test ne doit pas être sauté sans qu'on le voie.
+        if os.environ.get("COLOMB_ISCC_OBLIGATOIRE") == "1":
+            pytest.fail(f"Inno Setup introuvable ({iscc}), alors que COLOMB_ISCC_OBLIGATOIRE=1")
         pytest.skip(f"Windows et Inno Setup ({iscc}) nécessaires")
     iss = (INSTALLATEUR / "colomb.iss").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
     code = iss[iss.index("\n[Code]\n") + 8:]
