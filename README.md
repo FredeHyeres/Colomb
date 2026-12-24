@@ -311,7 +311,7 @@ free pigeon racing app · pigeon pedigree tracker
 
 **Tourneur Fred**
 - GitHub : [@FredeHyeres](https://github.com/FredeHyeres)
-- Email : [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
+- Email : [contact@colombier-et-basse-cour.fr](mailto:contact@colombier-et-basse-cour.fr)
 
 ---
 

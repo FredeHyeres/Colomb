@@ -3,7 +3,7 @@
 **Application de gestion d'élevage colombophile**
 Version 3.0 — Mai 2026
 
-**Développeur :** F. Tourneur — [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
+**Développeur :** F. Tourneur — [contact@colombier-et-basse-cour.fr](mailto:contact@colombier-et-basse-cour.fr)
 
 **Licence :** logiciel libre, GNU Affero General Public License version 3 ou ultérieure (AGPL-3.0-or-later).
 
@@ -646,7 +646,7 @@ Les exports PDF (fiche pigeon, pedigree) utilisent l'en-tête configurée dans *
 ## Mentions légales
 
 **Développeur :** F. Tourneur
-**Contact :** [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
+**Contact :** [contact@colombier-et-basse-cour.fr](mailto:contact@colombier-et-basse-cour.fr)
 
 **Licence :** Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU Affero General Public License publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure.
 Colomb est fourni sans aucune garantie. Texte complet : fichier `LICENSE` fourni avec Colomb, ou <https://www.gnu.org/licenses/agpl-3.0.html>.
