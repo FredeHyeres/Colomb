@@ -3,6 +3,8 @@ version.
 
 - aucune mesure d'audience ni traceur chargé sans l'accord du visiteur sur
   les pages de docs/ ;
+- page GitHub : bouton principal vers la dernière version publiée, installation
+  Windows avant Docker, aucune affirmation « seul logiciel » ;
 - aucun chemin d'un dossier personnel Windows dans la documentation : seuls
   celui des machines de GitHub (runneradmin) et l'exemple C:\\Users\\<nom>
   sont cités ;
@@ -45,3 +47,17 @@ def test_documentation_sans_chemin_personnel():
     for fichier in documentation():
         trouve = chemin.search(fichier.read_text(encoding="utf-8"))
         assert not trouve, f"{fichier.relative_to(RACINE)} : {trouve.group(0)}"
+
+
+@pytest.mark.skipif(not (DOCS / "index.html").is_file(), reason="docs/ absent (conteneur, dossier installé)")
+def test_page_github_windows_d_abord_et_sans_affirmation_inverifiable():
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    bouton = re.search(r'<a class="cta" href="([^"]+)"', page)
+    assert bouton and bouton.group(1) == "https://github.com/FredeHyeres/Colomb/releases/latest"
+    assert "https://github.com/FredeHyeres/Colomb/archive/refs/heads/main.zip" in page
+    # Installation : Windows avant Docker, dans les trois langues.
+    for windows, docker in (("Sous Windows", "Avec Docker"), ("Onder Windows", "Met Docker"),
+                            ("On Windows", "With Docker")):
+        assert page.index(windows) < page.index(docker)
+    # Plus de « seul logiciel » (impossible à prouver).
+    assert not re.search(r"seul logiciel|de enige gratis|the only free", page, re.IGNORECASE)
