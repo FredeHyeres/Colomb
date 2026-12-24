@@ -15,14 +15,14 @@
 | Frontend    | HTML / CSS / JS vanilla|
 | PDF         | Génération côté client |
 | Repo GitHub | https://github.com/FredeHyeres/Colomb |
-| Local       | `C:\Users\frede\Documents\Colombophilie` |
+| Local       | dossier où le dépôt est cloné |
 
 ---
 
 ## ?? Lancer le projet
 
 ```powershell
-cd C:\Users\frede\Documents\Colombophilie
+cd Colomb   # dossier où le dépôt est cloné
 docker compose up -d
 ```
 
@@ -30,7 +30,7 @@ docker compose up -d
 |------------|------------------------------|--------------------------|
 | Frontend   | http://localhost:8080        | —                        |
 | API Swagger| http://localhost:8001/docs   | —                        |
-| pgAdmin    | http://localhost:5052        | admin@colombo.fr / admin2024 |
+| pgAdmin    | http://localhost:5052        | `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` du fichier `.env` |
 
 **Ports** (cohabitation projet Mouches) : PostgreSQL `5434` · FastAPI `8001` · pgAdmin `5052` · Nginx `8080`
 
