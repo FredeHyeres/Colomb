@@ -229,8 +229,13 @@ FredeHyeres/Colomb`.
   l'extraction ; les machines Windows extraient sans conversion
   (`core.autocrlf false`) et `--identique-au-depot` refuse de construire si un
   seul fichier livré, testé ou comparé par empreinte diffère du dépôt.
-- Le dossier livré ne contient aucun chemin de la machine qui construit
-  (vérifié à chaque construction) : les `.pyc` enregistrent des chemins
-  relatifs (`backend\main.py`).
+- Aucun fichier écrit par la construction ne contient un chemin de la
+  machine qui construit (vérifié à chaque construction) : les `.pyc`
+  enregistrent des chemins relatifs (`backend\main.py`). Les fichiers repris
+  tels quels de paquets vérifiés (roues PyPI, archive de python.org) ne sont
+  pas concernés, à condition que leur contenu soit identique à leur empreinte
+  d'origine (RECORD du paquet, archive) : compilés ailleurs, ils peuvent
+  contenir le chemin de la machine qui les a fabriqués (pydantic-core,
+  compilé sur une machine de GitHub, contient `C:\Users\runneradmin\.cargo\…`).
 - Annulation automatique d'une exécution dépassée : seulement pour les pull
   requests, jamais pour `main` ni pour une étiquette.

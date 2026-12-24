@@ -47,6 +47,8 @@ relisent (README, manuels…), puis lance toute la suite avec le Python embarqu�
 Cette copie n'est jamais installée chez l'utilisateur.
 """
 import argparse
+import base64
+import csv
 import hashlib
 import json
 import os
@@ -296,28 +298,81 @@ def chemins_de_construction() -> list:
     return sorted(c for c in chemins if len(c) > 6)
 
 
-def fichiers_avec_chemin_de_construction(dossier: Path, chemins=None) -> list:
-    """Fichiers du dossier qui contiennent un de ces chemins (UTF-8 ou UTF-16,
-    sans tenir compte des majuscules)."""
-    motifs = []
-    for chemin in chemins if chemins is not None else chemins_de_construction():
-        motifs += [chemin.lower().encode("utf-8"), chemin.lower().encode("utf-16-le")]
+def fichiers_avec_chemin_de_construction(dossier: Path, chemins=None, exemptes=frozenset()) -> list:
+    """Fichiers du dossier (sauf ceux d'exemptes, chemins relatifs) qui
+    contiennent un de ces chemins (UTF-8 ou UTF-16, sans tenir compte des
+    majuscules), avec le chemin trouvé : « fichier : chemin »."""
+    chemins = chemins if chemins is not None else chemins_de_construction()
+    motifs = [(c, m) for c in chemins for m in (c.lower().encode("utf-8"), c.lower().encode("utf-16-le"))]
     trouves = []
     for fichier in sorted(Path(dossier).rglob("*")):
-        if fichier.is_file():
+        relatif = fichier.relative_to(dossier)
+        if fichier.is_file() and relatif not in exemptes:
             contenu = fichier.read_bytes().lower()
-            if any(m in contenu for m in motifs):
-                trouves.append(str(fichier.relative_to(dossier)))
+            for chemin, motif in motifs:
+                if motif in contenu:
+                    trouves.append(f"{relatif} : {chemin}")
+                    break
     return trouves
+
+
+def empreinte_record(contenu: bytes) -> str:
+    """Empreinte au format des fichiers RECORD des paquets Python (PEP 376)."""
+    return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(contenu).digest()).rstrip(b"=").decode("ascii")
+
+
+def fichiers_d_origine(dossier: Path, archive_python=None) -> tuple:
+    """Fichiers repris tels quels d'un paquet vérifié par empreinte, et dont
+    le contenu le prouve encore :
+    - fichier d'un paquet Python identique à l'empreinte de son RECORD (liste
+      tirée de la roue, elle-même vérifiée par --require-hashes) ; les
+      métadonnées .dist-info, en partie écrites par pip, n'en font pas partie ;
+    - fichier du Python embarquable identique à celui de l'archive de
+      python.org (vérifiée par empreinte) ; python314._pth, réécrit, n'en fait
+      pas partie.
+    Ces fichiers ont été compilés ailleurs (PyPI, python.org) et peuvent
+    contenir les chemins de la machine qui les a fabriqués : ils ne disent rien
+    de la nôtre. Tout ce que la construction écrit (.pyc, ._pth, LICENCES,
+    code de Colomb…) reste contrôlé.
+    Renvoie (chemins relatifs au dossier, problèmes) : un fichier de paquet qui
+    ne correspond plus à son RECORD est un problème."""
+    dossier = Path(dossier)
+    origine, problemes = set(), []
+    site_packages = dossier / "python" / "Lib" / "site-packages"
+    for record in sorted(site_packages.glob("*.dist-info/RECORD")):
+        for ligne in csv.reader(record.read_text(encoding="utf-8").splitlines()):
+            if len(ligne) < 2 or not ligne[1].startswith("sha256=") or ligne[0].split("/")[0].endswith(".dist-info"):
+                continue
+            fichier = site_packages / ligne[0]
+            if not fichier.is_file():
+                continue                                  # lanceurs .exe retirés (bin\)
+            relatif = fichier.resolve().relative_to(dossier.resolve())
+            if empreinte_record(fichier.read_bytes()) == ligne[1]:
+                origine.add(relatif)
+            else:
+                problemes.append(f"{relatif} : différent de l'empreinte de {record.parent.name}/RECORD")
+    archive = Path(archive_python) if archive_python else TELECHARGEMENTS / PYTHON_ZIP
+    with zipfile.ZipFile(archive) as zip_:
+        for membre in zip_.infolist():
+            fichier = dossier / "python" / membre.filename
+            if not membre.is_dir() and fichier.is_file() and fichier.read_bytes() == zip_.read(membre):
+                origine.add(fichier.relative_to(dossier))
+    return origine, problemes
 
 
 def verifier_chemins(dossier: Path) -> None:
     etape("Vérification : aucun chemin de la machine de construction dans le dossier")
-    trouves = fichiers_avec_chemin_de_construction(dossier)
+    origine, problemes = fichiers_d_origine(dossier)
+    if problemes:
+        raise SystemExit("Fichiers de paquets modifiés depuis leur installation :\n  " + "\n  ".join(problemes))
+    trouves = fichiers_avec_chemin_de_construction(dossier, exemptes=origine)
     if trouves:
         raise SystemExit("Fichiers qui contiennent un chemin de cette machine (" + ", ".join(chemins_de_construction())
                          + ") :\n  " + "\n  ".join(trouves[:20]) + ("\n  …" if len(trouves) > 20 else ""))
-    etape("  aucun : ni le dossier du dépôt, ni le dossier personnel, ni le dossier temporaire")
+    ecrits = sum(1 for f in Path(dossier).rglob("*") if f.is_file()) - len(origine)
+    etape(f"  aucun dans les {ecrits} fichiers écrits par la construction (dépôt, dossier personnel, dossier "
+          f"temporaire) ; {len(origine)} fichiers repris tels quels de paquets vérifiés (python.org, PyPI), "
+          "contenu identique à leur empreinte d'origine")
 
 
 # Fichiers du dépôt qui servent à construire, à tester ou sont livrés : ils

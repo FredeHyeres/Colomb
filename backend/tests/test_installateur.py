@@ -236,9 +236,49 @@ def test_aucun_chemin_de_la_machine_de_construction(tmp_path):
     (tmp_path / "a" / "b" / "utf8.pyc").write_bytes(b"\xe3" + chemin.upper().encode() + b"\\main.py")
     (tmp_path / "utf16.dll").write_bytes(b"MZ" + (chemin + "\\x").encode("utf-16-le"))
     assert construire.fichiers_avec_chemin_de_construction(tmp_path, [chemin]) == [
-        str(Path("a", "b", "utf8.pyc")), "utf16.dll"]
+        f"{Path('a', 'b', 'utf8.pyc')} : {chemin}", f"utf16.dll : {chemin}"]
     assert str(construire.DEPOT) in construire.chemins_de_construction()
     assert str(Path.home()) in construire.chemins_de_construction()
+
+
+def test_seuls_les_fichiers_repris_tels_quels_echappent_au_controle_des_chemins(tmp_path):
+    """Un fichier d'un paquet vérifié (roue PyPI, archive de python.org) peut
+    contenir le chemin de la machine qui l'a compilé (pydantic-core est compilé
+    sur une machine de GitHub, comme Colomb) : il n'échappe au contrôle que si
+    son contenu est identique à son empreinte d'origine. Ce que la
+    construction écrit (.pyc, ._pth…) est toujours contrôlé, et un fichier de
+    paquet modifié fait échouer la construction."""
+    import zipfile
+    construire = charger_construire()
+    chemin = r"C:\Users\runneradmin"
+    binaire = b"MZ " + chemin.encode() + rb"\.cargo\registry\src\regex"
+    dossier = tmp_path / "Colomb"
+    site = dossier / "python" / "Lib" / "site-packages"
+    (site / "paquet" / "__pycache__").mkdir(parents=True)
+    (site / "paquet" / "_rapide.pyd").write_bytes(binaire)
+    (site / "paquet" / "__pycache__" / "a.cpython-314.pyc").write_bytes(chemin.encode() + b"\\a.py")
+    (site / "paquet-1.0.dist-info").mkdir()
+    (site / "paquet-1.0.dist-info" / "RECORD").write_text(
+        f"paquet/_rapide.pyd,{construire.empreinte_record(binaire)},{len(binaire)}\n"
+        "paquet-1.0.dist-info/RECORD,,\n", encoding="utf-8")
+    archive = tmp_path / "python.zip"
+    with zipfile.ZipFile(archive, "w") as zip_:
+        zip_.writestr("python314.dll", binaire)
+        zip_.writestr("python314._pth", "python314.zip\n.\n")
+    (dossier / "python" / "python314.dll").write_bytes(binaire)
+    (dossier / "python" / "python314._pth").write_text(chemin + "\n", encoding="utf-8")   # réécrit
+
+    origine, problemes = construire.fichiers_d_origine(dossier, archive)
+    assert problemes == []
+    assert origine == {Path("python/Lib/site-packages/paquet/_rapide.pyd"), Path("python/python314.dll")}
+    trouves = construire.fichiers_avec_chemin_de_construction(dossier, [chemin], exemptes=origine)
+    assert trouves == [f"{Path('python/Lib/site-packages/paquet/__pycache__/a.cpython-314.pyc')} : {chemin}",
+                       f"{Path('python/python314._pth')} : {chemin}"]
+    # Fichier de paquet modifié après son installation : problème, plus d'exemption.
+    (site / "paquet" / "_rapide.pyd").write_bytes(binaire + b" modifie")
+    origine, problemes = construire.fichiers_d_origine(dossier, archive)
+    assert Path("python/Lib/site-packages/paquet/_rapide.pyd") not in origine
+    assert len(problemes) == 1 and "paquet-1.0.dist-info/RECORD" in problemes[0]
 
 
 def test_fichiers_identiques_au_depot_fins_de_ligne_comprises(tmp_path):
