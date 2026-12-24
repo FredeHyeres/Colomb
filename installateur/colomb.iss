@@ -11,8 +11,10 @@
 ; - les données (%LOCALAPPDATA%\Colomb, ou COLOMB_DATA_DIR comme pour Colomb)
 ;   ne sont jamais écrites ni supprimées, ni par l'installation, ni par la
 ;   mise à jour, ni par la désinstallation ;
-; - Colomb ouvert : arrêté par son adresse « Quitter » (colomb-en-cours.json),
-;   puis relancé après une mise à jour ;
+; - Colomb ouvert : arrêté par « Quitter Colomb », par son adresse
+;   (colomb-en-cours.json du dossier de données) ou, pour tout autre Colomb
+;   lancé depuis le dossier du programme, par la fenêtre de son icône ; de
+;   force après 30 s s'il vient du programme ; relancé après une mise à jour ;
 ; - anciens fichiers du programme supprimés avant la copie (aucun module périmé) ;
 ; - une version plus ancienne que celle installée est refusée.
 
@@ -144,6 +146,11 @@ Type: dirifempty; Name: "{app}"
 [Code]
 const
   FICHIER_EN_COURS = 'colomb-en-cours.json';
+  // Fenêtre cachée de l'icône de Colomb (zone_notification.py) : la commande
+  // ID_QUITTER y fait « Quitter Colomb », comme le menu de l'icône.
+  ICONE_CLASSE = 'ColombZoneNotification';
+  ICONE_WM_COMMAND = $0111;
+  ICONE_ID_QUITTER = 1003;
 
 var
   ColombEtaitOuvert: Boolean;
@@ -253,6 +260,68 @@ begin
   end;
 end;
 
+function FindWindowEx(Parent, Apres: HWND; Classe: String; Titre: NativeUInt): HWND;
+  external 'FindWindowExW@user32.dll stdcall';
+function GetWindowThreadProcessId(Fenetre: HWND; var Pid: Integer): DWORD;
+  external 'GetWindowThreadProcessId@user32.dll stdcall';
+
+// Processus Python lancés depuis le dossier du programme, sauf Sauf : un
+// Colomb ouvert sur un autre dossier de données, un Colomb qui démarre encore
+// (colomb-en-cours.json n'est écrit qu'une fois Colomb prêt)… Tous bloquent
+// des fichiers du programme.
+function ProcessusDuProgramme(const Dossier: String; Sauf: Integer): TArrayOfInteger;
+var
+  Wmi, Resultats, Processus: Variant;
+  I, N, Pid: Integer;
+  Programme: String;
+begin
+  SetArrayLength(Result, 0);
+  try
+    Wmi := CreateOleObject('WbemScripting.SWbemLocator');
+    Wmi := Wmi.ConnectServer('.', 'root\CIMV2');
+    Resultats := Wmi.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process '
+                               + 'WHERE Name = ''pythonw.exe'' OR Name = ''python.exe''');
+    for I := 0 to Resultats.Count - 1 do
+    begin
+      Processus := Resultats.ItemIndex(I);
+      if VarIsNull(Processus.ExecutablePath) then
+        continue;
+      Programme := Processus.ExecutablePath;
+      Pid := Processus.ProcessId;
+      if (Pid <> Sauf) and (Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) = 1) then
+      begin
+        N := GetArrayLength(Result);
+        SetArrayLength(Result, N + 1);
+        Result[N] := Pid;
+      end;
+    end;
+  except
+    Log('Colomb : liste des processus indisponible : ' + GetExceptionMessage);
+  end;
+end;
+
+// « Quitter Colomb » par la fenêtre cachée de l'icône du processus, comme le
+// menu de l'icône. False si ce processus n'a pas (encore) cette fenêtre.
+function DemanderArretParFenetre(Pid: Integer): Boolean;
+var
+  Fenetre: HWND;
+  Proprietaire: Integer;
+begin
+  Result := False;
+  Fenetre := FindWindowEx(0, 0, ICONE_CLASSE, 0);
+  while Fenetre <> 0 do
+  begin
+    Proprietaire := 0;
+    GetWindowThreadProcessId(Fenetre, Proprietaire);
+    if Proprietaire = Pid then
+    begin
+      Result := PostMessage(Fenetre, ICONE_WM_COMMAND, ICONE_ID_QUITTER, 0);
+      Exit;
+    end;
+    Fenetre := FindWindowEx(0, Fenetre, ICONE_CLASSE, 0);
+  end;
+end;
+
 // « Quitter Colomb » par son adresse, comme le menu de Colomb.
 function DemanderArret(Port: Integer): Boolean;
 var
@@ -291,56 +360,113 @@ begin
   end;
 end;
 
-// Arrête le Colomb ouvert sur le dossier de données, s'il y en a un. Dossier :
-// celui du programme ; un Colomb qui ne s'arrête pas n'est forcé que s'il en
-// vient. Un processus d'ailleurs (Colomb lancé depuis un autre dossier, ou
-// numéro de processus repris par un autre programme après un arrêt brutal)
-// ne bloque aucun fichier du programme : il est laissé tel quel. Renvoie
-// False (et Message) seulement si un Colomb du programme reste ouvert.
+// « Quitter Colomb » par la fenêtre de son icône (dès qu'elle existe : un
+// Colomb qui démarre ne l'a pas encore), puis attente de la fin, 30 s en
+// tout. True si le processus s'est arrêté.
+function ArreterParFenetre(Pid: Integer): Boolean;
+var
+  I: Integer;
+  Demande: Boolean;
+  Programme: String;
+begin
+  Result := False;
+  Demande := False;
+  for I := 1 to 30 * 4 do
+  begin
+    if not ProcessusColomb(Pid, Programme) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    if (not Demande) and DemanderArretParFenetre(Pid) then
+    begin
+      Demande := True;
+      Log('Colomb : « Quitter Colomb » demandé par la fenêtre de son icône (processus ' + IntToStr(Pid) + ')');
+    end;
+    Sleep(250);
+  end;
+  if not Demande then
+    Log('Colomb : aucune fenêtre d''icône pour le processus ' + IntToStr(Pid));
+end;
+
+function ArreterDeForce(Pid: Integer): Boolean;
+begin
+  Log('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
+  TerminerProcessus(Pid);
+  Result := AttendreFin(Pid, 10);
+end;
+
+// Arrête Colomb avant de toucher aux fichiers du programme (Dossier) :
+// - le Colomb ouvert sur le dossier de données (colomb-en-cours.json), par son
+//   adresse ; un processus d'ailleurs (Colomb lancé depuis un autre dossier,
+//   ou numéro de processus repris par un autre programme après un arrêt
+//   brutal) ne bloque aucun fichier du programme : il est laissé tel quel ;
+// - puis tout autre Colomb lancé depuis le dossier du programme (ouvert sur un
+//   autre dossier de données, ou qui démarre encore), par la fenêtre de son
+//   icône.
+// Un Colomb du programme qui ne s'arrête pas en 30 s est forcé. Renvoie False
+// (et Message) seulement si un Colomb du programme reste ouvert.
 function ArreterColomb(const Dossier: String; Confirmer: Boolean; var Message: String): Boolean;
 var
   Texte: AnsiString;
-  Pid, Port: Integer;
+  Pid, Port, I: Integer;
   Programme: String;
+  Autres: TArrayOfInteger;
 begin
   Result := True;
   Message := '';
   ColombEtaitOuvert := False;
-  if not LoadStringFromFile(AddBackslash(DossierDonnees) + FICHIER_EN_COURS, Texte) then
-    Exit;
-  Pid := NombreJson(Texte, 'pid');
-  Port := NombreJson(Texte, 'port');
-  if not ProcessusColomb(Pid, Programme) then
+  Pid := 0;
+  Port := 0;
+  if LoadStringFromFile(AddBackslash(DossierDonnees) + FICHIER_EN_COURS, Texte) then
   begin
-    Log('Colomb n''est pas ouvert (' + FICHIER_EN_COURS + ' périmé)');
-    Exit;
+    Pid := NombreJson(Texte, 'pid');
+    Port := NombreJson(Texte, 'port');
+    if not ProcessusColomb(Pid, Programme) then
+    begin
+      Log('Colomb n''est pas ouvert sur le dossier de données (' + FICHIER_EN_COURS + ' périmé)');
+      Pid := 0;
+    end;
   end;
-  Log('Colomb ouvert : processus ' + IntToStr(Pid) + ', port ' + IntToStr(Port) + ', ' + Programme);
+  Autres := ProcessusDuProgramme(Dossier, Pid);
+  if (Pid = 0) and (GetArrayLength(Autres) = 0) then
+    Exit;
   if Confirmer and (SuppressibleMsgBox(CustomMessage('ColombOuvert'), mbConfirmation, MB_OKCANCEL, IDOK) <> IDOK) then
   begin
     Result := False;
     Message := CustomMessage('ColombResteOuvert');
     Exit;
   end;
-  ColombEtaitOuvert := True;
-  if (Port > 0) and DemanderArret(Port) and AttendreFin(Pid, 30) then
+  if Pid > 0 then
   begin
-    Log('Colomb s''est arrêté');
-    Exit;
+    Log('Colomb ouvert : processus ' + IntToStr(Pid) + ', port ' + IntToStr(Port) + ', ' + Programme);
+    ColombEtaitOuvert := True;
+    if (Port > 0) and DemanderArret(Port) and AttendreFin(Pid, 30) then
+      Log('Colomb s''est arrêté')
+    else if Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) <> 1 then
+    begin
+      Log('Processus ' + IntToStr(Pid) + ' hors du dossier du programme : laissé tel quel');
+      ColombEtaitOuvert := False;
+    end
+    else if not ArreterDeForce(Pid) then
+      Result := False;
   end;
-  if Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) <> 1 then
+  // De nouveau : un Colomb a pu démarrer entre-temps.
+  Autres := ProcessusDuProgramme(Dossier, Pid);
+  for I := 0 to GetArrayLength(Autres) - 1 do
   begin
-    Log('Processus ' + IntToStr(Pid) + ' hors du dossier du programme : laissé tel quel');
-    ColombEtaitOuvert := False;
-    Exit;
+    Log('Autre Colomb du programme ouvert : processus ' + IntToStr(Autres[I]));
+    ColombEtaitOuvert := True;
+    if ArreterParFenetre(Autres[I]) then
+      Log('Colomb s''est arrêté')
+    else if not ArreterDeForce(Autres[I]) then
+      Result := False;
   end;
-  Log('Colomb ne s''est pas arrêté : arrêt forcé du processus ' + IntToStr(Pid));
-  TerminerProcessus(Pid);
-  if AttendreFin(Pid, 10) then
-    Exit;
-  Result := False;
-  Message := CustomMessage('ColombNeSArretePas');
-  Log('Colomb est resté ouvert');
+  if not Result then
+  begin
+    Message := CustomMessage('ColombNeSArretePas');
+    Log('Colomb est resté ouvert');
+  end;
 end;
 
 function PartieVersion(var Reste: String): Integer;

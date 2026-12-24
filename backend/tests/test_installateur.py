@@ -336,6 +336,25 @@ def test_installateur_ne_supprime_que_le_programme():
     assert re.search(r"^PrivilegesRequired=lowest$", "\n".join(sections["setup"]), re.M)
 
 
+def test_installateur_quitte_tout_colomb_du_programme_par_son_icone():
+    """Un Colomb lancé depuis le dossier du programme, que colomb-en-cours.json
+    ne désigne pas (autre dossier de données, démarrage en cours), bloque des
+    fichiers du programme : l'installateur et le désinstalleur le cherchent
+    aussi, et lui envoient la commande « Quitter Colomb » de la fenêtre de son
+    icône (mêmes classe et commande que zone_notification.py)."""
+    import zone_notification
+    code = "\n".join(sections_iss()["code"])
+    assert f"ICONE_CLASSE = '{zone_notification.CLASSE}';" in code
+    assert f"ICONE_WM_COMMAND = ${zone_notification.WM_COMMAND:04X};" in code
+    assert f"ICONE_ID_QUITTER = {zone_notification.ID_QUITTER};" in code
+    arreter = code[code.index("function ArreterColomb"):]
+    arreter = arreter[:arreter.index("\nend;") + 5]
+    assert arreter.count("ProcessusDuProgramme(Dossier, Pid)") == 2       # avant la question, puis après
+    assert "ArreterParFenetre(Autres[I])" in arreter and "ArreterDeForce(Autres[I])" in arreter
+    # Seulement des processus du dossier du programme.
+    assert "Pos(Lowercase(AddBackslash(Dossier)), Lowercase(Programme)) = 1" in code
+
+
 def test_installateur_trois_langues_et_identifiant():
     sections = sections_iss()
     langues = [re.search(r'Name:\s*"(\w+)"', l)[1] for l in sections["languages"]]

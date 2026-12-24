@@ -133,10 +133,13 @@ celle de `backend\VERSION`.
 - **Raccourcis** : menu Démarrer, et bureau (coché par défaut) ; ils lancent
   `pythonw.exe` (pas de fenêtre noire), avec l'icône de Colomb.
 - **Mise à jour**, même Colomb ouvert : l'installateur lit
-  `colomb-en-cours.json` dans le dossier de données, demande à Colomb de se
-  fermer par son adresse « Quitter », attend 30 secondes, et ne force l'arrêt
-  que d'un Colomb lancé depuis le dossier du programme (un autre processus,
-  qui ne bloque aucun de ses fichiers, est laissé tel quel) ; il supprime les
+  `colomb-en-cours.json` dans le dossier de données et demande à ce Colomb de
+  se fermer par son adresse « Quitter ». Tout autre Colomb lancé depuis le
+  dossier du programme (ouvert sur un autre dossier de données, ou qui
+  démarre encore) reçoit la commande « Quitter Colomb » de la fenêtre cachée
+  de son icône. L'installateur attend 30 secondes, et ne force l'arrêt que
+  d'un Colomb lancé depuis le dossier du programme (un autre processus, qui
+  ne bloque aucun de ses fichiers, est laissé tel quel) ; il supprime les
   anciens fichiers du programme, copie les nouveaux et relance Colomb s'il
   était ouvert. Une version plus ancienne que celle installée est refusée.
 - **Désinstallation** : arrête Colomb de la même façon, retire le programme,
