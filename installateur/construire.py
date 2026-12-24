@@ -93,7 +93,7 @@ EXCLUS = ("backend/tests/", "backend/alembic/", "backend/uploads/", "backend/doc
           "backend/seed_nutrition_v2.py", "backend/verify_seed.py", "backend/check_structure.py",
           "backend/migrate_ingredient_nutrition.py", "backend/migrate_plan_days_to_text.py")
 # Fichiers du dépôt que relisent les tests (copie d'essai seulement).
-POUR_LES_TESTS = ("README.md", "MANUEL_UTILISATION.md", "MANUEL_UTILISATION.html", ".gitattributes",
+POUR_LES_TESTS = ("README.md", "MANUEL_UTILISATION.md", "MANUEL_UTILISATION.html", "fabriquer_manuel.py", ".gitattributes",
                   "docs/index.html", "docs/consanguinite/index.html")
 
 # Licences acceptées : permissives, compatibles avec la GNU AGPL v3 ; polices
