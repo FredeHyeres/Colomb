@@ -27,7 +27,7 @@ async function apiFetch(endpoint, options = {}) {
 
 /* ——— Instantané pris sans aucune séance sur 30 jours ———
    Rien à évaluer : ni indice, ni fatigue, ni alerte. Vaut aussi pour les
-   instantanés enregistrés avant la 4.1.0, où la fatigue était alors notée
+   instantanés enregistrés avant cette correction, où la fatigue était notée
    « élevée » faute de données. */
 function instantaneSansSeance(snap) {
   const f = snap && snap.features && typeof snap.features === 'object' ? snap.features : null;
