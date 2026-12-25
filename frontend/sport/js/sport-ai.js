@@ -66,9 +66,11 @@ async function loadAIRecommendations() {
     try {
       const reponse = await AIAPI.generateRecommendations(pigeonId);
       if (reponse && reponse.statut === 'donnees_insuffisantes') {
-        // Aucune séance sur 30 jours : rien n'a été enregistré, ni score ni conseil.
-        showToast(t('sport.ai.no_data.toast'), 'info');
-        loadAIForPigeon(pigeonId, { donneesInsuffisantes: true });
+        // Aucune séance, ou aucune note de récupération, sur 30 jours :
+        // rien n'a été enregistré, ni score ni conseil.
+        const sansRecuperation = reponse.motif === 'sans_recuperation';
+        showToast(t(sansRecuperation ? 'sport.ai.no_data.toast_no_recovery' : 'sport.ai.no_data.toast'), 'info');
+        loadAIForPigeon(pigeonId, { donneesInsuffisantes: reponse });
         return;
       }
       showToast(t('sport.ai.analysis_generated'), 'success');
@@ -107,7 +109,7 @@ async function loadAIForPigeon(pigeonId, options = {}) {
       : null;
 
     container.innerHTML = `
-      ${options.donneesInsuffisantes ? renderPasAssezDeDonnees() : ''}
+      ${options.donneesInsuffisantes ? renderPasAssezDeDonnees(options.donneesInsuffisantes) : ''}
       <!-- Section 1 : Recommandations actives -->
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
@@ -234,6 +236,7 @@ function renderRecommendations(recs, pigeonId, resolved, snapId = null, sansDonn
 
   return recs.map(r => {
     const s = recMap[r.recommendation] || { cls: 'info', icon: 'ℹ️', label: t('sport.ai.rec_types.info') };
+    const indicatif = badgeIndicatif(r, true) || { badge: '', texte: '' };
     return `
       <div class="alert-card ${s.cls}" style="margin-bottom:10px;">
         <span class="alert-icon">${s.icon}</span>
@@ -242,8 +245,10 @@ function renderRecommendations(recs, pigeonId, resolved, snapId = null, sansDonn
             <div>
               <div class="alert-title">
                 <span class="badge ${s.cls === 'critical' ? 'badge-danger' : s.cls === 'warning' ? 'badge-warning' : 'badge-info'}" style="margin-right:6px;">${s.label}</span>
+                ${indicatif.badge}
                 ${r.title || r.recommendation_type || t('sport.ai.rec_default_title')}
               </div>
+              ${indicatif.texte}
               <div class="alert-text" style="margin-top:4px;">${r.message || r.content || ''}</div>
               ${r.action ? `<div style="font-size:0.78rem;color:var(--text);font-weight:500;margin-top:4px;">→ ${r.action}</div>` : ''}
               <div style="font-size:0.72rem;color:var(--text-light);margin-top:6px;">
@@ -266,14 +271,17 @@ function renderRecommendations(recs, pigeonId, resolved, snapId = null, sansDonn
   }).join('');
 }
 
-/* ——— Pas assez de données : aucune séance sur 30 jours ——— */
-function renderPasAssezDeDonnees() {
+/* ——— Pas assez de données : aucune séance, ou aucune note de récupération, sur 30 jours ——— */
+function renderPasAssezDeDonnees(manque = {}) {
+  const texte = manque && manque.motif === 'sans_recuperation'
+    ? t('sport.ai.no_data.text_no_recovery', { count: manque.seances_30j })
+    : t('sport.ai.no_data.text');
   return `
     <div class="alert-card info" id="ai-pas-assez-de-donnees" style="margin-bottom:16px;">
       <span class="alert-icon">ℹ️</span>
       <div class="alert-content">
         <div class="alert-title">${t('sport.ai.no_data.title')}</div>
-        <div class="alert-text">${t('sport.ai.no_data.text')}</div>
+        <div class="alert-text">${texte}</div>
       </div>
     </div>`;
 }
@@ -286,9 +294,8 @@ function renderSnapshot(snap) {
   const f = (typeof snap.features === 'object' && snap.features) ? snap.features : {};
 
   const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };
-  const fatigueVal = typeof f.fatigue_risk === 'string'
-    ? (fatigueMap[f.fatigue_risk] ?? null)
-    : null;
+  const fatigue = risqueFatigue(f);   // null : inconnu, sans note de récupération sur 7 jours
+  const fatigueVal = fatigue ? fatigueMap[fatigue] : null;
 
   const indices = [
     { label: t('sport.ai.snapshot.indices.recovery'), color: '#2980B9', max: 10, val: f.recovery_avg_7d },
@@ -310,7 +317,7 @@ function renderSnapshot(snap) {
     </div>
     ${f.data_quality ? `
       <div style="margin-top:12px;padding:12px;background:var(--bg);border-radius:8px;font-size:0.82rem;color:var(--text-light);">
-        ${t('sport.ai.snapshot.data_quality', { quality: f.data_quality, load: f.training_load_30d ?? 0, trend: f.recovery_trend ?? '—', fatigue: f.fatigue_risk ?? '—' })}
+        ${t('sport.ai.snapshot.data_quality', { quality: f.data_quality, load: f.training_load_30d ?? 0, trend: f.recovery_trend ?? '—', fatigue: fatigue ?? '—' })}
       </div>` : ''}
   `;
 }

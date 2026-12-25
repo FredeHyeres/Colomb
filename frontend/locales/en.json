@@ -278,8 +278,7 @@
         "subtitle": "Ongoing recommendations for the loft",
         "no_pigeons_title": "No pigeons registered",
         "no_pigeons_text": "Add pigeons to see AI alerts.",
-        "none_title": "No active alert",
-        "none_text": "All pigeons are in good condition.",
+        "none_title": "No active advice",
         "default_title": "Recommendation",
         "more": "+ {count} more alerts",
         "load_error": "Unable to load AI alerts"
@@ -498,7 +497,8 @@
         "forme": "● In good shape: {count}",
         "surveillance": "● Monitoring: {count}",
         "repos": "● Resting: {count}",
-        "probleme": "● Problem: {count}"
+        "probleme": "● Problem: {count}",
+        "non_evalue": "● Not evaluated: {count}"
       },
       "alerts_title": "🚨 Pigeons to watch",
       "click_to_analyze": "Click to analyze condition",
@@ -515,7 +515,6 @@
       "alerts": {
         "healthy_title": "Colony in good health",
         "healthy_text": "No pigeon needs special attention.",
-        "no_snapshot": "No snapshot available — condition unknown",
         "high_fatigue": "High fatigue risk ({label})",
         "low_condition": "Very low condition ({value}/100)",
         "monitor": "Monitoring recommended"
@@ -645,7 +644,13 @@
       "no_data": {
         "title": "Not enough data",
         "text": "No training sessions in the last 30 days for this pigeon: Colomb cannot give any advice. Enter its sessions (Sessions page), then run the analysis again.",
-        "toast": "Not enough data: enter training sessions for this pigeon."
+        "toast": "Not enough data: enter training sessions for this pigeon.",
+        "text_no_recovery": { "one": "No recovery score for the session of the last 30 days: Colomb cannot give any advice. Record this pigeon's recovery at each session (Sessions page), then run the analysis again.", "other": "No recovery score for any of the {count} sessions of the last 30 days: Colomb cannot give any advice. Record this pigeon's recovery at each session (Sessions page), then run the analysis again." },
+        "toast_no_recovery": "Not enough data: record this pigeon's recovery for its sessions."
+      },
+      "indicatif": {
+        "badge": "Indicative",
+        "text": "Fewer than 3 sessions in 30 days: indicative result. At least 3 sessions are needed for reliable advice."
       },
       "active_recs": {
         "title": "⚠️ Active recommendations ({count})",

@@ -28,14 +28,55 @@ ELEVEUR_PROFILE = {
 }
 
 
-class DonneesInsuffisantes(Exception):
-    """Aucune séance d'entraînement sur les 30 derniers jours : Colomb ne peut
-    rien évaluer. Ni score, ni conseil, ni alerte : sans données, les scores
-    tomberaient à 0 et donneraient « réforme » et « Bilan vétérinaire urgent »."""
+# En dessous de ce nombre de séances sur 30 jours, le conseil n'est
+# qu'indicatif : le score est calculé de la même façon, mais il ne peut
+# conduire ni à « concours » ni à « réforme ».
+SEANCES_MIN_CONSEIL = 3
 
-    def __init__(self, seances_30j: int = 0):
-        super().__init__("Pas assez de données : aucune séance d'entraînement sur les 30 derniers jours.")
+# Nom, dans facteurs_explicatifs, du facteur qui porte le nombre de séances.
+FACTEUR_SEANCES = "Regularite entrainement"
+
+
+class DonneesInsuffisantes(Exception):
+    """Colomb ne peut rien évaluer : ni score, ni conseil, ni alerte.
+
+    motif « sans_seance » : aucune séance d'entraînement sur les 30 derniers
+    jours ; « sans_recuperation » : des séances, mais aucune avec une note de
+    récupération. Sans ces données, la récupération compterait pour 0 et le
+    conseil tomberait à « réforme » (« Bilan vétérinaire urgent »)."""
+
+    MESSAGES = {
+        "sans_seance": "Pas assez de données : aucune séance d'entraînement sur les 30 derniers jours.",
+        "sans_recuperation": "Pas assez de données : aucune note de récupération sur les séances des 30 derniers jours.",
+    }
+
+    def __init__(self, seances_30j: int = 0, motif: str = "sans_seance"):
+        super().__init__(self.MESSAGES[motif])
         self.seances_30j = seances_30j
+        self.motif = motif
+
+
+def seances_du_conseil(facteurs) -> Optional[int]:
+    """Nombre de séances sur 30 jours sur lequel un conseil enregistré a été
+    calculé, lu dans ses facteurs explicatifs (None s'il n'y figure pas)."""
+    for facteur in facteurs if isinstance(facteurs, list) else []:
+        if isinstance(facteur, dict) and facteur.get("nom") == FACTEUR_SEANCES:
+            valeur = facteur.get("valeur")
+            return int(valeur) if isinstance(valeur, (int, float)) else None
+    return None
+
+
+def borner_si_peu_de_seances(rec_data: dict, nb_seances: int) -> dict:
+    """Moins de SEANCES_MIN_CONSEIL séances : résultat indicatif. Le score et
+    les seuils ne changent pas, mais « concours » devient « entraînement
+    léger » et « réforme » devient « repos »."""
+    if nb_seances >= SEANCES_MIN_CONSEIL:
+        return {**rec_data, "indicatif": False}
+    remplacement = {"concours": ("entrainement_leger", "stable"),
+                    "reforme": ("repos", "declin")}.get(rec_data["recommendation"])
+    if remplacement:
+        rec_data = {**rec_data, "recommendation": remplacement[0], "tendance": remplacement[1]}
+    return {**rec_data, "indicatif": True}
 
 
 def compute_age_category(annee_naissance: int) -> str:
@@ -203,9 +244,9 @@ def build_facteurs_explicatifs(results: list, scores: dict) -> list:
         "poids": WEIGHTS["condition"],
     })
 
-    # Régularité
+    # Régularité (porte aussi le nombre de séances : voir seances_du_conseil)
     all_facteurs.append({
-        "nom": "Regularite entrainement",
+        "nom": FACTEUR_SEANCES,
         "valeur": len(results),
         "vs_moyenne": f"{len(results)} seances recentes",
         "impact": "positif" if len(results) >= 4 else ("neutre" if len(results) >= 2 else "negatif"),
@@ -233,6 +274,9 @@ def generate_comment(
     Génère un commentaire contextuel et une action recommandée — pur Python, sans LLM.
     Calibré sur : demi-fond PACA, naturel (yearlings) + veuvage simplifié (adultes),
     récupération post-concours 10j minimum, critère concours combiné.
+    Un résultat indicatif (moins de SEANCES_MIN_CONSEIL séances) n'est pas
+    signalé ici : l'API renvoie « indicatif » et les pages l'affichent dans la
+    langue de l'interface.
     """
     n_30d = len(results)
     n_7d  = len(results_7d)
@@ -411,8 +455,10 @@ async def generate_ai_recommendation(pigeon_id: str, db: AsyncSession) -> AIReco
     """
     Génère une recommandation XAI complète pour un pigeon.
     1. Récupère les résultats sur 30 jours glissants ; s'il n'y en a aucun,
-       lève DonneesInsuffisantes sans rien enregistrer
-    2. Calcule tous les scores
+       ou si aucun n'a de note de récupération, lève DonneesInsuffisantes
+       sans rien enregistrer
+    2. Calcule tous les scores ; moins de SEANCES_MIN_CONSEIL séances :
+       résultat indicatif, ni concours ni réforme
     3. Construit les facteurs explicatifs
     4. Sauvegarde en DB
     5. Crée un SportEvent
@@ -440,7 +486,9 @@ async def generate_ai_recommendation(pigeon_id: str, db: AsyncSession) -> AIReco
     )
     results = result.scalars().all()
     if not results:
-        raise DonneesInsuffisantes(0)
+        raise DonneesInsuffisantes(0, "sans_seance")
+    if all(r.recovery_score is None for r in results):
+        raise DonneesInsuffisantes(len(results), "sans_recuperation")
 
     cutoff_7d = date.today() - timedelta(days=7)
     results_7d = [r for r in results if r.session and r.session.date >= cutoff_7d]
@@ -458,7 +506,7 @@ async def generate_ai_recommendation(pigeon_id: str, db: AsyncSession) -> AIReco
         "forme_facteurs": forme_data.get("facteurs", []),
     }
 
-    rec_data = compute_recommendation(scores, avg_recovery)
+    rec_data = borner_si_peu_de_seances(compute_recommendation(scores, avg_recovery), len(results))
 
     # Recovery trend à la volée pour le commentaire
     rec_recent_vals = [r.recovery_score for r in results_7d if r.recovery_score is not None]
@@ -600,10 +648,12 @@ async def build_snapshot(pigeon_id: str, db: AsyncSession) -> AISnapshot:
         "load_ratio": round(len(results_7d) / (len(results_30d) / 4.3), 2) if results_30d else None,
         "regularity_index": round(len(results_30d) / 30 * 10, 2),
         "recovery_trend": recovery_trend,
+        # Aucune note de récupération sur 7 jours (ou aucune séance) : risque
+        # inconnu, et non « élevé ». Mêmes seuils sinon.
         "fatigue_risk": (
-            None if not results_30d         # aucune séance : pas d'avis (et non « élevé »)
-            else "faible" if avg_rec_7d and avg_rec_7d >= 6
-            else "moyen" if avg_rec_7d and avg_rec_7d >= 4
+            None if avg_rec_7d is None
+            else "faible" if avg_rec_7d >= 6
+            else "moyen" if avg_rec_7d >= 4
             else "eleve"
         ),
         "data_quality": (

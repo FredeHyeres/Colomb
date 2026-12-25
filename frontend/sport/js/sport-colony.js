@@ -106,6 +106,7 @@ async function loadColony() {
               <span style="font-size:0.78rem;color:var(--sport-orange);">${t('sport.colony.legend_summary.surveillance', { count: categories.surveillance.length })}</span>
               <span style="font-size:0.78rem;color:var(--text-light);">${t('sport.colony.legend_summary.repos', { count: categories.repos.length })}</span>
               <span style="font-size:0.78rem;color:var(--sport-red);">${t('sport.colony.legend_summary.probleme', { count: categories.probleme.length })}</span>
+              ${categories.sans_donnees.length ? `<span style="font-size:0.78rem;color:var(--text-light);">${t('sport.colony.legend_summary.non_evalue', { count: categories.sans_donnees.length })}</span>` : ''}
             </div>
           </div>
 
@@ -138,9 +139,20 @@ async function loadColony() {
   }
 }
 
+/* ——— Rien à évaluer : « Non évalué » ———
+   Pas d'instantané, aucune séance sur 30 jours, ou aucune note de récupération
+   ni de condition sur 7 jours (la fatigue est alors inconnue : ni « Alerte »,
+   ni « En forme » faute de notes). */
+function pigeonNonEvalue(snap) {
+  if (!snap || instantaneSansSeance(snap)) return true;
+  const f = (snap.features && typeof snap.features === 'object') ? snap.features : {};
+  return f.recovery_avg_7d == null && f.condition_avg_7d == null;
+}
+
 /* ——— Catégoriser les pigeons selon leur condition ——— */
 function categorizePigeons(pigeonData) {
-  // sans_donnees : aucune séance sur 30 jours — ni compté, ni en alerte.
+  // sans_donnees : rien à évaluer (pigeonNonEvalue) — « Non évalué »,
+  // ni compté en surveillance, ni en alerte.
   const categories = { forme: [], surveillance: [], repos: [], probleme: [], sans_donnees: [] };
 
   pigeonData.forEach(d => {
@@ -152,21 +164,14 @@ function categorizePigeons(pigeonData) {
       return;
     }
 
-    if (instantaneSansSeance(snap)) {
-      // Instantané sans aucune séance sur 30 jours : rien à évaluer.
+    if (pigeonNonEvalue(snap)) {
       categories.sans_donnees.push(d);
-      return;
-    }
-
-    if (!snap) {
-      // Pas de snapshot → statut inconnu, on met en surveillance légère
-      categories.surveillance.push(d);
       return;
     }
 
     const f = (snap.features && typeof snap.features === 'object') ? snap.features : {};
     const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };
-    const fatigue = typeof f.fatigue_risk === 'string' ? (fatigueMap[f.fatigue_risk] ?? 0) : 0;
+    const fatigue = fatigueMap[risqueFatigue(f)] ?? 0;   // inconnue : ne compte pas
     const condition = f.condition_avg_7d != null ? f.condition_avg_7d * 10 : 50;
     const recovery = f.recovery_avg_7d != null ? f.recovery_avg_7d * 10 : 50;
 
@@ -192,13 +197,13 @@ function renderPigeonMiniCard(d) {
   if (statut === 'repos' || statut === 'retraite') {
     statusBadge = t('sport.colony.status.repos');
     statusColor = 'badge-secondary';
-  } else if (!snap || instantaneSansSeance(snap)) {
+  } else if (pigeonNonEvalue(snap)) {
     statusBadge = t('sport.colony.status.non_evalue');
     statusColor = 'badge-secondary';
   } else {
     const sf = (snap.features && typeof snap.features === 'object') ? snap.features : {};
     const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };
-    const fatigue = typeof sf.fatigue_risk === 'string' ? (fatigueMap[sf.fatigue_risk] ?? 0) : 0;
+    const fatigue = fatigueMap[risqueFatigue(sf)] ?? 0;
     const cond100 = sf.condition_avg_7d != null ? sf.condition_avg_7d * 10 : 50;
     if (fatigue > 70 || cond100 < 30) {
       statusBadge = t('sport.colony.status.alerte');
@@ -255,14 +260,13 @@ function renderColonyAlerts(categories) {
     const { pigeon, snap } = d;
     const isProbleme = categories.probleme.includes(d);
     const af = (snap?.features && typeof snap.features === 'object') ? snap.features : {};
-    const fatigueLabel = af.fatigue_risk || null;
+    const fatigueLabel = risqueFatigue(af);
     const fatigueMap2 = { eleve: 80, moyen: 50, faible: 20 };
     const fatigue = typeof fatigueLabel === 'string' ? (fatigueMap2[fatigueLabel] ?? 0) : 0;
     const condition = af.condition_avg_7d != null ? af.condition_avg_7d * 10 : null;
 
     let reason = '';
-    if (!snap) reason = t('sport.colony.alerts.no_snapshot');
-    else if (fatigue > 70) reason = t('sport.colony.alerts.high_fatigue', { label: t(`sport.colony.fatigue.${fatigueLabel}`) });
+    if (fatigue > 70) reason = t('sport.colony.alerts.high_fatigue', { label: t(`sport.colony.fatigue.${fatigueLabel}`) });
     else if (condition != null && condition < 30) reason = t('sport.colony.alerts.low_condition', { value: condition.toFixed(0) });
     else reason = t('sport.colony.alerts.monitor');
 

@@ -34,6 +34,28 @@ function instantaneSansSeance(snap) {
   return !!f && f.sessions_30d === 0;
 }
 
+/* ——— Risque de fatigue d'un instantané ———
+   'eleve', 'moyen', 'faible', ou null s'il est inconnu. Il découle des notes
+   de récupération des 7 derniers jours : sans aucune note, il est inconnu
+   (ni jauge, ni alerte), même dans un instantané enregistré avant cette
+   correction qui le notait « élevé ». */
+function risqueFatigue(features) {
+  const f = features && typeof features === 'object' ? features : null;
+  if (!f || f.recovery_avg_7d == null) return null;
+  return ['eleve', 'moyen', 'faible'].includes(f.fatigue_risk) ? f.fatigue_risk : null;
+}
+
+/* ——— Conseil calculé sur moins de 3 séances : résultat indicatif ———
+   Étiquette traduite (le titre et le message enregistrés sont en français) ;
+   avecTexte ajoute la phrase qui demande au moins 3 séances. */
+function badgeIndicatif(rec, avecTexte = false) {
+  if (!rec || !rec.indicatif) return '';
+  const badge = `<span class="badge badge-secondary" style="margin-right:6px;">${t('sport.ai.indicatif.badge')}</span>`;
+  return avecTexte
+    ? { badge, texte: `<div class="alert-text" style="margin-top:4px;font-style:italic;">${t('sport.ai.indicatif.text')}</div>` }
+    : badge;
+}
+
 /* ——— Toast notifications ——— */
 function showToast(message, type = 'success', duree = 3500) {
   const container = document.getElementById('toast-container');

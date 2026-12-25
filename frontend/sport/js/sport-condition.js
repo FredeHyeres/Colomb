@@ -87,11 +87,12 @@ async function loadConditionForPigeon(pigeonId, pigeon) {
     const sansSeance = instantaneSansSeance(lastSnap);
     const f = (!sansSeance && lastSnap?.features && typeof lastSnap.features === 'object') ? lastSnap.features : {};
     const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };
+    const fatigue = risqueFatigue(f);   // inconnu sans note de récupération sur 7 jours : ni jauge ni alerte
     const indices = {
       recovery: f.recovery_avg_7d ?? null,
       condition: f.condition_avg_7d ?? null,
       regularity: f.regularity_index ?? null,
-      fatigue: typeof f.fatigue_risk === 'string' ? (fatigueMap[f.fatigue_risk] ?? null) : null,
+      fatigue: fatigue ? fatigueMap[fatigue] : null,
       training_load: f.training_load_30d ?? null,
       performance: null
     };

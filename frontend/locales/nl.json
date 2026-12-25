@@ -278,8 +278,7 @@
         "subtitle": "Lopende aanbevelingen voor de kolonie",
         "no_pigeons_title": "Geen duiven geregistreerd",
         "no_pigeons_text": "Voeg duiven toe om AI-meldingen te zien.",
-        "none_title": "Geen actieve melding",
-        "none_text": "Alle duiven zijn in goede conditie.",
+        "none_title": "Geen actief advies",
         "default_title": "Aanbeveling",
         "more": "+ {count} andere meldingen",
         "load_error": "AI-meldingen konden niet worden geladen"
@@ -498,7 +497,8 @@
         "forme": "● In vorm: {count}",
         "surveillance": "● Toezicht: {count}",
         "repos": "● Rust: {count}",
-        "probleme": "● Probleem: {count}"
+        "probleme": "● Probleem: {count}",
+        "non_evalue": "● Niet geëvalueerd: {count}"
       },
       "alerts_title": "🚨 Duiven om in de gaten te houden",
       "click_to_analyze": "Klik om de conditie te analyseren",
@@ -515,7 +515,6 @@
       "alerts": {
         "healthy_title": "Kolonie in goede gezondheid",
         "healthy_text": "Geen duif vereist bijzondere aandacht.",
-        "no_snapshot": "Geen snapshot beschikbaar — conditie onbekend",
         "high_fatigue": "Hoog vermoeidheidsrisico ({label})",
         "low_condition": "Zeer lage conditie ({value}/100)",
         "monitor": "Toezicht aanbevolen"
@@ -645,7 +644,13 @@
       "no_data": {
         "title": "Niet genoeg gegevens",
         "text": "Geen trainingen in de laatste 30 dagen voor deze duif: Colomb kan geen advies geven. Voer de trainingen in (pagina Trainingen) en start de analyse opnieuw.",
-        "toast": "Niet genoeg gegevens: voer trainingen in voor deze duif."
+        "toast": "Niet genoeg gegevens: voer trainingen in voor deze duif.",
+        "text_no_recovery": { "one": "Geen herstelscore bij de training van de laatste 30 dagen: Colomb kan geen advies geven. Noteer bij elke training het herstel van deze duif (pagina Trainingen) en start de analyse opnieuw.", "other": "Geen herstelscore bij de {count} trainingen van de laatste 30 dagen: Colomb kan geen advies geven. Noteer bij elke training het herstel van deze duif (pagina Trainingen) en start de analyse opnieuw." },
+        "toast_no_recovery": "Niet genoeg gegevens: noteer het herstel van deze duif bij de trainingen."
+      },
+      "indicatif": {
+        "badge": "Indicatief",
+        "text": "Minder dan 3 trainingen in 30 dagen: indicatief resultaat. Voor een betrouwbaar advies zijn minstens 3 trainingen nodig."
       },
       "active_recs": {
         "title": "⚠️ Actieve aanbevelingen ({count})",
