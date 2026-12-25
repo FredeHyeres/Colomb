@@ -940,7 +940,7 @@
   <p>Page d'accueil du module Sport. En haut, quatre indicateurs : <strong>pigeons actifs</strong>, <strong>séances ce mois</strong>, <strong>récupération moyenne</strong> et <strong>alertes IA actives</strong>. En dessous :</p>
 
   <ul>
-    <li><strong>🤖 Alertes IA actives</strong> : recommandations en cours pour la colonie (lien <strong>Voir tout</strong>)</li>
+    <li><strong>🤖 Alertes IA actives</strong> : recommandations en cours pour la colonie (lien <strong>Voir tout</strong>) ; s'il n'y en a aucune, <strong>Aucun conseil actif</strong></li>
     <li><strong>🏥 Santé intégrée</strong> : événements médicaux récents (lien vers le module santé)</li>
     <li><strong>📝 Pigeons en attente de feedback</strong> : résultats de concours à saisir</li>
     <li><strong>🏃 Dernières séances</strong> : date, type, distance, météo, nombre de pigeons</li>
@@ -1155,7 +1155,9 @@
     <li>Cliquer sur <strong>⚡ Analyser maintenant</strong> pour lancer une nouvelle analyse complète</li>
   </ol>
 
-  <p><strong>Sans séance, pas de conseil :</strong> si le pigeon n'a aucune séance d'entraînement sur les 30 derniers jours, Colomb ne calcule rien. Un encadré <strong>Pas assez de données</strong> invite à saisir ses séances (page <strong>Séances</strong>), puis à relancer l'analyse. Aucun score, aucune alerte et aucun conseil ne sont enregistrés.</p>
+  <p><strong>Pas assez de données, pas de conseil :</strong> Colomb ne calcule rien si le pigeon n'a aucune séance d'entraînement sur les 30 derniers jours, ou si aucune de ces séances n'a de note de récupération. Un encadré <strong>Pas assez de données</strong> invite à saisir ses séances, ou à noter sa récupération (page <strong>Séances</strong>), puis à relancer l'analyse. Aucun score, aucune alerte et aucun conseil ne sont enregistrés.</p>
+
+  <p><strong>Moins de 3 séances : résultat indicatif.</strong> Avec 1 ou 2 séances sur 30 jours, le score est calculé de la même façon, mais le conseil porte l'étiquette <strong>Indicatif</strong> et rappelle qu'il faut au moins 3 séances pour un conseil fiable. Il n'est alors jamais « Concours » (il devient « Entraînement ») ni « Réforme » (il devient « Repos »). Les conseils déjà enregistrés avec moins de 3 séances portent aussi l'étiquette, sur cette page, au tableau de bord et dans l'historique.</p>
 
   <p>L'analyse prend en compte :</p>
 
@@ -1168,7 +1170,7 @@
 
   <p>Les notes de condition, de motivation et d'hydratation sont enregistrées et affichées ailleurs, mais ne changent pas le conseil.</p>
 
-  <div class="info-box warn"><strong>Notez la récupération et l'heure de retour à chaque séance</strong>Si aucune séance des 30 derniers jours n'a de note de récupération, la récupération compte comme 0 : le score baisse et le conseil peut devenir « Repos » même après de bonnes séances. De même, une séance sans heure de retour compte comme un pigeon non rentré.</div>
+  <div class="info-box warn"><strong>Notez la récupération et l'heure de retour à chaque séance</strong>Sans aucune note de récupération sur 30 jours, Colomb ne donne pas de conseil (voir plus haut) ; une séance sans note est simplement ignorée dans la moyenne dès qu'une autre en a une. Une séance sans heure de retour, elle, compte comme un pigeon non rentré, ce qui fait baisser le score.</div>
 
   <p><strong>L'âge</strong> (yearling s'il est né dans l'année en cours, adulte sinon) ne change ni le score ni le type de conseil. Il adapte seulement certains textes : système conseillé (naturel pour un yearling, veuvage simplifié pour un adulte), durée du repos après une récupération insuffisante (12 jours pour un yearling, 10 pour un adulte) et conseils quand la forme est très basse.</p>
 
@@ -1186,7 +1188,7 @@
 
   <ul>
     <li><strong>📊 Indices de condition sportive</strong>, en jauges : récupération et condition (moyennes des 7 derniers jours), régularité, risque de fatigue et charge d'entraînement (séances des 30 derniers jours) ;</li>
-    <li>une alerte <strong>Risque de surcharge</strong> quand le risque de fatigue est élevé : récupération moyenne des 7 derniers jours inférieure à 4/10, ou aucune note de récupération sur ces 7 jours ;</li>
+    <li>une alerte <strong>Risque de surcharge</strong> quand le risque de fatigue est élevé, c'est-à-dire quand la récupération moyenne des 7 derniers jours est inférieure à 4/10. Sans note de récupération sur ces 7 jours, le risque de fatigue est inconnu : ni jauge ni alerte ;</li>
     <li><strong>📈 Tendances</strong> (à partir de 2 séances) : récupération moyenne des 90 derniers jours comparée aux 90 précédents, nombre de séances sur 30 et sur 90 jours ;</li>
     <li><strong>🏥 Impact santé sur la condition</strong> : les événements du module Santé des 90 derniers jours (8 au plus). Pour un traitement, une mention indicative selon son ancienneté : impact récent probable (7 jours), récupération en cours (30 jours), à surveiller (60 jours). Ces événements sont affichés pour information : ils ne changent ni les indices ni les conseils ;</li>
     <li><strong>🏃 Performances récentes</strong> : les dernières séances du pigeon.</li>
@@ -1203,7 +1205,7 @@
   <ul>
     <li>En haut : <strong>Total pigeons</strong>, <strong>En forme</strong>, <strong>En repos</strong> et <strong>Surveillance médicale</strong>.</li>
     <li>Une carte par pigeon, avec son badge et ses barres de récupération et de condition ; un clic ouvre sa page <strong>Condition sportive</strong>.</li>
-    <li>Le graphique en anneau <strong>📊 Répartition colonie</strong> et la liste des <strong>Alertes colonie</strong>.</li>
+    <li>Le graphique en anneau <strong>📊 Répartition colonie</strong>, avec le nombre de pigeons non évalués, et la liste des <strong>Alertes colonie</strong>.</li>
   </ul>
 
   <table>
@@ -1213,11 +1215,11 @@
       <tr><td>🔴 Alerte</td><td>risque de fatigue élevé, ou condition ou récupération (7 jours) inférieure à 3/10</td></tr>
       <tr><td>🟡 Moyen</td><td>risque de fatigue moyen, ou condition inférieure à 5/10</td></tr>
       <tr><td>💚 En forme</td><td>les autres pigeons évalués (une note absente compte comme 5/10)</td></tr>
-      <tr><td>❓ Non évalué</td><td>pas encore d'instantané, ou instantané pris sans aucune séance sur 30 jours</td></tr>
+      <tr><td>❓ Non évalué</td><td>pas encore d'instantané, instantané pris sans aucune séance sur 30 jours, ou sans aucune note de récupération ni de condition sur 7 jours</td></tr>
     </tbody>
   </table>
 
-  <p>Un pigeon <strong>sans instantané</strong> est compté dans <strong>Surveillance médicale</strong> et cité dans les alertes (« condition inconnue ») : créez son instantané depuis sa page <strong>Condition sportive</strong>. Un pigeon dont l'instantané a été pris <strong>sans aucune séance</strong> sur 30 jours n'est ni compté ni cité.</p>
+  <p>Les pigeons <strong>non évalués</strong> ne sont comptés ni en <strong>Surveillance médicale</strong> ni dans les alertes. Pour évaluer un pigeon, saisissez ses séances avec leurs notes, puis créez son instantané depuis sa page <strong>Condition sportive</strong>.</p>
 
   <hr>
 

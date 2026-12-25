@@ -290,3 +290,21 @@ def test_le_manuel_dit_ce_que_fait_le_calcul():
     assert "ne changent ni les indices ni les conseils" in partie       # événements santé
     assert "Intégration des événements santé récents" not in partie
     assert "Profil génétique" not in partie
+
+
+def test_le_manuel_dit_quand_colomb_ne_conclut_pas():
+    """Pas assez de données, résultat indicatif, fatigue inconnue, non évalués,
+    « Aucun conseil actif » : le manuel le dit."""
+    manuel = Path(__file__).resolve().parents[2] / "MANUEL_UTILISATION.md"
+    if not manuel.is_file():
+        pytest.skip("manuel absent (conteneur)")
+    texte = manuel.read_text(encoding="utf-8")
+    partie = texte[texte.index("### 11.6"):texte.index("## 12.")]
+    assert "aucune de ces séances n'a de note de récupération" in partie
+    assert "**Indicatif**" in partie and "au moins 3 séances" in partie
+    assert "jamais « Concours »" in partie and "ni « Réforme »" in partie
+    assert "le risque de fatigue est inconnu" in partie
+    assert "la récupération compte comme 0" not in partie
+    assert "ne sont comptés ni en **Surveillance médicale** ni dans les alertes" in partie
+    assert "est compté dans **Surveillance médicale**" not in partie
+    assert "**Aucun conseil actif**" in texte and "bonne condition" not in texte
