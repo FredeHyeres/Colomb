@@ -78,3 +78,10 @@ def test_presentations_sans_intelligence_artificielle():
     manuel = (RACINE / "MANUEL_UTILISATION.md").read_text(encoding="utf-8")
     assert "recommandations par intelligence artificielle" not in manuel
     assert "par intelligence artificielle" not in manuel
+
+
+@pytest.mark.skipif(not (DOCS / "index.html").is_file(), reason="docs/ absent (conteneur, dossier installé)")
+def test_page_github_neerlandais_adviezen_met_uitleg():
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    assert page.count('data-lang="nl">Adviezen met uitleg</span>') == 2      # carte et tableau
+    assert "uitgelegde" not in page.lower()
