@@ -28,6 +28,16 @@ ELEVEUR_PROFILE = {
 }
 
 
+class DonneesInsuffisantes(Exception):
+    """Aucune séance d'entraînement sur les 30 derniers jours : Colomb ne peut
+    rien évaluer. Ni score, ni conseil, ni alerte : sans données, les scores
+    tomberaient à 0 et donneraient « réforme » et « Bilan vétérinaire urgent »."""
+
+    def __init__(self, seances_30j: int = 0):
+        super().__init__("Pas assez de données : aucune séance d'entraînement sur les 30 derniers jours.")
+        self.seances_30j = seances_30j
+
+
 def compute_age_category(annee_naissance: int) -> str:
     """Yearling = né l'année civile en cours. Standard fédéral colombophile."""
     if annee_naissance >= date.today().year:
@@ -400,7 +410,8 @@ def generate_comment(
 async def generate_ai_recommendation(pigeon_id: str, db: AsyncSession) -> AIRecommendation:
     """
     Génère une recommandation XAI complète pour un pigeon.
-    1. Récupère les résultats sur 30 jours glissants
+    1. Récupère les résultats sur 30 jours glissants ; s'il n'y en a aucun,
+       lève DonneesInsuffisantes sans rien enregistrer
     2. Calcule tous les scores
     3. Construit les facteurs explicatifs
     4. Sauvegarde en DB
@@ -428,6 +439,8 @@ async def generate_ai_recommendation(pigeon_id: str, db: AsyncSession) -> AIReco
         .order_by(TrainingSession.date.desc())
     )
     results = result.scalars().all()
+    if not results:
+        raise DonneesInsuffisantes(0)
 
     cutoff_7d = date.today() - timedelta(days=7)
     results_7d = [r for r in results if r.session and r.session.date >= cutoff_7d]
@@ -588,7 +601,8 @@ async def build_snapshot(pigeon_id: str, db: AsyncSession) -> AISnapshot:
         "regularity_index": round(len(results_30d) / 30 * 10, 2),
         "recovery_trend": recovery_trend,
         "fatigue_risk": (
-            "faible" if avg_rec_7d and avg_rec_7d >= 6
+            None if not results_30d         # aucune séance : pas d'avis (et non « élevé »)
+            else "faible" if avg_rec_7d and avg_rec_7d >= 6
             else "moyen" if avg_rec_7d and avg_rec_7d >= 4
             else "eleve"
         ),

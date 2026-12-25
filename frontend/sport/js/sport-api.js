@@ -25,6 +25,15 @@ async function apiFetch(endpoint, options = {}) {
   return await response.json();
 }
 
+/* ——— Instantané pris sans aucune séance sur 30 jours ———
+   Rien à évaluer : ni indice, ni fatigue, ni alerte. Vaut aussi pour les
+   instantanés enregistrés avant la 4.1.0, où la fatigue était alors notée
+   « élevée » faute de données. */
+function instantaneSansSeance(snap) {
+  const f = snap && snap.features && typeof snap.features === 'object' ? snap.features : null;
+  return !!f && f.sessions_30d === 0;
+}
+
 /* ——— Toast notifications ——— */
 function showToast(message, type = 'success', duree = 3500) {
   const container = document.getElementById('toast-container');

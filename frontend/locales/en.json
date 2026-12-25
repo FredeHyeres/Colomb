@@ -557,6 +557,7 @@
         "training_load": "Load (30d)"
       },
       "no_indices": "No indices available. Create a snapshot to get condition data.",
+      "no_sessions": "Not enough data: no training sessions in the last 30 days. Enter this pigeon's sessions (Sessions page) to assess its condition.",
       "trends": {
         "title": "📈 Trends",
         "subtitle": "Last 90 days evolution",
@@ -641,6 +642,11 @@
       "analyzing": "Analyzing...",
       "analysis_generated": "AI analysis generated!",
       "analysis_error": "Error during analysis",
+      "no_data": {
+        "title": "Not enough data",
+        "text": "No training sessions in the last 30 days for this pigeon: Colomb cannot give any advice. Enter its sessions (Sessions page), then run the analysis again.",
+        "toast": "Not enough data: enter training sessions for this pigeon."
+      },
       "active_recs": {
         "title": "⚠️ Active recommendations ({count})",
         "subtitle": "Alerts and advice pending resolution",

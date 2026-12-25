@@ -1,5 +1,6 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from database import get_db
@@ -9,7 +10,7 @@ from schemas.ai_schemas import (
     SportEventCreate, SportEventResponse,
     AIDashboardResponse,
 )
-from services.xai_engine import generate_ai_recommendation, build_snapshot
+from services.xai_engine import DonneesInsuffisantes, generate_ai_recommendation, build_snapshot
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -97,8 +98,16 @@ async def get_recommendations(pigeon_id: str, db: AsyncSession = Depends(get_db)
 
 @router.post("/recommendations/{pigeon_id}/generate", response_model=AIRecommendationResponse)
 async def generate_recommendation(pigeon_id: str, db: AsyncSession = Depends(get_db)):
-    """Génère une recommandation XAI pour un pigeon et la persiste."""
-    rec = await generate_ai_recommendation(pigeon_id, db)
+    """Génère une recommandation XAI pour un pigeon et la persiste.
+
+    Sans aucune séance sur les 30 derniers jours, rien n'est enregistré (ni
+    score, ni conseil, ni alerte) et la réponse est
+    {"statut": "donnees_insuffisantes", "seances_30j": 0} : les pages
+    invitent alors à saisir des séances, dans la langue de l'interface."""
+    try:
+        rec = await generate_ai_recommendation(pigeon_id, db)
+    except DonneesInsuffisantes as manque:
+        return JSONResponse({"statut": "donnees_insuffisantes", "seances_30j": manque.seances_30j})
     return _rec_to_response(rec)
 
 

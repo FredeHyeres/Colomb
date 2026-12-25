@@ -64,7 +64,13 @@ async function loadAIRecommendations() {
     btn.disabled = true;
     btn.innerHTML = `<span class="loader-inline"></span> ${t('sport.ai.analyzing')}`;
     try {
-      await AIAPI.generateRecommendations(pigeonId);
+      const reponse = await AIAPI.generateRecommendations(pigeonId);
+      if (reponse && reponse.statut === 'donnees_insuffisantes') {
+        // Aucune séance sur 30 jours : rien n'a été enregistré, ni score ni conseil.
+        showToast(t('sport.ai.no_data.toast'), 'info');
+        loadAIForPigeon(pigeonId, { donneesInsuffisantes: true });
+        return;
+      }
       showToast(t('sport.ai.analysis_generated'), 'success');
       loadAIForPigeon(pigeonId);
     } catch (err) {
@@ -77,7 +83,7 @@ async function loadAIRecommendations() {
 }
 
 /* ——— Charger toute la vue IA pour un pigeon ——— */
-async function loadAIForPigeon(pigeonId) {
+async function loadAIForPigeon(pigeonId, options = {}) {
   const container = document.getElementById('ai-content');
   container.innerHTML = '<div class="loader-spinner"></div>';
 
@@ -101,6 +107,7 @@ async function loadAIForPigeon(pigeonId) {
       : null;
 
     container.innerHTML = `
+      ${options.donneesInsuffisantes ? renderPasAssezDeDonnees() : ''}
       <!-- Section 1 : Recommandations actives -->
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
@@ -114,7 +121,7 @@ async function loadAIForPigeon(pigeonId) {
         </div>
 
         <div id="active-recs">
-          ${renderRecommendations(actives, pigeonId, false, lastSnap ? lastSnap.id : null)}
+          ${renderRecommendations(actives, pigeonId, false, lastSnap ? lastSnap.id : null, !!options.donneesInsuffisantes)}
         </div>
 
         <div id="resolved-recs" style="display:none;">
@@ -203,7 +210,9 @@ async function loadAIForPigeon(pigeonId) {
 }
 
 /* ——— Rendu recommandations ——— */
-function renderRecommendations(recs, pigeonId, resolved, snapId = null) {
+function renderRecommendations(recs, pigeonId, resolved, snapId = null, sansDonnees = false) {
+  // Sans séance, ne pas dire « en bonne condition » : l'encadré au-dessus explique.
+  if (recs.length === 0 && sansDonnees && !resolved) return '';
   if (recs.length === 0) {
     return resolved
       ? `<p style="color:var(--text-light);font-size:0.85rem;">${t('sport.ai.recs.none_resolved')}</p>`
@@ -257,8 +266,23 @@ function renderRecommendations(recs, pigeonId, resolved, snapId = null) {
   }).join('');
 }
 
+/* ——— Pas assez de données : aucune séance sur 30 jours ——— */
+function renderPasAssezDeDonnees() {
+  return `
+    <div class="alert-card info" id="ai-pas-assez-de-donnees" style="margin-bottom:16px;">
+      <span class="alert-icon">ℹ️</span>
+      <div class="alert-content">
+        <div class="alert-title">${t('sport.ai.no_data.title')}</div>
+        <div class="alert-text">${t('sport.ai.no_data.text')}</div>
+      </div>
+    </div>`;
+}
+
 /* ——— Rendu snapshot ——— */
 function renderSnapshot(snap) {
+  if (instantaneSansSeance(snap)) {
+    return renderEmptyState('📊', t('sport.ai.no_data.title'), t('sport.ai.no_data.text'));
+  }
   const f = (typeof snap.features === 'object' && snap.features) ? snap.features : {};
 
   const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };

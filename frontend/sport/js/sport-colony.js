@@ -140,7 +140,8 @@ async function loadColony() {
 
 /* ——— Catégoriser les pigeons selon leur condition ——— */
 function categorizePigeons(pigeonData) {
-  const categories = { forme: [], surveillance: [], repos: [], probleme: [] };
+  // sans_donnees : aucune séance sur 30 jours — ni compté, ni en alerte.
+  const categories = { forme: [], surveillance: [], repos: [], probleme: [], sans_donnees: [] };
 
   pigeonData.forEach(d => {
     const { pigeon, snap } = d;
@@ -148,6 +149,12 @@ function categorizePigeons(pigeonData) {
 
     if (statut === 'repos' || statut === 'retraite') {
       categories.repos.push(d);
+      return;
+    }
+
+    if (instantaneSansSeance(snap)) {
+      // Instantané sans aucune séance sur 30 jours : rien à évaluer.
+      categories.sans_donnees.push(d);
       return;
     }
 
@@ -185,7 +192,7 @@ function renderPigeonMiniCard(d) {
   if (statut === 'repos' || statut === 'retraite') {
     statusBadge = t('sport.colony.status.repos');
     statusColor = 'badge-secondary';
-  } else if (!snap) {
+  } else if (!snap || instantaneSansSeance(snap)) {
     statusBadge = t('sport.colony.status.non_evalue');
     statusColor = 'badge-secondary';
   } else {

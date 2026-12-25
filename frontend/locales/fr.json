@@ -557,6 +557,7 @@
         "training_load": "Charge (30j)"
       },
       "no_indices": "Aucun indice disponible. Créez un snapshot pour obtenir les données de condition.",
+      "no_sessions": "Pas assez de données : aucune séance d'entraînement sur les 30 derniers jours. Saisissez les séances de ce pigeon (page Séances) pour évaluer sa condition.",
       "trends": {
         "title": "📈 Tendances",
         "subtitle": "Évolution 90 derniers jours",
@@ -641,6 +642,11 @@
       "analyzing": "Analyse en cours...",
       "analysis_generated": "Analyse IA générée !",
       "analysis_error": "Erreur lors de l'analyse",
+      "no_data": {
+        "title": "Pas assez de données",
+        "text": "Aucune séance d'entraînement sur les 30 derniers jours pour ce pigeon : Colomb ne peut pas donner de conseil. Saisissez ses séances (page Séances), puis relancez l'analyse.",
+        "toast": "Pas assez de données : saisissez des séances d'entraînement pour ce pigeon."
+      },
       "active_recs": {
         "title": "⚠️ Recommandations actives ({count})",
         "subtitle": "Alertes et conseils en attente de résolution",

@@ -82,8 +82,10 @@ async function loadConditionForPigeon(pigeonId, pigeon) {
     const healthList = Array.isArray(health) ? health : [];
     const sessions = history?.sessions || (Array.isArray(history) ? history : []);
 
-    // Indices principaux — depuis snap.features (JSON stocké en DB)
-    const f = (lastSnap?.features && typeof lastSnap.features === 'object') ? lastSnap.features : {};
+    // Indices principaux — depuis snap.features (JSON stocké en DB).
+    // Instantané pris sans aucune séance sur 30 jours : aucun indice, aucune alerte.
+    const sansSeance = instantaneSansSeance(lastSnap);
+    const f = (!sansSeance && lastSnap?.features && typeof lastSnap.features === 'object') ? lastSnap.features : {};
     const fatigueMap = { eleve: 80, moyen: 50, faible: 20 };
     const indices = {
       recovery: f.recovery_avg_7d ?? null,
@@ -139,7 +141,7 @@ async function loadConditionForPigeon(pigeonId, pigeon) {
             ${indices.training_load != null ? renderProgressRing(indices.training_load, 30, t('sport.condition.gauges.training_load'), '#E67E22') : ''}
           </div>` : `
           <div class="empty-state" style="padding:24px;">
-            <p>${t('sport.condition.no_indices')}</p>
+            <p>${sansSeance ? t('sport.condition.no_sessions') : t('sport.condition.no_indices')}</p>
           </div>`}
       </div>
 

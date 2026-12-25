@@ -557,6 +557,7 @@
         "training_load": "Belasting (30d)"
       },
       "no_indices": "Geen indices beschikbaar. Maak een snapshot aan om conditiegegevens te verkrijgen.",
+      "no_sessions": "Niet genoeg gegevens: geen trainingen in de laatste 30 dagen. Voer de trainingen van deze duif in (pagina Trainingen) om de conditie te beoordelen.",
       "trends": {
         "title": "📈 Trends",
         "subtitle": "Evolutie laatste 90 dagen",
@@ -641,6 +642,11 @@
       "analyzing": "Analyse bezig...",
       "analysis_generated": "AI-analyse gegenereerd!",
       "analysis_error": "Fout tijdens de analyse",
+      "no_data": {
+        "title": "Niet genoeg gegevens",
+        "text": "Geen trainingen in de laatste 30 dagen voor deze duif: Colomb kan geen advies geven. Voer de trainingen in (pagina Trainingen) en start de analyse opnieuw.",
+        "toast": "Niet genoeg gegevens: voer trainingen in voor deze duif."
+      },
       "active_recs": {
         "title": "⚠️ Actieve aanbevelingen ({count})",
         "subtitle": "Waarschuwingen en advies in afwachting van oplossing",
