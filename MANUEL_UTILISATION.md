@@ -766,6 +766,8 @@ Analyse individuelle d'un pigeon, avec des conseils expliqués.
 2. Cliquer sur **Charger l'analyse** pour afficher les recommandations existantes
 3. Cliquer sur **⚡ Analyser maintenant** pour lancer une nouvelle analyse complète
 
+Si le pigeon n'a aucun conseil en cours, la page affiche **Aucun conseil actif pour ce pigeon** et invite à lancer une analyse.
+
 **Pas assez de données, pas de conseil :** Colomb ne calcule rien si le pigeon n'a aucune séance d'entraînement sur les 30 derniers jours, ou si aucune de ces séances n'a de note de récupération. Un encadré **Pas assez de données** invite à saisir ses séances, ou à noter sa récupération (page **Séances**), puis à relancer l'analyse. Aucun score, aucune alerte et aucun conseil ne sont enregistrés.
 
 **Moins de 3 séances : résultat indicatif.** Avec 1 ou 2 séances sur 30 jours, le score est calculé de la même façon, mais le conseil porte l'étiquette **Indicatif** et rappelle qu'il faut au moins 3 séances pour un conseil fiable. Il n'est alors jamais « Concours » (il devient « Entraînement ») ni « Réforme » (il devient « Repos »). Les conseils déjà enregistrés avec moins de 3 séances portent aussi l'étiquette, sur cette page, au tableau de bord et dans l'historique.

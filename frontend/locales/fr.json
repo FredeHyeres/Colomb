@@ -661,7 +661,7 @@
       "recs": {
         "none_resolved": "Aucune recommandation résolue.",
         "none_active_title": "Aucune alerte active",
-        "none_active_text": "Ce pigeon est en bonne condition selon l'IA."
+        "none_active_text": "Aucun conseil actif pour ce pigeon. Lancez une analyse pour en obtenir un."
       },
       "rec_types": {
         "concours": "Concours",

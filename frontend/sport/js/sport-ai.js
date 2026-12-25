@@ -216,10 +216,12 @@ function renderRecommendations(recs, pigeonId, resolved, snapId = null, sansDonn
   // Sans séance, ne pas dire « en bonne condition » : l'encadré au-dessus explique.
   if (recs.length === 0 && sansDonnees && !resolved) return '';
   if (recs.length === 0) {
+    // Aucun conseil actif ne veut pas dire « en bonne condition » : encadré
+    // neutre, comme au tableau de bord, qui invite à lancer une analyse.
     return resolved
       ? `<p style="color:var(--text-light);font-size:0.85rem;">${t('sport.ai.recs.none_resolved')}</p>`
-      : `<div class="alert-card success">
-          <span class="alert-icon">✅</span>
+      : `<div class="alert-card info">
+          <span class="alert-icon">ℹ️</span>
           <div class="alert-content">
             <div class="alert-title">${t('sport.ai.recs.none_active_title')}</div>
             <div class="alert-text">${t('sport.ai.recs.none_active_text')}</div>

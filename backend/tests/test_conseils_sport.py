@@ -249,6 +249,16 @@ def test_pages_sport_invitent_a_saisir_des_seances_dans_les_trois_langues():
         assert "{count}" in sport["colony"]["legend_summary"]["non_evalue"]
     assert json.loads((FRONTEND / "locales" / "fr.json").read_text(encoding="utf-8"))[
         "sport"]["dashboard"]["ai_alerts"]["none_title"] == "Aucun conseil actif"
+    # Page Recommandations, pigeon sans conseil actif : plus « en bonne condition ».
+    sans_conseil = {
+        "fr": "Aucun conseil actif pour ce pigeon. Lancez une analyse pour en obtenir un.",
+        "nl": "Geen actief advies voor deze duif. Start een analyse om advies te krijgen.",
+        "en": "No active advice for this pigeon. Run an analysis to get some.",
+    }
+    for langue, attendu in sans_conseil.items():
+        locale = (FRONTEND / "locales" / f"{langue}.json").read_text(encoding="utf-8")
+        assert json.loads(locale)["sport"]["ai"]["recs"]["none_active_text"] == attendu, langue
+        assert not re.search(r"(?i)bonne condition|goede conditie|good condition", locale), langue
     js = FRONTEND / "sport" / "js"
     ai = (js / "sport-ai.js").read_text(encoding="utf-8")
     assert "'donnees_insuffisantes'" in ai and "sport.ai.no_data.text" in ai
@@ -275,6 +285,10 @@ def test_pages_sport_invitent_a_saisir_des_seances_dans_les_trois_langues():
     for page in ("sport-ai.js", "sport-dashboard.js", "sport-history.js"):
         assert "badgeIndicatif(" in (js / page).read_text(encoding="utf-8"), page
     assert "ai_alerts.none_text" not in (js / "sport-dashboard.js").read_text(encoding="utf-8")
+    # Encadré neutre (information), sans coche verte, sur la page Recommandations.
+    debut = ai.index("function renderRecommendations")
+    rendu = ai[debut:ai.index("const recMap", debut)]
+    assert '<div class="alert-card info">' in rendu and "alert-card success" not in rendu and "✅" not in rendu
 
 
 def test_le_manuel_dit_ce_que_fait_le_calcul():
@@ -308,3 +322,4 @@ def test_le_manuel_dit_quand_colomb_ne_conclut_pas():
     assert "ne sont comptés ni en **Surveillance médicale** ni dans les alertes" in partie
     assert "est compté dans **Surveillance médicale**" not in partie
     assert "**Aucun conseil actif**" in texte and "bonne condition" not in texte
+    assert "**Aucun conseil actif pour ce pigeon**" in partie
