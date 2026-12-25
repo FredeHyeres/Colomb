@@ -120,3 +120,18 @@ def test_pages_sport_invitent_a_saisir_des_seances_dans_les_trois_langues():
     for page in ("sport-ai.js", "sport-condition.js", "sport-colony.js"):
         assert "instantaneSansSeance(" in (js / page).read_text(encoding="utf-8"), page
     assert "function instantaneSansSeance" in (js / "sport-api.js").read_text(encoding="utf-8")
+
+
+def test_le_manuel_dit_ce_que_fait_le_calcul():
+    """§ 11.6 à 11.8 : ce que vérifient les tests ci-dessus est écrit dans le manuel."""
+    manuel = Path(__file__).resolve().parents[2] / "MANUEL_UTILISATION.md"
+    if not manuel.is_file():
+        pytest.skip("manuel absent (conteneur)")
+    texte = manuel.read_text(encoding="utf-8")
+    debut, fin = texte.index("### 11.6"), texte.index("## 12.")
+    partie = texte[debut:fin]
+    assert "ne change ni le score ni le type de conseil" in partie
+    assert "Pas assez de données" in partie and "30 derniers jours" in partie
+    assert "ne changent ni les indices ni les conseils" in partie       # événements santé
+    assert "Intégration des événements santé récents" not in partie
+    assert "Profil génétique" not in partie
