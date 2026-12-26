@@ -2,6 +2,7 @@
 import asyncio
 import datetime
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -104,7 +105,7 @@ def test_sqlite_sauvegarde_avant_d_effacer(moteur_sqlite, capsys):
     run(reset_db.main(moteur_sqlite, repondre("EFFACER")))
     copies = list(dossier.glob("colomb-*-avant-reset.db"))
     assert len(copies) == 1 and str(copies[0]) in capsys.readouterr().out
-    with sqlite3.connect(copies[0]) as copie:
+    with closing(sqlite3.connect(copies[0])) as copie, copie:
         assert copie.execute("SELECT count(*) FROM pigeons").fetchone() == (32,)
         assert copie.execute("SELECT count(*) FROM concours_engagements").fetchone() == (1,)
 
@@ -129,7 +130,7 @@ def test_sauvegarde_prend_les_ecritures_encore_dans_le_wal(moteur_sqlite):
             return sauvegarder(fichier, "test")
     copie = run(ecrire_et_sauvegarder())
     assert not Path(f"{copie}-wal").exists()   # un seul fichier, autonome
-    with sqlite3.connect(copie) as c:
+    with closing(sqlite3.connect(copie)) as c, c:
         assert c.execute("SELECT nom FROM lignees").fetchall() == [("Janssen",)]
 
 

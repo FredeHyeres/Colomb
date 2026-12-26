@@ -6,6 +6,7 @@ from fastapi.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from contextlib import asynccontextmanager
 import asyncio
+import logging
 import mimetypes
 
 import copies_auto
@@ -13,6 +14,7 @@ import reglages
 import restauration
 import version_base
 from database import engine, Base
+from pages_a_jour import PagesAJourMiddleware
 from protection_locale import OrigineLocaleMiddleware
 from routers import (
     lignees_router,
@@ -28,6 +30,9 @@ from routers.concours_feedback import router as feedback_router
 from routers.concours import router as concours_router
 import config_manager
 from migrate_statut_ancetre import ajouter_statut_ancetre
+
+# Mode bureau : journal.py (fichier colomb.log). Docker : journal de Docker.
+log = logging.getLogger("colomb.serveur")
 
 # Types des fichiers servis : sous Windows, le registre peut associer .js à
 # text/plain, ce que certains navigateurs refusent pour un script.
@@ -49,6 +54,7 @@ async def lifespan(app: FastAPI):
         rapport = await asyncio.to_thread(restauration.au_demarrage)
         if rapport is not None:
             print(restauration.message_recuperation(rapport), flush=True)
+            log.warning("Restauration interrompue : données d'avant remises (copie %s)", rapport.copie.name)
     # Mode bureau (SQLite) : version de la base avant toute ouverture. Crée la
     # base, applique les migrations (copie de sauvegarde avant), ou refuse de
     # démarrer sans rien écrire si la base vient d'une version plus récente.
@@ -68,6 +74,9 @@ async def lifespan(app: FastAPI):
         etat = await asyncio.to_thread(copies_auto.copie_du_jour, engine.url.database)
         if etat.statut == "echec":
             print(copies_auto.message_echec(etat), flush=True)
+            log.warning("Copie du jour impossible : %s", etat.resume)
+        else:
+            log.info("Copie du jour : %s", "faite" if etat.statut == "faite" else "déjà faite")
 
     # Premier lancement : on n'exécute pas le seed automatiquement,
     # l'utilisateur le déclenche via l'assistant de configuration (POST /api/config/setup).
@@ -87,7 +96,7 @@ async def lifespan(app: FastAPI):
     # reporté dans colomb.db et les fichiers -wal et -shm disparaissent).
     await engine.dispose()
 
-APP_VERSION = "4.0.0"
+from version_colomb import VERSION as APP_VERSION  # fichier backend/VERSION
 
 app = FastAPI(
     title="Colombophilie API",
@@ -117,9 +126,13 @@ app.add_middleware(
 # - refuse toute requête dont l'en-tête Host n'est pas 127.0.0.1 ou localhost
 #   (réponse 400). Une page web ouverte dans le navigateur ne peut ainsi pas
 #   atteindre Colomb en se faisant passer pour un autre nom de domaine
-#   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier.
+#   (« DNS rebinding »). Ajouté en dernier, donc vérifié en premier ;
+# - pages, scripts et photos : « Cache-Control: no-cache » (pages_a_jour.py),
+#   jamais d'anciennes pages après une mise à jour ni d'anciennes photos après
+#   une restauration.
 if reglages.settings.mode_bureau:
     from routers.sauvegarde import GardeRestauration, router as sauvegarde_router
+    app.add_middleware(PagesAJourMiddleware)
     app.add_middleware(GardeRestauration)
     app.add_middleware(OrigineLocaleMiddleware, hotes=reglages.HOTES_BUREAU)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.HOTES_BUREAU)
@@ -145,6 +158,9 @@ async def global_exception_handler(request: Request, exc: Exception):
     headers = {}
     if origin in ALLOWED_ORIGINS:
         headers["Access-Control-Allow-Origin"] = origin
+    # La trace complète est notée par le serveur (uvicorn), qui reçoit l'erreur
+    # ensuite ; ici, la requête concernée (sans son contenu).
+    log.error("Erreur interne sur %s %s (%s)", request.method, request.url.path, type(exc).__name__)
     return JSONResponse(
         status_code=500,
         content={"detail": str(exc)},

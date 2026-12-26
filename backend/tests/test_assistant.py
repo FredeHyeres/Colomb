@@ -98,7 +98,7 @@ def test_tous_les_champs_saisis_sont_conserves(tmp_path):
     ils sont conservés dans config.json (la langue est relue au démarrage)."""
     r = lancer(tmp_path, "installation_neuve")
     assert r["config_json"] == SAISIE
-    assert r["status"] == {"first_launch": False, "config": SAISIE}
+    assert r["status"] == {"first_launch": False, "config": SAISIE, "langue_installation": None}
     assert r["lang"] == "nl"
 
 

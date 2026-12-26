@@ -170,6 +170,7 @@ async function loadPendingFeedbackWidget(pigeons) {
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <span class="chip" style="flex-shrink:0;">${p.matricule}${p.nom ? ' — ' + p.nom : ''}</span>
             <span class="badge ${s.cls}" style="flex-shrink:0;">${s.label}</span>
+            ${badgeIndicatif(r)}
             <span style="font-size:0.82rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.title || r.recommendation || ''}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -226,12 +227,13 @@ async function loadAIAlertWidget(pigeons) {
     if (statEl) statEl.textContent = actives.length;
 
     if (actives.length === 0) {
+      // Aucun conseil actif ne veut pas dire « en bonne condition » : les
+      // pigeons peuvent simplement ne pas avoir été analysés.
       el.innerHTML = `
-        <div class="alert-card success">
-          <span class="alert-icon">✅</span>
+        <div class="alert-card info">
+          <span class="alert-icon">ℹ️</span>
           <div class="alert-content">
             <div class="alert-title">${t('sport.dashboard.ai_alerts.none_title')}</div>
-            <div class="alert-text">${t('sport.dashboard.ai_alerts.none_text')}</div>
           </div>
         </div>`;
       return;
@@ -250,11 +252,13 @@ async function loadAIAlertWidget(pigeons) {
     el.innerHTML = actives.slice(0, 5).map(r => {
       const s = severityMap[r.severity] || { cls: 'info', icon: 'ℹ️' };
       const bague = r._pigeon ? r._pigeon.matricule : '';
+      const indicatif = badgeIndicatif(r, true) || { badge: '', texte: '' };
       return `
         <div class="alert-card ${s.cls}">
           <span class="alert-icon">${s.icon}</span>
           <div class="alert-content">
-            <div class="alert-title">${r._pigeon ? `<span class="chip" style="margin-right:6px;">${bague}</span>` : ''}${r.title || r.recommendation_type || t('sport.dashboard.ai_alerts.default_title')}</div>
+            <div class="alert-title">${r._pigeon ? `<span class="chip" style="margin-right:6px;">${bague}</span>` : ''}${indicatif.badge}${r.title || r.recommendation_type || t('sport.dashboard.ai_alerts.default_title')}</div>
+            ${indicatif.texte}
             <div class="alert-text">${r.message || r.content || ''}</div>
           </div>
         </div>`;

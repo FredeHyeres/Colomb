@@ -9,8 +9,8 @@ set "PY=%RACINE%.venv\Scripts\python.exe"
 if not exist "%PY%" (
   echo Python de Colomb introuvable : "%PY%"
   echo.
-  echo Installation, une seule fois, avec Python 3.12, depuis ce dossier :
-  echo     py -3.12 -m venv .venv
+  echo Installation, une seule fois, avec Python 3.14, depuis ce dossier :
+  echo     py -3.14 -m venv .venv
   echo     .venv\Scripts\python -m pip install -r backend\requirements.txt
   echo.
   pause

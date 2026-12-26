@@ -5,21 +5,81 @@
 
 </div>
 
-> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et intelligence artificielle. Déploiement via **Docker Desktop**.
+> Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et conseils expliqués. S'installe sous **Windows** en quelques clics, ou avec **Docker** pour les utilisateurs avancés.
 
 ![Python](https://img.shields.io/badge/Python-FastAPI-blue?logo=python)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql)
+![Windows](https://img.shields.io/badge/Windows-installateur-0078D6)
 ![Docker](https://img.shields.io/badge/Deploy-Docker-2496ED?logo=docker)
 ![Langues](https://img.shields.io/badge/🌍%20Langues-FR%20%7C%20NL%20%7C%20EN-success)
-[![Licence](https://img.shields.io/badge/Licence-CC%20BY--NC--ND%204.0-lightgrey)](LICENSE)
+[![Licence : AGPL-3.0-or-later](https://img.shields.io/badge/Licence-AGPL--3.0--or--later-blue)](LICENSE)
 
+
+## 💾 Installer Colomb sous Windows
+
+Pour Windows 10 et 11 (64 bits), sans droits administrateur, sans Docker et
+sans connexion Internet : tout reste sur l'ordinateur.
+
+1. **Télécharger** `Colomb-Setup-<version>.exe` sur la
+   [page de la dernière version](https://github.com/FredeHyeres/Colomb/releases/latest)
+   (rubrique « Assets »).
+2. **Ouvrir** le fichier. Windows peut afficher « Windows a protégé votre
+   ordinateur » (SmartScreen) : l'installateur n'a pas encore de signature
+   numérique. Cliquer sur **Informations complémentaires**, puis
+   **Exécuter quand même**. Pour vérifier le fichier, la page de la version
+   donne son empreinte SHA-256 et une attestation de provenance (fabriqué par
+   GitHub Actions à partir du code de ce dépôt).
+3. **Suivre l'installateur** : langue (français, néerlandais, anglais),
+   licence (rien à accepter), raccourci sur le Bureau (coché), puis
+   « Lancer Colomb ».
+
+**Utiliser Colomb** : raccourci « Colomb » du menu Démarrer ou du Bureau. Le
+navigateur s'ouvre sur `http://127.0.0.1:8770/`, une adresse accessible
+depuis cet ordinateur seulement. Une icône près de l'horloge indique que
+Colomb tourne (clic droit : « Ouvrir Colomb », « Dossier des journaux »,
+« Quitter Colomb »). Pour l'arrêter : « Quitter Colomb » en bas du menu ;
+fermer seulement l'onglet ne l'arrête pas. Tout est expliqué dans le
+[manuel](MANUEL_UTILISATION.md) (en français), aussi ouvert par « Aide » dans
+Colomb.
+
+**Sauvegarder** : « Mon Élevage », carte « Sauvegarde », **Télécharger une
+sauvegarde** produit un seul fichier `.zip` (base, photos, réglages).
+Copiez-le sur une clé USB : les copies automatiques de Colomb restent sur le
+même disque. Ce fichier contient les coordonnées de l'éleveur et n'est pas
+chiffré. Il se restaure depuis la même carte, ou au premier lancement de
+Colomb sur un nouvel ordinateur.
+
+**Mettre à jour** : « À propos » > « Vérifier les mises à jour » ouvre la page
+des versions (Colomb ne se connecte jamais tout seul à Internet). Télécharger
+le nouvel installateur et l'ouvrir : il ferme Colomb, le met à jour et le
+relance. Les données sont conservées.
+
+**Désinstaller** : Paramètres de Windows > Applications > Applications
+installées > Colomb > Désinstaller. Le programme est retiré ; **les données
+sont toujours conservées**.
+
+**Où sont les données, et comment les effacer** : tout est dans
+`%LOCALAPPDATA%\Colomb` (base `colomb.db`, photos `uploads\`, copies
+`sauvegardes\`, journaux `journaux\`) ; le programme est dans
+`%LOCALAPPDATA%\Programs\Colomb`. Pour effacer définitivement les données,
+après avoir gardé une sauvegarde si besoin : désinstaller Colomb, taper
+`%LOCALAPPDATA%` dans la barre d'adresse de l'Explorateur de fichiers, puis
+supprimer le dossier `Colomb`.
+
+> ℹ️ Vous utilisez déjà Colomb avec Docker ? Rien n'oblige à changer : la
+> version Docker continue de fonctionner. Les données ne passent pas toutes
+> seules de Docker à la version Windows : voir les
+> [notes de la version 4.1.0](notes-de-version/4.1.0.md).
+
+---
 
 ## Versions
 
-| Version | Branche | Tag | Statut |
-|---------|---------|-----|--------|
-| V4.0 (actuelle) | `main` | [v4.0.0](../../releases/tag/v4.0.0) | ✅ Production |
-| V3.3 | — | [v3.3](../../releases/tag/v3.3) | 🔒 Archivée |
+| Version | Branche | Étiquette | Statut |
+|---------|---------|-----------|--------|
+| V4.1 (actuelle) | `main` | [v4.1.0](../../releases/tag/v4.1.0) | ✅ Installateur Windows et Docker · [notes](notes-de-version/4.1.0.md) |
+| V4.0 | — | [v4.0.0](../../releases/tag/v4.0.0) | 🔒 Archivée |
+| V3.3 | — | [v3.3](../../tree/v3.3) (étiquette seule, sans page de version) | 🔒 Archivée |
 | V3 | `v3` | [v3.0.0](../../releases/tag/v3.0.0) | 🔒 Archivée |
 | V2 | `v2` | [v2.0.0](../../releases/tag/v2.0.0) | 🔒 Archivée |
 | V1 | `v1` | [v1.0.0](../../releases/tag/v1.0.0) | 🔒 Archivée |
@@ -85,6 +145,16 @@
 
 > ℹ️ Une installation existante est mise à jour automatiquement au démarrage du backend (nouveau statut « ancêtre » en base). Détails : [docs/CONSANGUINITE.md](docs/CONSANGUINITE.md) · règles G4 à G14 dans [REGLES_METIER.md](REGLES_METIER.md).
 
+### ✅ V4.1 — Colomb installé sous Windows
+
+| Module | Description |
+|---|---|
+| 💾 **Installateur Windows** | Un fichier à télécharger et ouvrir · sans droits administrateur · français, néerlandais, anglais · mise à jour en relançant l'installateur, même Colomb ouvert · désinstallation qui garde toujours les données |
+| 🖥️ **Sans Docker ni Internet** | Base SQLite dans `%LOCALAPPDATA%\Colomb` · Python embarqué · page accessible depuis cet ordinateur seulement · icône près de l'horloge et « Quitter Colomb » |
+| 🗂️ **Sauvegarde et restauration** | Un seul fichier `.zip` (base, photos, réglages) à copier sur une clé USB · restauration vérifiée, avec copie de sécurité des données remplacées · restauration possible dès le premier lancement, sur un nouvel ordinateur |
+| 🔁 **Copies automatiques** | Une copie de la base par jour (7 gardées) et avant chaque mise à jour de la base · copies d'avant restauration, jamais effacées automatiquement |
+| 📜 **Licence AGPL** | À partir de la 4.1.0, Colomb est un logiciel libre sous GNU AGPL v3 ou ultérieure (voir [Licence](#-licence)) |
+
 ---
 
 ## 🛠️ Stack technique
@@ -92,13 +162,19 @@
 | Couche | Technologie |
 |---|---|
 | Backend | Python · FastAPI · SQLAlchemy async (asyncpg) |
-| Base de données | PostgreSQL 16 |
+| Base de données | PostgreSQL 16 (Docker) · SQLite (Colomb installé sous Windows) |
 | Frontend | HTML / CSS / JavaScript vanilla |
 | Conteneurisation | Docker Compose |
+| Installateur Windows | Inno Setup · Python embarqué de python.org · GitHub Actions |
 
 ---
 
-## 🚀 Lancement rapide
+## 🐳 Utilisateurs avancés : Docker
+
+Colomb avec PostgreSQL, sur un ordinateur ou un serveur. La sauvegarde et la
+restauration de « Mon Élevage », l'icône près de l'horloge et « Quitter
+Colomb » n'existent qu'avec Colomb installé sous Windows : sous Docker, la
+base PostgreSQL se sauvegarde avec les outils de Docker.
 
 ### Prérequis
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et démarré
@@ -123,15 +199,19 @@ docker compose up --build
 | ⚙️ API | http://localhost:8001 |
 | 📚 Documentation API | http://localhost:8001/docs |
 
-### Mode bureau (Windows, sans Docker)
+---
 
-Colomb peut aussi fonctionner sans Docker ni PostgreSQL : la base est un
-fichier SQLite et tout reste sur l'ordinateur, sans connexion Internet.
+## 🧑‍💻 Utilisateurs avancés : lancer depuis le code sous Windows (sans Docker)
 
-Installation, une seule fois, avec [Python 3.12](https://www.python.org/downloads/) :
+C'est le Colomb de l'installateur, lancé directement depuis le code : sans
+Docker ni PostgreSQL, la base est un fichier SQLite et tout reste sur
+l'ordinateur, sans connexion Internet. Pour un usage normal, préférer
+[l'installateur](#-installer-colomb-sous-windows).
+
+Installation, une seule fois, avec [Python 3.14](https://www.python.org/downloads/) (3.14.11 testé) :
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .venv\Scripts\python -m pip install -r backend\requirements.txt
 ```
 
@@ -141,7 +221,24 @@ que depuis cet ordinateur.
 
 Fermeture : « Quitter Colomb » en bas du menu, ou fermer la fenêtre « Colomb »
 (ou Ctrl+C dans cette fenêtre). Fermer seulement l'onglet du navigateur ne
-ferme pas Colomb.
+ferme pas Colomb. La fin de la session Windows arrête aussi Colomb proprement.
+
+Sans fenêtre noire : `.venv\Scripts\pythonw.exe backend\colomb_bureau.py`
+(c'est ainsi que le raccourci de Colomb installé le lance, avec son Python
+embarqué). Les erreurs de démarrage
+s'affichent alors dans une boîte de dialogue, dans la langue de Colomb (ou de
+Windows), avec le chemin du journal.
+Une icône près de l'horloge indique que Colomb tourne : clic pour l'ouvrir
+dans le navigateur, clic droit pour « Ouvrir Colomb », « Dossier des
+journaux » et « Quitter Colomb ».
+
+Un seul Colomb par dossier de données : un deuxième lancement, même pendant le
+démarrage du premier, ouvre simplement le navigateur sur le premier.
+
+Mises à jour : « À propos » (en bas du menu) > « Vérifier les mises à jour »
+ouvre la [page des versions](https://github.com/FredeHyeres/Colomb/releases)
+dans le navigateur. Colomb ne se connecte jamais tout seul à Internet : ni
+vérification automatique, ni envoi de données.
 
 | | Emplacement |
 |---|---|
@@ -150,6 +247,8 @@ ferme pas Colomb.
 | Choix de la langue | `%LOCALAPPDATA%\Colomb\config.json` |
 | Copies automatiques de la base (une par jour, avant une mise à jour de la base ou `reset_db.py`) et copies de sécurité d'avant restauration | `%LOCALAPPDATA%\Colomb\sauvegardes\` |
 | Fichiers de travail (sauvegarde en préparation, fichier en cours de vérification), vidés à chaque démarrage | `%LOCALAPPDATA%\Colomb\temporaire\` |
+| Journal (voir plus bas) | `%LOCALAPPDATA%\Colomb\journaux\` |
+| Colomb ouvert : numéro de processus, port et version (effacé à l'arrêt ; sert à l'installateur pour arrêter Colomb avant une mise à jour) | `%LOCALAPPDATA%\Colomb\colomb-en-cours.json` |
 
 **Sauvegarde et restauration** (« Mon Élevage », carte « Sauvegarde ») :
 
@@ -197,10 +296,18 @@ ferme pas Colomb.
   récente, mise à jour ou copie de sauvegarde impossible, restauration
   interrompue impossible à défaire (code 3). Colomb ne crée jamais une
   nouvelle base à la place d'un fichier illisible.
+- Journal : `%LOCALAPPDATA%\Colomb\journaux\colomb.log` (démarrage, arrêt,
+  base, copies, sauvegardes et restaurations, erreurs avec leur trace
+  complète ; au plus cinq fichiers de 1 Mo). Aucun nom, e-mail, téléphone
+  ni matricule, même quand une erreur de la base les contient : chaque
+  erreur y garde sa trace, son type et ses codes (`SQLITE_CONSTRAINT_UNIQUE`,
+  `23505`…), mais pas son message. Le dossier de l'utilisateur y est écrit
+  `%USERPROFILE%`. Jamais mis dans une sauvegarde. Un plantage de Python est
+  noté dans `plantage.log`.
 
 ---
 
-## 🧰 Utilitaires
+## 🧰 Utilitaires (Docker)
 
 ```bash
 # Vider la base de données (conserve la structure ; demande de taper EFFACER)
@@ -244,18 +351,29 @@ docker exec colombo_backend python seed_demo_en.py
 
 Les contributions sont les bienvenues ! N'hésite pas à ouvrir une [issue](../../issues) ou une [pull request](../../pulls).
 
+En proposant une contribution, tu acceptes qu'elle soit publiée sous la même licence que Colomb (GNU AGPL v3 ou ultérieure, voir ci-dessous).
+
 ---
 
 ## 📜 Licence
 
-© 2025 Tourneur Fred — [Creative Commons BY-NC-ND 4.0](LICENSE)
+Copyright (C) 2025-2026 Fred Tourneur
 
-Ce projet est sous licence **CC BY-NC-ND 4.0** ([texte complet](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.fr)) :
+Colomb est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la **GNU Affero General Public License** publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure (`AGPL-3.0-or-later`). Texte complet : [LICENSE](LICENSE).
 
-- ✅ Partage et redistribution autorisés (avec attribution)
-- ✅ Utilisation et distribution gratuites
-- ❌ Modification / création d'œuvres dérivées interdite
-- ❌ Usage commercial interdit
+Cette licence s'applique à partir de la version 4.1.0. Les versions déjà publiées gardent la licence avec laquelle elles sont sorties.
+
+Colomb est distribué dans l'espoir qu'il sera utile, mais **sans aucune garantie**, pas même la garantie implicite de qualité marchande ou d'adéquation à un usage particulier. Voir la licence pour plus de détails.
+
+En résumé (seul le texte de la licence fait foi) :
+
+- ✅ Utilisation, copie, modification et redistribution libres, y compris à titre commercial
+- 📄 Toute version redistribuée, modifiée ou non, reste sous la même licence, avec son code source et ces mentions
+- 🌐 Une version modifiée mise à disposition sur un serveur doit en proposer le code source à ses utilisateurs
+
+Les bibliothèques et polices incluses gardent leur propre licence (MIT, SIL Open Font License 1.1) : voir [frontend/vendor/LISEZMOI.md](frontend/vendor/LISEZMOI.md).
+
+Le logo de Colomb (`Logo_Colomb.png`, ses copies et l'icône `colomb.ico` qui en est tirée) est une image créée avec une intelligence artificielle.
 
 ---
 
@@ -276,7 +394,7 @@ free pigeon racing app · pigeon pedigree tracker
 
 **Tourneur Fred**
 - GitHub : [@FredeHyeres](https://github.com/FredeHyeres)
-- Email : [fredtour86@gmail.com](mailto:fredtour86@gmail.com)
+- Email : [contact@colombier-et-basse-cour.fr](mailto:contact@colombier-et-basse-cour.fr)
 
 ---
 

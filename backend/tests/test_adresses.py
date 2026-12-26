@@ -138,6 +138,7 @@ def test_bureau_refuse_les_autres_noms_d_hote(tmp_path, hote, attendu):
 def test_docker_inchange(tmp_path):
     """Docker : pas de pages servies par FastAPI (nginx s'en charge), racine
     JSON comme avant, aucun contrôle de l'en-tête Host."""
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     r = interroger(tmp_path, "docker", [
         ("racine", "/", {}),
         ("page", "/index.html", {}),

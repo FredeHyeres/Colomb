@@ -119,7 +119,7 @@ async function loadPigeonHistory(pigeonId, pigeon) {
       events.push({
         type: 'ai',
         date: new Date(r.created_at || Date.now()),
-        title: `🤖 ${r.title || r.recommendation_type || t('sport.history.event.ai_default')}`,
+        title: `🤖 ${badgeIndicatif(r)}${r.title || r.recommendation_type || t('sport.history.event.ai_default')}`,
         desc: r.message || r.content || '',
         raw: r
       });

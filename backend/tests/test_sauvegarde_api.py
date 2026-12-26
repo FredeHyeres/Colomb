@@ -19,6 +19,7 @@ from donnees_essai import contenu_base, creer_donnees, instantane
 from restauration import Donnees
 from test_lanceur import arreter, attendre_colomb, environnement, lancer, obtenir, port_libre
 from test_protection_locale import rejouer
+from version_colomb import VERSION
 
 BACKEND = Path(__file__).resolve().parents[1]
 ETRANGER = "https://site-quelconque.example"
@@ -41,7 +42,8 @@ def appeler(port, methode, chemin, corps=None, origine="colomb", type_contenu=No
         with urllib.request.urlopen(requete, timeout=delai) as r:
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as erreur:
-        return erreur.code, {k.lower(): v for k, v in erreur.headers.items()}, erreur.read()
+        with erreur:
+            return erreur.code, {k.lower(): v for k, v in erreur.headers.items()}, erreur.read()
 
 
 def detail(corps):
@@ -106,7 +108,7 @@ def test_sauvegarde_puis_restauration_complete(colomb):
     assert statut == 200, corps
     apercu = json.loads(corps)
     assert (apercu["type"], apercu["pigeons"], apercu["photos"], apercu["migree"]) == ("fichier", 3, 3, False)
-    assert apercu["actuelles"] == {"pigeons": 4, "photos": 4} and apercu["version_colomb"] == "4.0.0"
+    assert apercu["actuelles"] == {"pigeons": 4, "photos": 4} and apercu["version_colomb"] == VERSION
 
     statut, _, corps = appeler(port, "POST", "/api/sauvegarde/restaurer", {"jeton": apercu["jeton"], "lang": "nl"})
     assert statut == 200, corps
@@ -208,7 +210,8 @@ def test_refus_sans_rien_modifier(colomb):
     # Une base qui n'est pas celle de Colomb, dans une sauvegarde bien formée
     autre = Path(colomb.local).parent / "etranger.db"
     import sqlite3
-    with sqlite3.connect(autre) as c:
+    from contextlib import closing
+    with closing(sqlite3.connect(autre)) as c, c:
         c.execute("CREATE TABLE clients (id INTEGER)")
     from donnees_essai import fabriquer_zip
     zip_etranger = fabriquer_zip(autre.with_suffix(".zip"), {"colomb.db": autre.read_bytes()})
@@ -243,6 +246,7 @@ def test_une_autre_page_ne_peut_ni_sauvegarder_ni_restaurer(colomb):
 
 
 def test_absent_sous_docker_et_cors_inchange(tmp_path):
+    pytest.importorskip("asyncpg", reason="mode Docker : asyncpg n'est pas dans le dossier installable")
     r = rejouer(tmp_path, [
         ("etat", "GET", "/api/sauvegarde/etat", {}, {}),
         ("creer", "POST", "/api/sauvegarde/creer", {"origin": "http://localhost:8080"}, {}),
@@ -317,7 +321,7 @@ def test_requetes_en_attente_puis_colomb_tue_pendant_la_restauration(tmp_path):
         assert obtenir(port, "/health")[0] == 200            # … Colomb répond toujours au lanceur
     finally:
         processus.kill()                                     # TerminateProcess : aucun nettoyage
-        processus.wait(timeout=30)
+        processus.communicate(timeout=30)                    # attend la fin et ferme sa sortie
     assert d.marqueur.exists() and not d.photos.exists()
 
     port = port_libre()
@@ -363,7 +367,7 @@ def test_colomb_tue_pendant_un_retour_a_une_copie_d_avant_restauration(tmp_path)
             time.sleep(0.05)
     finally:
         processus.kill()                                     # TerminateProcess : aucun nettoyage
-        processus.wait(timeout=30)
+        processus.communicate(timeout=30)                    # attend la fin et ferme sa sortie
     assert d.marqueur.exists() and not d.photos.exists()
     assert empreinte(x) == empreinte_x
 

@@ -34,7 +34,7 @@
     "calendrier": "Calendar",
     "concours": "Races",
     "sport": "Sport & AI",
-    "aide": "Help"
+    "aide": "Help (in French)"
   },
   "a11y": {
     "nav_main": "Main navigation",
@@ -278,8 +278,7 @@
         "subtitle": "Ongoing recommendations for the loft",
         "no_pigeons_title": "No pigeons registered",
         "no_pigeons_text": "Add pigeons to see AI alerts.",
-        "none_title": "No active alert",
-        "none_text": "All pigeons are in good condition.",
+        "none_title": "No active advice",
         "default_title": "Recommendation",
         "more": "+ {count} more alerts",
         "load_error": "Unable to load AI alerts"
@@ -498,7 +497,8 @@
         "forme": "● In good shape: {count}",
         "surveillance": "● Monitoring: {count}",
         "repos": "● Resting: {count}",
-        "probleme": "● Problem: {count}"
+        "probleme": "● Problem: {count}",
+        "non_evalue": "● Not evaluated: {count}"
       },
       "alerts_title": "🚨 Pigeons to watch",
       "click_to_analyze": "Click to analyze condition",
@@ -515,7 +515,6 @@
       "alerts": {
         "healthy_title": "Colony in good health",
         "healthy_text": "No pigeon needs special attention.",
-        "no_snapshot": "No snapshot available — condition unknown",
         "high_fatigue": "High fatigue risk ({label})",
         "low_condition": "Very low condition ({value}/100)",
         "monitor": "Monitoring recommended"
@@ -557,6 +556,7 @@
         "training_load": "Load (30d)"
       },
       "no_indices": "No indices available. Create a snapshot to get condition data.",
+      "no_sessions": "Not enough data: no training sessions in the last 30 days. Enter this pigeon's sessions (Sessions page) to assess its condition.",
       "trends": {
         "title": "📈 Trends",
         "subtitle": "Last 90 days evolution",
@@ -641,6 +641,17 @@
       "analyzing": "Analyzing...",
       "analysis_generated": "AI analysis generated!",
       "analysis_error": "Error during analysis",
+      "no_data": {
+        "title": "Not enough data",
+        "text": "No training sessions in the last 30 days for this pigeon: Colomb cannot give any advice. Enter its sessions (Sessions page), then run the analysis again.",
+        "toast": "Not enough data: enter training sessions for this pigeon.",
+        "text_no_recovery": { "one": "No recovery score for the session of the last 30 days: Colomb cannot give any advice. Record this pigeon's recovery at each session (Sessions page), then run the analysis again.", "other": "No recovery score for any of the {count} sessions of the last 30 days: Colomb cannot give any advice. Record this pigeon's recovery at each session (Sessions page), then run the analysis again." },
+        "toast_no_recovery": "Not enough data: record this pigeon's recovery for its sessions."
+      },
+      "indicatif": {
+        "badge": "Indicative",
+        "text": "Fewer than 3 sessions in 30 days: indicative result. At least 3 sessions are needed for reliable advice."
+      },
       "active_recs": {
         "title": "⚠️ Active recommendations ({count})",
         "subtitle": "Alerts and advice pending resolution",
@@ -650,7 +661,7 @@
       "recs": {
         "none_resolved": "No resolved recommendations.",
         "none_active_title": "No active alert",
-        "none_active_text": "This pigeon is in good condition according to the AI."
+        "none_active_text": "No active advice for this pigeon. Run an analysis to get some."
       },
       "rec_types": {
         "concours": "Race",
@@ -1637,6 +1648,19 @@
     "ferme_titre": "Colomb is closed",
     "ferme_message": "You can close this tab.",
     "ferme_relancer": "To open Colomb again, start it as usual (Colomb.bat)."
+  },
+  "apropos": {
+    "menu": "About",
+    "titre": "About Colomb",
+    "version": "Version {version}",
+    "libre": "Colomb is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.",
+    "garantie": "Colomb is distributed in the hope that it will be useful, but without any warranty; without even the implied warranty of merchantability or fitness for a particular purpose.",
+    "licence_lien": "Read the license",
+    "licence_fichier": "The full text is also in the LICENSE file supplied with Colomb.",
+    "code_lien": "Colomb source code",
+    "mises_a_jour": "Check for updates",
+    "mises_a_jour_note": "Opens the Colomb releases page in your browser, to compare with your version. Colomb never connects to the Internet on its own.",
+    "composants": "Included components, each under its own license: jsPDF and Chart.js (MIT), Inter and Playfair Display fonts (SIL Open Font License 1.1)."
   },
   "sauvegarde": {
     "titre": "Backup",
