@@ -281,6 +281,22 @@ def test_pages_sport_invitent_a_saisir_des_seances_dans_les_trois_langues():
     assert "f.recovery_avg_7d == null && f.condition_avg_7d == null" in colonie
     assert colonie.count("pigeonNonEvalue(snap)") == 3            # définition, classement, badge
     assert "categories.surveillance.push" in colonie and "no_snapshot" not in colonie
+    # Sans alerte, encadré bleu « Aucune alerte » (et non « Colonie en bonne
+    # santé » avec une coche verte), même quand aucun pigeon n'est évalué.
+    debut = colonie.index("function renderColonyAlerts")
+    sans_alerte = colonie[debut:colonie.index("return alerts.map", debut)]
+    assert '<div class="alert-card info">' in sans_alerte
+    assert "alert-card success" not in sans_alerte and "✅" not in sans_alerte
+    assert "sport.colony.alerts.none_title" in sans_alerte and "healthy" not in colonie
+    aucune_alerte = {
+        "fr": ("Aucune alerte", "Aucune alerte parmi les pigeons évalués. Les pigeons non évalués ne sont pas pris en compte."),
+        "nl": ("Geen waarschuwingen", "Geen waarschuwingen bij de geëvalueerde duiven. Niet-geëvalueerde duiven tellen niet mee."),
+        "en": ("No alerts", "No alerts among the evaluated pigeons. Pigeons not evaluated are not taken into account."),
+    }
+    for langue, (titre, texte) in aucune_alerte.items():
+        alertes = json.loads((FRONTEND / "locales" / f"{langue}.json").read_text(encoding="utf-8"))["sport"]["colony"]["alerts"]
+        assert (alertes["none_title"], alertes["none_text"]) == (titre, texte), langue
+        assert "healthy_title" not in alertes and "healthy_text" not in alertes, langue
     # Résultat indicatif signalé partout où un conseil s'affiche.
     for page in ("sport-ai.js", "sport-dashboard.js", "sport-history.js"):
         assert "badgeIndicatif(" in (js / page).read_text(encoding="utf-8"), page

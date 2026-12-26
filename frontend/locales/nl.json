@@ -513,8 +513,8 @@
       "condition": "Conditie",
       "no_data": "Geen gegevens",
       "alerts": {
-        "healthy_title": "Kolonie in goede gezondheid",
-        "healthy_text": "Geen duif vereist bijzondere aandacht.",
+        "none_title": "Geen waarschuwingen",
+        "none_text": "Geen waarschuwingen bij de geëvalueerde duiven. Niet-geëvalueerde duiven tellen niet mee.",
         "high_fatigue": "Hoog vermoeidheidsrisico ({label})",
         "low_condition": "Zeer lage conditie ({value}/100)",
         "monitor": "Toezicht aanbevolen"

@@ -513,8 +513,8 @@
       "condition": "Condition",
       "no_data": "No data",
       "alerts": {
-        "healthy_title": "Colony in good health",
-        "healthy_text": "No pigeon needs special attention.",
+        "none_title": "No alerts",
+        "none_text": "No alerts among the evaluated pigeons. Pigeons not evaluated are not taken into account.",
         "high_fatigue": "High fatigue risk ({label})",
         "low_condition": "Very low condition ({value}/100)",
         "monitor": "Monitoring recommended"

@@ -246,12 +246,14 @@ function renderColonyAlerts(categories) {
   const alerts = [...categories.probleme, ...categories.surveillance.slice(0, 3)];
 
   if (alerts.length === 0) {
+    // Pas d'alerte ne veut pas dire « colonie en bonne santé » : les pigeons
+    // non évalués n'entrent pas dans le calcul. Encadré neutre d'information.
     return `
-      <div class="alert-card success">
-        <span class="alert-icon">✅</span>
+      <div class="alert-card info">
+        <span class="alert-icon">ℹ️</span>
         <div class="alert-content">
-          <div class="alert-title">${t('sport.colony.alerts.healthy_title')}</div>
-          <div class="alert-text">${t('sport.colony.alerts.healthy_text')}</div>
+          <div class="alert-title">${t('sport.colony.alerts.none_title')}</div>
+          <div class="alert-text">${t('sport.colony.alerts.none_text')}</div>
         </div>
       </div>`;
   }
