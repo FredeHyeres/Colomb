@@ -5,8 +5,9 @@ ne suffit pas : une page ouverte dans le navigateur, sur n'importe quel site,
 peut envoyer un formulaire ou un fetch() « simple » (sans pré-vérification
 CORS) vers http://127.0.0.1:8770 ; le navigateur y met alors Host:
 127.0.0.1:8770. CORS l'empêche seulement de lire la réponse, pas d'écrire.
-Exemples : l'import CSV (formulaire multipart) ou un JSON envoyé sans
-Content-Type, que FastAPI lit quand même comme du JSON.
+Exemple : l'import CSV (formulaire multipart). (Un JSON envoyé sans
+Content-Type n'est plus lu par FastAPI depuis sa version 0.12x, mais le
+contrôle de l'origine reste nécessaire pour les formulaires.)
 
 Le navigateur ajoute toujours l'en-tête Origin à ces requêtes. Les méthodes
 qui modifient des données (POST, PUT, PATCH, DELETE) sont donc refusées

@@ -382,7 +382,7 @@ def test_processus_tue_puis_vrai_demarrage_de_colomb(tmp_path, fichier_sauvegard
             pytest.fail(processus.communicate()[0])
         time.sleep(0.05)
     processus.kill()                     # TerminateProcess : aucun nettoyage
-    processus.wait(timeout=30)
+    processus.communicate(timeout=30)    # (et ferme le tube de sa sortie)
     assert d.marqueur.exists()
     if etape == "pendant_photos":
         assert not d.photos.exists()     # coupé entre les deux renommages

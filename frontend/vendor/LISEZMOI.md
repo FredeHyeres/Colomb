@@ -4,6 +4,11 @@ Copies locales, pour que Colomb fonctionne sans connexion Internet. Les
 fichiers sont ceux des paquets npm officiels, non modifiés (intégrité du
 paquet vérifiée avec la somme publiée par le registre npm).
 
+Chaque composant garde sa licence, dont le texte est dans son dossier.
+Toutes sont compatibles avec la licence de Colomb (GNU AGPL v3 ou
+ultérieure) : MIT pour les bibliothèques, SIL Open Font License 1.1 pour
+les polices.
+
 | Dossier | Contenu | Version | Source | Licence |
 |---|---|---|---|---|
 | `jspdf/` | `jspdf.umd.min.js` (PDF : fiche pigeon, pedigree) | 2.5.1 | npm `jspdf` | MIT (`jspdf/LICENSE`) |

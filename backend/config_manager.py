@@ -14,6 +14,7 @@ Expose un router FastAPI avec :
 """
 import importlib
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Optional
@@ -88,6 +89,7 @@ async def charger_catalogue_si_vide(lang: str, moteur=None) -> bool:
     if not await catalogue_vide(moteur):
         return False
     await run_seed(lang, moteur)
+    logging.getLogger("colomb.catalogue").info("Catalogue de base chargé (%s)", lang)
     return True
 
 
@@ -107,9 +109,13 @@ class SetupRequest(BaseModel):
 
 @router.get("/status")
 async def get_config_status():
+    import messages_bureau
     return {
         "first_launch": check_first_launch(),
         "config": load_config(),
+        # Colomb installé : langue choisie pendant l'installation, proposée par
+        # l'assistant de premier lancement (None sous Docker et dans le dépôt).
+        "langue_installation": messages_bureau.langue_installation(),
     }
 
 

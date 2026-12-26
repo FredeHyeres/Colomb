@@ -9,6 +9,7 @@ import os
 import signal
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import threading
@@ -36,6 +37,9 @@ def environnement(local):
            if not k.startswith(("POSTGRES_", "COLOMB_", "DATABASE_URL", "UPLOAD_DIR",
                                 "CONFIG_DIR", "FRONTEND_DIR"))}
     env["LOCALAPPDATA"] = str(local)
+    # Messages du lanceur en français, quelle que soit la langue de Windows
+    # (machine de GitHub en anglais) ; les autres langues : test_lanceur_sans_fenetre.py.
+    env["COLOMB_LANGUE"] = "fr"
     return env
 
 
@@ -63,7 +67,8 @@ def obtenir(port, chemin, hote=None):
         with urllib.request.urlopen(requete, timeout=5) as r:
             return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as erreur:
-        return erreur.code, ""
+        with erreur:
+            return erreur.code, ""
 
 
 def attendre_colomb(port, processus, delai=60):
@@ -79,6 +84,54 @@ def attendre_colomb(port, processus, delai=60):
             pass
         time.sleep(0.2)
     pytest.fail("Colomb ne répond pas")
+
+
+def attendre_pret(local, delai=30):
+    """Colomb répond, puis le lanceur note colomb-en-cours.json (et « prêt »
+    dans le journal) : attendre ce fichier avant de l'arrêter.
+
+    Le lanceur l'écrit à côté puis le renomme (os.replace). Sous Windows, le
+    fichier apparaît sous son nom alors que le renommage le tient encore
+    ouvert : une lecture à cet instant est refusée (PermissionError, errno 13),
+    comme le fait aussi lire_en_cours() du lanceur. Ce refus passager est donc
+    réessayé ; le fichier doit toujours être lisible avant la fin du délai."""
+    fichier = Path(local) / "Colomb" / "colomb-en-cours.json"
+    limite = time.monotonic() + delai
+    refus = None
+    while time.monotonic() < limite:
+        if fichier.is_file():
+            try:
+                return json.loads(fichier.read_text(encoding="utf-8"))
+            except PermissionError as erreur:     # renommage en train de se terminer
+                refus = erreur
+        time.sleep(0.1)
+    if refus:
+        pytest.fail(f"colomb-en-cours.json est resté illisible : {refus}")
+    pytest.fail("colomb-en-cours.json n'a pas été écrit")
+
+
+def test_attendre_pret_reessaie_une_lecture_refusee_pendant_le_renommage(tmp_path, monkeypatch):
+    """Course vue chez GitHub : le fichier existe, mais sa première lecture
+    est refusée. attendre_pret réessaie et rend son contenu ; un refus qui
+    dure jusqu'à la fin du délai fait toujours échouer."""
+    fichier = tmp_path / "Colomb" / "colomb-en-cours.json"
+    fichier.parent.mkdir()
+    fichier.write_text('{"port": 8770}', encoding="utf-8")
+    lire = Path.read_text
+    refus_restants = [2]
+
+    def lecture_refusee(chemin, *args, **kwargs):
+        if chemin == fichier and refus_restants[0]:
+            refus_restants[0] -= 1
+            raise PermissionError(13, "Permission denied", str(chemin))
+        return lire(chemin, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", lecture_refusee)
+    assert attendre_pret(tmp_path) == {"port": 8770}
+    assert refus_restants == [0]
+    refus_restants[0] = 10 ** 6
+    with pytest.raises(pytest.fail.Exception, match="resté illisible"):
+        attendre_pret(tmp_path, delai=0.5)
 
 
 def arreter(processus):
@@ -135,7 +188,7 @@ def test_demarre_sert_colomb_et_s_arrete_proprement(local, tmp_path):
     assert "Colomb est fermé." in sortie
     # Arrêt propre : moteur fermé, journal WAL reporté et supprimé.
     assert not Path(f"{base}-wal").exists()
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         assert c.execute("PRAGMA user_version").fetchone() == (1,)
 
 
@@ -178,7 +231,7 @@ def test_port_pris_par_un_programme_muet(local, tmp_path):
 def test_base_plus_recente_message_clair_sans_ecriture(local, tmp_path):
     base = local / "Colomb" / "colomb.db"
     base.parent.mkdir(parents=True)
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         c.execute("CREATE TABLE pigeons (id TEXT PRIMARY KEY)")
         c.execute("PRAGMA user_version = 9")
     sqlite3.connect(base).close()
@@ -201,7 +254,7 @@ def base_colomb(local):
     from version_base import preparer
     base = local / "Colomb" / "colomb.db"
     preparer(base)
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         c.execute("INSERT INTO pigeons (id, date_creation, matricule, annee_naissance, sexe, statut,"
                   " titre_propriete) VALUES ('p1', '2026-01-01 00:00:00', 'BE-2020-1', 2020, 'male',"
                   " 'actif', 1)")
@@ -265,7 +318,7 @@ def test_sauvegarde_impossible_avant_migration(local, tmp_path):
     assert "n'a pas pu en faire d'abord une copie de sauvegarde" in texte
     assert "la base n'a pas été modifiée" in texte and "Traceback" not in texte
     assert empreinte(base) == avant
-    with sqlite3.connect(base) as c:
+    with closing(sqlite3.connect(base)) as c, c:
         assert c.execute("PRAGMA user_version").fetchone() == (1,)
     sans_serveur(port)
 
@@ -307,7 +360,8 @@ def envoyer(port, chemin, methode="POST", origine=None):
         with urllib.request.urlopen(requete, timeout=5) as r:
             return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as erreur:
-        return erreur.code, erreur.read().decode("utf-8")
+        with erreur:
+            return erreur.code, erreur.read().decode("utf-8")
 
 
 def test_quitter_colomb_depuis_le_menu(local, tmp_path):

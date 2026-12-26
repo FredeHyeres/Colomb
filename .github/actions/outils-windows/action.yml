@@ -1,0 +1,79 @@
+# Outils de construction pour Windows, téléchargés depuis leur source
+# officielle, empreinte SHA-256 et signature vérifiées. Rien n'est installé
+# dans Windows : Python est le paquet zip de python.org, Inno Setup est
+# installé en mode portable dans .outils\ (comme décrit dans
+# installateur/LISEZMOI.md).
+name: Outils Windows (Python, Inno Setup)
+description: Python 3.14 de python.org et, sur demande, Inno Setup de jrsoftware.org
+
+inputs:
+  inno-setup:
+    description: installer aussi Inno Setup (pour compiler l'installateur)
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Python de python.org (paquet zip, empreinte et signature vérifiées)
+      shell: pwsh
+      env:
+        # Version de construire.py (un test le vérifie). Empreinte publiée par
+        # python.org dans https://www.python.org/ftp/python/index-windows.json
+        # (index du gestionnaire d'installation officiel de Python).
+        PYTHON_VERSION: "3.14.11"
+        PYTHON_SHA256: "3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e"
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $url = "https://www.python.org/ftp/python/$env:PYTHON_VERSION/python-$env:PYTHON_VERSION-amd64.zip"
+        $telechargements = Join-Path $env:RUNNER_TEMP 'telechargements'
+        New-Item -ItemType Directory -Force $telechargements | Out-Null
+        $zip = Join-Path $telechargements "python-$env:PYTHON_VERSION-amd64.zip"
+        Invoke-WebRequest -Uri $url -OutFile $zip
+        $obtenue = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+        if ($obtenue -ne $env:PYTHON_SHA256) { throw "Empreinte inattendue pour $url : $obtenue" }
+        $python = Join-Path $env:RUNNER_TEMP "python-$env:PYTHON_VERSION"
+        Expand-Archive -Path $zip -DestinationPath $python
+        foreach ($fichier in 'python.exe', 'pythonw.exe', 'python314.dll') {
+          $signature = Get-AuthenticodeSignature (Join-Path $python $fichier)
+          $signataire = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+          if ($signature.Status -ne 'Valid' -or $signataire -ne 'Python Software Foundation') {
+            throw "Signature inattendue pour $fichier : $($signature.Status), $signataire"
+          }
+        }
+        & (Join-Path $python 'python.exe') -I -c "import sys; v = sys.version.split()[0]; print('Python', v); sys.exit(v != '$env:PYTHON_VERSION')"
+        if ($LASTEXITCODE) { throw "Python $env:PYTHON_VERSION attendu" }
+        "PYTHON_COLOMB=$(Join-Path $python 'python.exe')" >> $env:GITHUB_ENV
+        Write-Output "Python $env:PYTHON_VERSION : empreinte $obtenue, signé par la Python Software Foundation"
+
+    - name: Inno Setup de jrsoftware.org (empreinte et signature vérifiées, mode portable)
+      if: inputs.inno-setup == 'true'
+      shell: pwsh
+      env:
+        # Version de construire.py ; empreinte de installateur/LISEZMOI.md (un
+        # test vérifie les deux). Lien de la page officielle jrsoftware.org/isdl.php.
+        INNO_SETUP_VERSION: "7.1.1"
+        INNO_SETUP_SHA256: "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0"
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $etiquette = 'is-' + $env:INNO_SETUP_VERSION.Replace('.', '_')
+        $nom = "innosetup-$env:INNO_SETUP_VERSION-x64.exe"
+        $url = "https://github.com/jrsoftware/issrc/releases/download/$etiquette/$nom"
+        $telechargements = Join-Path $env:RUNNER_TEMP 'telechargements'
+        New-Item -ItemType Directory -Force $telechargements | Out-Null
+        $installateur = Join-Path $telechargements $nom
+        Invoke-WebRequest -Uri $url -OutFile $installateur
+        $obtenue = (Get-FileHash -Algorithm SHA256 $installateur).Hash.ToLower()
+        if ($obtenue -ne $env:INNO_SETUP_SHA256) { throw "Empreinte inattendue pour $url : $obtenue" }
+        $signature = Get-AuthenticodeSignature $installateur
+        $signataire = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+        if ($signature.Status -ne 'Valid' -or $signataire -ne 'Pyrsys B.V.') {
+          throw "Signature inattendue pour $nom : $($signature.Status), $signataire"
+        }
+        $cible = Join-Path $env:GITHUB_WORKSPACE ".outils\InnoSetup-$env:INNO_SETUP_VERSION"
+        $journal = Join-Path $env:RUNNER_TEMP 'innosetup-installation.log'
+        $processus = Start-Process -FilePath $installateur -Wait -PassThru -ArgumentList @(
+          '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+          "/DIR=`"$cible`"", "/LOG=`"$journal`"")
+        if ($processus.ExitCode -ne 0) { throw "Installation d'Inno Setup : code $($processus.ExitCode)" }
+        if (-not (Test-Path (Join-Path $cible 'ISCC.exe'))) { throw "ISCC.exe absent de $cible" }
+        Write-Output "Inno Setup $env:INNO_SETUP_VERSION : empreinte $obtenue, signé par Pyrsys B.V., dans .outils"

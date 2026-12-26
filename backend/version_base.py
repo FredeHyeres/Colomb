@@ -70,7 +70,13 @@ class BasePlusRecente(RuntimeError):
 
 
 class MigrationImpossible(RuntimeError):
-    pass
+    """Message en français ; code et paramètres pour le traduire (messages_bureau.py) :
+    introuvable (manquantes), copie (depart, arrivee, detail, fichier, dossier),
+    echec (depart, arrivee, detail, copie)."""
+
+    def __init__(self, message: str, code: Optional[str] = None, **params):
+        super().__init__(message)
+        self.code, self.params = code, params
 
 
 class BaseIllisible(RuntimeError):
@@ -201,7 +207,8 @@ def preparer(fichier, version_app: Optional[int] = None,
 
     manquantes = [n for n in range(depart + 1, version_app + 1) if n not in migrations]
     if manquantes:
-        raise MigrationImpossible(f"Migration(s) introuvable(s) : {manquantes}. Rien n'a été modifié.")
+        raise MigrationImpossible(f"Migration(s) introuvable(s) : {manquantes}. Rien n'a été modifié.",
+                                  code="introuvable", manquantes=manquantes)
 
     try:
         copie = sauvegarder(fichier, f"avant-migration-v{depart}-vers-v{version_app}")
@@ -211,7 +218,9 @@ def preparer(fichier, version_app: Optional[int] = None,
             f"mais n'a pas pu en faire d'abord une copie de sauvegarde :\n{exc}\n"
             f"Pour ne rien risquer, la base n'a pas été modifiée ({fichier}).\n"
             f"Vérifiez qu'il reste de la place sur le disque et que le dossier "
-            f"{dossier_sauvegardes(fichier)} peut être créé et modifié, puis relancez Colomb."
+            f"{dossier_sauvegardes(fichier)} peut être créé et modifié, puis relancez Colomb.",
+            code="copie", depart=depart, arrivee=version_app, detail=str(exc), fichier=fichier,
+            dossier=dossier_sauvegardes(fichier),
         ) from exc
     moteur = _moteur_transactionnel(fichier)
     try:
@@ -223,7 +232,8 @@ def preparer(fichier, version_app: Optional[int] = None,
     except Exception as exc:
         raise MigrationImpossible(
             f"Échec de la migration de la base (version {depart} vers {version_app}) : {exc}. "
-            f"La base n'a pas été modifiée ; copie de sauvegarde : {copie}"
+            f"La base n'a pas été modifiée ; copie de sauvegarde : {copie}",
+            code="echec", depart=depart, arrivee=version_app, detail=str(exc), copie=copie,
         ) from exc
     finally:
         moteur.dispose()

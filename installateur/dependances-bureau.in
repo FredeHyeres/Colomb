@@ -1,0 +1,16 @@
+# Dépendances du dossier installable (mode bureau, Windows 64 bits, Python 3.14).
+# Mêmes versions que backend/requirements.txt (un test le vérifie), sans ce qui
+# ne sert qu'à Docker ou aux tests : asyncpg, psycopg2, alembic, pytest, httpx2,
+# ni les options « standard » d'uvicorn (rechargement, websockets).
+# Après une modification : .venv\Scripts\python installateur\figer.py
+fastapi==0.168.4
+uvicorn==0.58.0
+sqlalchemy[asyncio]==2.1.10
+greenlet==3.5.6
+aiosqlite==0.22.1
+pydantic==2.14.4
+email-validator==2.4.0
+pydantic-settings==2.16.4
+python-multipart==0.0.37
+pillow==13.0.0
+python-dotenv==1.2.4

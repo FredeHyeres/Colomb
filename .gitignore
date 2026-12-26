@@ -51,3 +51,6 @@ backend/seed_test.py
 
 # Tests
 .pytest_cache/
+
+# Outils locaux (Python figé, téléchargements, dossier installable)
+.outils/

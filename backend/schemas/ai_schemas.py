@@ -14,6 +14,8 @@ class AIRecommendationBase(BaseModel):
     recommendation: Optional[str] = None
     confiance: Optional[float] = None
     facteurs_explicatifs: Optional[Any] = None  # JSON parsé en lecture
+    seances_30j: Optional[int] = None            # séances sur lesquelles le conseil est calculé
+    indicatif: bool = False                      # moins de 3 séances : résultat indicatif
     title: Optional[str] = None
     message: Optional[str] = None
     action: Optional[str] = None
