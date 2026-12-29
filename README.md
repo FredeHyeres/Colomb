@@ -7,6 +7,8 @@
 
 > Application web complète pour éleveurs de **pigeons voyageurs** — suivi des oiseaux, pedigrees, consanguinité, concours, santé, sport et conseils expliqués. S'installe sous **Windows** en quelques clics, ou avec **Docker** pour les utilisateurs avancés.
 
+🌐 **[Présentation et téléchargement](https://colombier-et-basse-cour.fr/logiciels/colomb/)** sur le site Colombier et Basse-cour · 🕊️ **[Essayer la démonstration en ligne](https://demo.colombier-et-basse-cour.fr)**, sans rien installer
+
 ![Python](https://img.shields.io/badge/Python-FastAPI-blue?logo=python)
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql)
 ![Windows](https://img.shields.io/badge/Windows-installateur-0078D6)
